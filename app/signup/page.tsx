@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { getProfile, isConfigured } from "@/lib/auth";
 import { SignUpForm } from "./SignUpForm";
 import { LAUNCH } from "@/lib/launch";
-import { CONTACT } from "@/components/landing/LandingPage";
+import { CONTACT } from "@/lib/contact";
 
 export const metadata: Metadata = {
   title: "Create a free account | Kautilya Classes Railway Psycho Test Portal",

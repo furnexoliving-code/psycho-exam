@@ -1,6 +1,6 @@
 import Link from "@/components/Link";
 import { BuyButton } from "@/components/BuyButton";
-import { CONTACT } from "@/components/landing/LandingPage";
+import { CONTACT } from "@/lib/contact";
 import { formatDate } from "@/lib/format-time";
 import { KIND_LABEL, rupees, type Enrollment, type Package } from "@/lib/packages";
 import { LAUNCH } from "@/lib/launch";

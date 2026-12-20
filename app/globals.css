@@ -9,6 +9,36 @@ body {
 }
 
 /*
+ * The public pages' dark band: the institute's navy with two soft lights
+ * in it (a blue one behind the screenshot, a saffron one low on the
+ * left) and a faint ruled grid that fades at the edges. Drawn in CSS, so
+ * it costs no picture and no request.
+ */
+.kc-hero {
+  background:
+    radial-gradient(900px 520px at 88% -8%, rgba(72, 126, 255, 0.42), transparent 62%),
+    radial-gradient(680px 420px at -8% 108%, rgba(255, 153, 51, 0.2), transparent 60%),
+    linear-gradient(180deg, #071433 0%, #0d2a6b 100%);
+}
+
+.kc-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 46px 46px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 35%, transparent 78%);
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 35%, transparent 78%);
+}
+
+/* A <details> used as a menu or an answer draws its own arrow. */
+.kc-plain > summary {
+  list-style: none;
+}
+.kc-plain > summary::-webkit-details-marker {
+  display: none;
+}
+
+/*
  * Analysis surface tokens.
  *
  * The page chrome keeps the portal's own RRB blue and teal; the ANALYSIS

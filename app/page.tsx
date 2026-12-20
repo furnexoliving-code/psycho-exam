@@ -11,17 +11,19 @@ export const revalidate = 300;
  * dashboard before this renders.
  */
 export const metadata: Metadata = {
-  title: "RRB ALP Psycho Test (CBAT) Mock Practice as per RDSO Pattern | Kautilya Classes",
+  title: "Railway Psycho Test (CBAT) Mock Practice | Kautilya Classes",
   description:
-    "Practice the RRB ALP Computer Based Aptitude Test on a screen exactly like the exam hall: all 5 tests (Memory, Following Directions, Depth Perception, Power of Observation, Perceptual Speed), Full Mock Tests and instant T-Score. Hindi + English. By Kautilya Classes.",
+    "Practise the railway psycho test (CBAT) on a screen like the exam hall. RRB ALP live: all 5 tests, Full Mocks, instant T-Score. Station Master next.",
   keywords: [
+    "railway psycho test",
+    "railway CBAT mock test",
     "RRB ALP psycho test",
     "ALP CBAT mock test",
-    "railway psycho test practice",
-    "computer based aptitude test ALP",
+    "computer based aptitude test railway",
     "RDSO psycho test pattern",
-    "ALP psycho test online",
-    "ASM psycho test",
+    "station master psycho test",
+    "section controller CBAT",
+    "railway psycho test online practice",
     "Kautilya Classes",
   ],
   alternates: { canonical: "https://kautilyaonline.com/" },
@@ -30,8 +32,8 @@ export const metadata: Metadata = {
     type: "website",
     url: "https://kautilyaonline.com/",
     siteName: "Kautilya Classes · Railway Psycho Test Portal",
-    title: "RRB ALP Psycho Test (CBAT) practice, exactly like the exam hall",
-    description: "All 5 tests of the CBAT, Full Mock Tests, instant T-Score. As per RDSO pattern, in Hindi and English.",
+    title: "Railway Psycho Test (CBAT) practice, exactly like the exam hall",
+    description: "One portal for every railway exam with a CBAT. RRB ALP live: all 5 tests, Full Mock Tests, instant T-Score. As per RDSO pattern, in Hindi and English.",
     images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "Kautilya Classes Railway Psycho Test Portal" }],
     locale: "en_IN",
   },
@@ -48,7 +50,14 @@ export default async function Home() {
       url: "https://kautilyaonline.com/",
       logo: "https://kautilyaonline.com/kautilya-logo.png",
       telephone: "+919982222301",
-      description: "Railway Psycho Test Portal: RRB ALP CBAT practice as per RDSO pattern.",
+      description: "Railway Psycho Test Portal: practice for the Computer Based Aptitude Test (CBAT) of railway exams, as per RDSO pattern.",
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: "Kautilya Classes Railway Psycho Test Portal",
+      alternateName: "Kautilya Online",
+      url: "https://kautilyaonline.com/",
     },
     {
       "@context": "https://schema.org",

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { getProfile, isConfigured } from "@/lib/auth";
 import { AuthForm } from "./AuthForm";
 import { SetupNotice } from "./SetupNotice";
-import { CONTACT } from "@/components/landing/LandingPage";
+import { CONTACT } from "@/lib/contact";
 import { LAUNCH } from "@/lib/launch";
 
 export const metadata: Metadata = {
