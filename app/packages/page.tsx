@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { PublicFooter, PublicHeader } from "@/components/landing/LandingPage";
+import { PublicShell } from "@/components/landing/PublicShell";
+import { PageHero } from "@/components/landing/PageHero";
 import { StudentHeader } from "@/components/StudentHeader";
 import { getProfile, isConfigured } from "@/lib/auth";
 import { photoUrlOf } from "@/lib/photo";
 import { accessFor, enrollmentActive, listPackages } from "@/lib/packages";
-import { PackagesView } from "@/components/student/PackagesView";
+import { PACKAGES_HEAD, PackagesView } from "@/components/student/PackagesView";
 import { onlineBuyingFor } from "@/lib/payments";
 import { reconcilePendingOrders } from "@/lib/orders";
 import { couponProblem, discounted, loadCoupon, normaliseCode } from "@/lib/coupons";
@@ -57,6 +58,7 @@ export default async function PackagesPage({ searchParams }: { searchParams: Pro
 
   const view = (
     <PackagesView
+      heading={Boolean(profile)}
       profile={profile ? { full_name: profile.full_name } : null}
       packages={packages}
       freeMock={freeMock ? { name: freeMock.name, slug: freeMock.slug } : null}
@@ -76,10 +78,21 @@ export default async function PackagesPage({ searchParams }: { searchParams: Pro
     );
   }
   return (
-    <div className="flex min-h-screen flex-col bg-[#f4f6fb]">
-      <PublicHeader />
+    <PublicShell tone="mist">
+      <PageHero
+        crumbs={[{ href: "/", label: "Home" }, { label: "Packages & prices" }]}
+        eyebrow={PACKAGES_HEAD.eyebrow}
+        title={PACKAGES_HEAD.title}
+        lead={
+          <>
+            {PACKAGES_HEAD.lead}
+            <span className="mt-1 block text-[14.5px] text-slate-300" lang="hi">
+              {PACKAGES_HEAD.leadHi}
+            </span>
+          </>
+        }
+      />
       {view}
-      <PublicFooter />
-    </div>
+    </PublicShell>
   );
 }

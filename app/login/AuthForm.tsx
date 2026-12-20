@@ -8,6 +8,9 @@ import { CONTACT } from "@/lib/contact";
 /** A pre-written WhatsApp message: the team sets a new password from the Passwords page and replies. */
 const FORGOT_LINK = `${CONTACT.whatsapp}?text=${encodeURIComponent("Namaste, mera portal password reset karna hai.\nMobile number: \nNaam: ")}`;
 
+const FIELD = "w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-[15.5px] text-slate-900 placeholder:text-slate-400 focus:border-brand-royal focus:outline-none focus:ring-2 focus:ring-brand-royal/25";
+const LABEL = "mb-1.5 block text-[13.5px] font-bold text-slate-800";
+
 /**
  * Sign in with the mobile number and password the institute issued.
  *
@@ -31,7 +34,7 @@ export function AuthForm({ next }: { next: string }) {
   return (
     <form action={formAction} className="space-y-4">
       <label className="block">
-        <span className="mb-1 block text-[13px] font-semibold text-gray-800">
+        <span className={LABEL}>
           Mobile number <span className="text-red-600">*</span>
         </span>
         <input
@@ -43,13 +46,12 @@ export function AuthForm({ next }: { next: string }) {
           maxLength={15}
           placeholder="10-digit mobile number"
           required
-          className="w-full rounded border border-gray-400 bg-white px-3 py-2.5 text-[15px]
-                     focus:border-rrb-banner focus:outline-none focus:ring-1 focus:ring-rrb-banner"
+          className={FIELD}
         />
       </label>
 
       <label className="block">
-        <span className="mb-1 block text-[13px] font-semibold text-gray-800">
+        <span className={LABEL}>
           Password <span className="text-red-600">*</span>
         </span>
         <input
@@ -57,21 +59,20 @@ export function AuthForm({ next }: { next: string }) {
           type="password"
           autoComplete="current-password"
           required
-          className="w-full rounded border border-gray-400 bg-white px-3 py-2.5 text-[15px]
-                     focus:border-rrb-banner focus:outline-none focus:ring-1 focus:ring-rrb-banner"
+          className={FIELD}
         />
-        <span className="mt-1 block text-right text-[12px] text-gray-600">
-          <a href={FORGOT_LINK} target="_blank" rel="noopener" className="underline hover:text-[#0d2a6b]">
+        <span className="mt-2 block text-right text-[12.5px] text-slate-600">
+          <a href={FORGOT_LINK} target="_blank" rel="noopener" className="font-semibold text-brand-navy underline underline-offset-2">
             Forgot password? Message our team on WhatsApp
           </a>
-          <span className="block text-[11px] text-gray-500" lang="hi">
+          <span className="mt-0.5 block text-[11.5px] text-slate-500" lang="hi">
             पासवर्ड भूल गए? WhatsApp पर टीम को लिखें, नया पासवर्ड मिल जाएगा।
           </span>
         </span>
       </label>
 
       {state && !state.ok && (
-        <p role="alert" className="rounded border border-red-300 bg-red-50 px-3 py-2 text-[13px] text-red-700">
+        <p role="alert" className="rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-[13.5px] text-red-700">
           {state.error}
         </p>
       )}
@@ -79,8 +80,7 @@ export function AuthForm({ next }: { next: string }) {
       <button
         type="submit"
         disabled={pending || state?.ok === true}
-        className="w-full rounded-md bg-[#0d2a6b] px-4 py-3 text-[15px] font-bold text-white
-                   hover:bg-[#0a2158] disabled:opacity-60"
+        className="w-full rounded-xl bg-brand-navy px-4 py-3.5 text-[15.5px] font-bold text-white shadow-soft transition hover:bg-brand-deep active:translate-y-px disabled:opacity-60"
       >
         {pending || state?.ok ? "Signing in…" : "Sign in"}
       </button>

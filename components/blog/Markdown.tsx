@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { ReactNode } from "react";
 
 /**
@@ -120,46 +120,51 @@ function blocks(text: string): Block[] {
 function render(b: Block, key: number): ReactNode {
   switch (b.kind) {
     case "h": {
-      const cls = b.level <= 2 ? "mt-10 text-[26px] font-extrabold text-gray-900" : b.level === 3 ? "mt-8 text-[20px] font-bold text-gray-900" : "mt-6 text-[17px] font-bold text-gray-900";
+      const cls =
+        b.level <= 2
+          ? "mt-12 scroll-mt-24 text-[24px] font-extrabold leading-tight tracking-tight text-slate-900 sm:text-[27px]"
+          : b.level === 3
+            ? "mt-8 scroll-mt-24 text-[19.5px] font-bold leading-snug text-slate-900"
+            : "mt-6 scroll-mt-24 text-[17px] font-bold text-slate-900";
       const id = slugOf(b.text);
       if (b.level <= 2) return <h2 key={key} id={id} className={cls}>{inline(b.text)}</h2>;
       if (b.level === 3) return <h3 key={key} id={id} className={cls}>{inline(b.text)}</h3>;
       return <h4 key={key} id={id} className={cls}>{inline(b.text)}</h4>;
     }
     case "p":
-      return <p key={key} className="mt-4 text-[17px] leading-[1.75] text-gray-800">{inline(b.text)}</p>;
+      return <p key={key} className="mt-4 text-[16.5px] leading-[1.8] text-slate-700 sm:text-[17px]">{inline(b.text)}</p>;
     case "ul":
       return (
-        <ul key={key} className="mt-4 list-disc space-y-1.5 pl-6 text-[17px] leading-[1.7] text-gray-800">
+        <ul key={key} className="mt-4 list-disc space-y-2 pl-6 text-[16.5px] leading-[1.75] text-slate-700 marker:text-brand-saffron sm:text-[17px]">
           {b.items.map((it, j) => <li key={j}>{inline(it)}</li>)}
         </ul>
       );
     case "ol":
       return (
-        <ol key={key} className="mt-4 list-decimal space-y-1.5 pl-6 text-[17px] leading-[1.7] text-gray-800">
+        <ol key={key} className="mt-4 list-decimal space-y-2 pl-6 text-[16.5px] leading-[1.75] text-slate-700 marker:font-bold marker:text-brand-navy sm:text-[17px]">
           {b.items.map((it, j) => <li key={j}>{inline(it)}</li>)}
         </ol>
       );
     case "quote":
-      return <blockquote key={key} className="mt-5 border-l-4 border-[#ff9933] bg-[#fff7ed] px-5 py-3 text-[16px] italic text-gray-800">{inline(b.text)}</blockquote>;
+      return <blockquote key={key} className="mt-6 rounded-r-2xl border-l-4 border-brand-saffron bg-[#fff6e8] px-5 py-4 text-[16.5px] font-medium leading-relaxed text-slate-800">{inline(b.text)}</blockquote>;
     case "img":
       // eslint-disable-next-line @next/next/no-img-element
-      return <img key={key} src={safeUrl(b.src) ?? ""} alt={b.alt} loading="lazy" className="mt-6 w-full rounded-xl border border-gray-200" />;
+      return <img key={key} src={safeUrl(b.src) ?? ""} alt={b.alt} loading="lazy" className="mt-6 w-full rounded-2xl ring-1 ring-brand-line" />;
     case "hr":
-      return <hr key={key} className="my-8 border-gray-200" />;
+      return <hr key={key} className="my-10 border-brand-line" />;
     case "box":
       return (
-        <aside key={key} className="mt-8 rounded-2xl border-2 border-[#0d2a6b] bg-[#eef2fb] p-5 sm:p-6">
-          {b.title && <p className="text-[21px] font-extrabold leading-tight text-[#0d2a6b]">{inline(b.title)}</p>}
+        <aside key={key} className="mt-8 rounded-3xl bg-brand-mist p-5 shadow-soft ring-2 ring-brand-navy/80 sm:p-7">
+          {b.title && <p className="text-[21px] font-extrabold leading-tight tracking-tight text-brand-navy">{inline(b.title)}</p>}
           {b.lines.map((l, j) => (
-            <p key={j} className="mt-2 text-[15.5px] leading-relaxed text-gray-800">{inline(l)}</p>
+            <p key={j} className="mt-2 text-[15.5px] leading-relaxed text-slate-700">{inline(l)}</p>
           ))}
           {b.buttons.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-3">
               {b.buttons.map((bt, j) => {
                 const href = safeUrl(bt.href);
                 if (!href) return null;
-                const cls = j === 0 ? "rounded-md bg-[#0d2a6b] px-5 py-3 text-[15px] font-bold text-white shadow hover:bg-[#0a2158]" : "rounded-md border border-[#0d2a6b] bg-white px-5 py-3 text-[15px] font-semibold text-[#0d2a6b] hover:bg-[#e3e9f7]";
+                const cls = j === 0 ? "rounded-xl bg-brand-navy px-5 py-3 text-[15px] font-bold text-white shadow-soft transition hover:bg-brand-deep" : "rounded-xl border border-brand-line bg-white px-5 py-3 text-[15px] font-bold text-brand-navy transition hover:border-brand-navy/40";
                 // Files and other sites open in a new tab; pages of this site stay in it.
                 return !href.startsWith("/") || /\.(pdf|png|jpe?g)$/i.test(href) ? (
                   <a key={j} href={href} target="_blank" rel="noopener" className={cls}>{bt.label}</a>
@@ -185,16 +190,16 @@ function inline(text: string): ReactNode[] {
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(text.slice(last, m.index));
     const tok = m[0];
-    if (tok.startsWith("**")) out.push(<b key={k++}>{tok.slice(2, -2)}</b>);
-    else if (tok.startsWith("`")) out.push(<code key={k++} className="rounded bg-gray-100 px-1 text-[15px]">{tok.slice(1, -1)}</code>);
+    if (tok.startsWith("**")) out.push(<b key={k++} className="font-bold text-slate-900">{tok.slice(2, -2)}</b>);
+    else if (tok.startsWith("`")) out.push(<code key={k++} className="rounded-md bg-brand-mist px-1.5 py-0.5 text-[15px] ring-1 ring-brand-line">{tok.slice(1, -1)}</code>);
     else if (tok.startsWith("*")) out.push(<i key={k++}>{tok.slice(1, -1)}</i>);
     else {
       const link = /^\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)$/.exec(tok);
       if (link) {
         const href = safeUrl(link[2]);
         if (!href) out.push(link[1]);
-        else if (href.startsWith("/")) out.push(<Link key={k++} href={href} className="font-semibold text-[#0d2a6b] underline">{link[1]}</Link>);
-        else out.push(<a key={k++} href={href} className="font-semibold text-[#0d2a6b] underline" rel="noopener">{link[1]}</a>);
+        else if (href.startsWith("/")) out.push(<Link key={k++} href={href} className="font-semibold text-brand-navy underline underline-offset-2">{link[1]}</Link>);
+        else out.push(<a key={k++} href={href} className="font-semibold text-brand-navy underline underline-offset-2" rel="noopener">{link[1]}</a>);
       } else out.push(tok);
     }
     last = m.index + tok.length;

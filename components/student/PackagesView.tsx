@@ -1,16 +1,23 @@
 import Link from "@/components/Link";
 import { BuyButton } from "@/components/BuyButton";
+import { Icon } from "@/components/landing/icons";
 import { CONTACT } from "@/lib/contact";
 import { formatDate } from "@/lib/format-time";
 import { KIND_LABEL, rupees, type Enrollment, type Package } from "@/lib/packages";
 import { LAUNCH } from "@/lib/launch";
 
-const Y = "#ff9933";
-
 const KIND_POINTS: Record<Package["kind"], string[]> = {
   sectional: ["All practice papers of the 5 tests", "Up to 3 attempts per paper", "Best T-Score per paper, weakest first", "Today's plan on the dashboard"],
   full: ["Every Full Mock Test", "All 5 tests in one sitting, hall order", "Scorecard out of 30, shareable", "Batch leaderboard"],
   combo: ["Everything in Sectional", "Everything in Full Mock", "The complete CBAT preparation", "Best value"],
+};
+
+/** The page's opening words: the same for the visitor's dark band and the student's plain heading. */
+export const PACKAGES_HEAD = {
+  eyebrow: "RRB ALP Psycho Test · Packages",
+  title: "Pick what you need. Start today.",
+  lead: `Sectional tests for daily practice, Full Mock Tests for exam-day rehearsal, or both together.${LAUNCH.freeMock ? " Every account gets one free Full Mock to try first." : " Admission and payment are through the Kautilya Classes team."}`,
+  leadHi: `रोज़ के अभ्यास के लिए सेक्शनल, परीक्षा जैसी रिहर्सल के लिए फुल मॉक, या दोनों।${LAUNCH.freeMock ? " हर अकाउंट को एक फ्री फुल मॉक।" : " दाखिला कौटिल्य क्लासेज़ की टीम से।"}`,
 };
 
 export interface PackagesInput {
@@ -25,142 +32,167 @@ export interface PackagesInput {
   paid: boolean;
   /** The code typed on the page, checked: the price it gives per package, or why it does not. */
   coupon?: { code: string; message: string | null; prices: Map<string, { price: number; discount: number }> } | null;
+  /** False when the page has already said the opening words on its own band (the visitor's page). */
+  heading?: boolean;
 }
 
+const SOLID = "block w-full rounded-xl bg-brand-navy px-4 py-3 text-center text-[14.5px] font-bold text-white transition hover:bg-brand-deep disabled:opacity-60";
+const LINE = "block w-full rounded-xl border border-brand-line bg-white px-4 py-3 text-center text-[14.5px] font-bold text-brand-navy transition hover:bg-brand-mist disabled:opacity-60";
+const GREEN = "inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-[14.5px] font-bold text-white transition hover:bg-emerald-700";
+
 /** The packages on sale and the free mock; the markup alone, drawn from what the page loaded. */
-export function PackagesView({ profile, packages, freeMock, online, held, paid, coupon = null }: PackagesInput) {
+export function PackagesView({ profile, packages, freeMock, online, held, paid, coupon = null, heading = true }: PackagesInput) {
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10">
+    <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-16 pt-8 md:pb-20 md:pt-10">
       {paid && (
-        <p className="mb-6 rounded-xl border border-green-300 bg-green-50 px-5 py-4 text-[14px] font-semibold text-green-800">
-          ✓ Payment received. Your package is active: open the dashboard and start.
-          <span className="block font-normal" lang="hi">भुगतान मिल गया। आपका पैकेज चालू है, डैशबोर्ड खोलकर शुरू करें।</span>
-          <Link href="/dashboard" className="mt-2 inline-block rounded bg-[#0d2a6b] px-4 py-1.5 text-[13px] font-bold text-white">Go to dashboard →</Link>
-        </p>
+        <div className="mb-8 flex flex-wrap items-center gap-4 rounded-2xl bg-emerald-50 px-5 py-4 ring-1 ring-emerald-600/30">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white" aria-hidden="true">
+            <Icon name="check" strokeWidth={3} />
+          </span>
+          <p className="min-w-0 grow basis-[240px] text-[14.5px] font-bold text-emerald-900">
+            Payment received. Your package is active: open the dashboard and start.
+            <span className="block font-normal" lang="hi">
+              भुगतान मिल गया। आपका पैकेज चालू है, डैशबोर्ड खोलकर शुरू करें।
+            </span>
+          </p>
+          <Link href="/dashboard" className="rounded-xl bg-brand-navy px-4 py-2.5 text-[13.5px] font-bold text-white transition hover:bg-brand-deep">
+            Go to dashboard →
+          </Link>
+        </div>
       )}
-      <p className="text-[12px] font-bold uppercase tracking-[0.25em] text-[#c8102e]">RRB ALP Psycho Test · Packages</p>
-      <h1 className="mt-2 text-[30px] font-extrabold text-gray-900 sm:text-[38px]">Pick what you need. Start today.</h1>
-      <p className="mt-2 max-w-2xl text-[15px] text-gray-600">
-        Sectional tests for daily practice, Full Mock Tests for exam-day rehearsal, or both together.{LAUNCH.freeMock ? " Every account gets one free Full Mock to try first." : " Admission and payment are through the Kautilya Classes team."}
-        <span className="block text-[14px] text-gray-500" lang="hi">रोज़ के अभ्यास के लिए सेक्शनल, परीक्षा जैसी रिहर्सल के लिए फुल मॉक, या दोनों।{LAUNCH.freeMock ? " हर अकाउंट को एक फ्री फुल मॉक।" : " दाखिला कौटिल्य क्लासेज़ की टीम से।"}</span>
-      </p>
+
+      {heading && (
+        <div className="mb-8">
+          <p className="text-[12px] font-bold uppercase tracking-[0.2em] text-[#c8102e]">{PACKAGES_HEAD.eyebrow}</p>
+          <h1 className="mt-2 text-[30px] font-extrabold leading-tight tracking-tight text-slate-900 sm:text-[38px]">{PACKAGES_HEAD.title}</h1>
+          <p className="mt-2 max-w-2xl text-[15.5px] leading-relaxed text-slate-600">
+            {PACKAGES_HEAD.lead}
+            <span className="block text-[14px] text-slate-500" lang="hi">
+              {PACKAGES_HEAD.leadHi}
+            </span>
+          </p>
+        </div>
+      )}
 
       {/* How to get a package, until online buying opens */}
       {!LAUNCH.onlineBuy && !profile && (
-        <section className="mt-8 flex flex-wrap items-center gap-5 rounded-2xl border-2 border-dashed border-green-400 bg-green-50 p-6">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-green-600 text-[24px]" aria-hidden="true">💬</div>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-[20px] font-extrabold text-gray-900">New student? Message our team on WhatsApp</h2>
-            <p className="mt-1 text-[14px] text-gray-700">Send your name, mobile number and the package you want. Your login and package are set up the same day. Kautilya Classes students get theirs from the institute.</p>
-            <p className="text-[13px] text-gray-500" lang="hi">नाम, मोबाइल नंबर और पैकेज का नाम भेजें। उसी दिन लॉगिन और पैकेज चालू।</p>
+        <section className="flex flex-wrap items-center gap-5 rounded-3xl bg-white p-6 shadow-soft ring-1 ring-brand-line sm:p-7">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-600 text-white" aria-hidden="true">
+            <Icon name="phone" className="h-6 w-6" />
+          </span>
+          <div className="min-w-0 grow basis-[260px]">
+            <h2 className="text-[20px] font-extrabold leading-tight text-slate-900">New student? Message our team on WhatsApp</h2>
+            <p className="mt-1.5 text-[14.5px] leading-relaxed text-slate-700">Send your name, mobile number and the package you want. Your login and package are set up the same day. Kautilya Classes students get theirs from the institute.</p>
+            <p className="mt-0.5 text-[13px] text-slate-500" lang="hi">
+              नाम, मोबाइल नंबर और पैकेज का नाम भेजें। उसी दिन लॉगिन और पैकेज चालू।
+            </p>
           </div>
-          <a href={CONTACT.whatsapp} className="rounded-md bg-green-600 px-5 py-3 text-[14px] font-bold text-white hover:bg-green-700">Message our team →</a>
+          <a href={CONTACT.whatsapp} className={GREEN}>
+            Message our team <Icon name="arrow" className="h-4 w-4" strokeWidth={2.4} />
+          </a>
         </section>
       )}
 
       {/* Free mock */}
       {LAUNCH.freeMock && (
-      <section id="free" className="mt-8 flex flex-wrap items-center gap-5 rounded-2xl border-2 border-dashed border-green-400 bg-green-50 p-6">
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-green-600 text-[24px]" aria-hidden="true">🎁</div>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[20px] font-extrabold text-gray-900">
-            Free Full Mock Test <span className="ml-2 rounded bg-green-600 px-2 py-0.5 align-middle text-[11px] font-bold uppercase text-white">₹0</span>
-          </h2>
-          <p className="mt-1 text-[14px] text-gray-700">
-            {freeMock ? <>{freeMock.name}: </> : null}all 5 tests in one sitting with the real timing, and your T-Score at the end. No package needed, just a free account.
-          </p>
-          <p className="text-[13px] text-gray-500" lang="hi">पाँचों टेस्ट एक बार में, असली समय के साथ, अंत में T-Score। कोई पैकेज नहीं, सिर्फ़ फ्री अकाउंट।</p>
-        </div>
-        {profile ? (
-          <Link href={freeMock ? `/mock/${freeMock.slug}` : "/mocks"} className="rounded-md bg-green-600 px-5 py-3 text-[14px] font-bold text-white hover:bg-green-700">
-            {freeMock ? "Start the free mock →" : "See Full Mocks →"}
-          </Link>
-        ) : (
-          <Link href="/signup?next=/packages" className="rounded-md bg-green-600 px-5 py-3 text-[14px] font-bold text-white hover:bg-green-700">
-            Create free account →
-          </Link>
-        )}
-      </section>
+        <section id="free" className="relative mt-5 flex scroll-mt-24 flex-wrap items-center gap-5 overflow-hidden rounded-3xl bg-gradient-to-r from-emerald-800 to-emerald-700 p-6 text-white shadow-lift sm:p-7">
+          <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-emerald-400/25 blur-3xl" aria-hidden="true" />
+          <span className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25 sm:flex" aria-hidden="true">
+            <Icon name="gift" className="h-7 w-7" />
+          </span>
+          <div className="relative min-w-0 grow basis-[260px]">
+            <h2 className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[21px] font-extrabold leading-tight">
+              Free Full Mock Test <span className="rounded-full bg-white px-2.5 py-0.5 text-[11.5px] font-extrabold uppercase tracking-wider text-emerald-800">₹0</span>
+            </h2>
+            <p className="mt-1.5 text-[14.5px] leading-relaxed text-emerald-50">
+              {freeMock ? <>{freeMock.name}: </> : null}all 5 tests in one sitting with the real timing, and your T-Score at the end. No package needed, just a free account.
+            </p>
+            <p className="mt-0.5 text-[13px] text-emerald-100" lang="hi">
+              पाँचों टेस्ट एक बार में, असली समय के साथ, अंत में T-Score। कोई पैकेज नहीं, सिर्फ़ फ्री अकाउंट।
+            </p>
+          </div>
+          {profile ? (
+            <Link href={freeMock ? `/mock/${freeMock.slug}` : "/mocks"} className="relative rounded-xl bg-white px-5 py-3 text-center text-[14.5px] font-extrabold text-emerald-800 shadow-soft transition hover:bg-emerald-50">
+              {freeMock ? "Start the free mock →" : "See Full Mocks →"}
+            </Link>
+          ) : (
+            <Link href="/signup?next=/packages" className="relative rounded-xl bg-white px-5 py-3 text-center text-[14.5px] font-extrabold text-emerald-800 shadow-soft transition hover:bg-emerald-50">
+              Create free account →
+            </Link>
+          )}
+        </section>
       )}
 
       {/* Coupon */}
       {online && (
-      <form method="get" action="/packages" className="mt-6 flex flex-wrap items-end gap-2">
-        <label className="block">
-          <span className="mb-1 block text-[12px] font-semibold text-gray-700">Have a coupon code? <span lang="hi">कूपन कोड?</span></span>
-          <input name="coupon" defaultValue={coupon?.code ?? ""} placeholder="KAUTILYA100" className="w-48 rounded-md border border-gray-400 px-3 py-2 text-[14px] uppercase" />
-        </label>
-        <button type="submit" className="rounded-md border border-[#0d2a6b] px-4 py-2 text-[14px] font-bold text-[#0d2a6b] hover:bg-[#eef2fb]">Apply</button>
-        {coupon && (
-          <span className={`text-[13px] font-semibold ${coupon.message ? "text-red-700" : "text-green-700"}`}>
-            {coupon.message ?? `✓ Code ${coupon.code} applied`}
-          </span>
-        )}
-      </form>
+        <form method="get" action="/packages" className="mt-8 flex flex-wrap items-end gap-2.5">
+          <label className="block">
+            <span className="mb-1.5 block text-[12.5px] font-bold text-slate-700">
+              Have a coupon code? <span lang="hi">कूपन कोड?</span>
+            </span>
+            <input name="coupon" defaultValue={coupon?.code ?? ""} placeholder="KAUTILYA100" className="w-52 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-[14.5px] uppercase focus:border-brand-royal focus:outline-none focus:ring-2 focus:ring-brand-royal/25" />
+          </label>
+          <button type="submit" className="rounded-xl border border-brand-navy bg-white px-4 py-2.5 text-[14.5px] font-bold text-brand-navy transition hover:bg-brand-mist">
+            Apply
+          </button>
+          {coupon && <span className={`pb-2.5 text-[13.5px] font-bold ${coupon.message ? "text-rose-700" : "text-emerald-700"}`}>{coupon.message ?? `✓ Code ${coupon.code} applied`}</span>}
+        </form>
       )}
 
       {/* Packages */}
-      <div className="mt-6 grid gap-5 md:grid-cols-3">
-        {packages.length === 0 && (
-          <p className="rounded-xl border border-dashed border-gray-300 bg-white p-8 text-center text-[14px] text-gray-500 md:col-span-3">
-            Packages will be listed here soon. Ask at the office or on WhatsApp.
-          </p>
-        )}
+      <div className="mt-9 grid gap-5 md:grid-cols-3">
+        {packages.length === 0 && <p className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center text-[14.5px] text-slate-500 md:col-span-3">Packages will be listed here soon. Ask at the office or on WhatsApp.</p>}
         {packages.map((p) => {
           const mine = held.get(p.id) ?? null;
           const best = p.kind === "combo";
           const off = coupon?.prices.get(p.id) ?? null;
           const price = off ? off.price : p.priceInr;
           return (
-            <section
-              key={p.id}
-              id={p.kind}
-              className={`relative flex flex-col rounded-2xl border bg-white p-6 shadow-sm ${best ? "border-[#0d2a6b] ring-2 ring-[#0d2a6b]/20" : "border-gray-200"}`}
-            >
-              {best && (
-                <span className="absolute -top-3 left-6 rounded-full px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#0d2a6b]" style={{ background: Y }}>
-                  Best value
-                </span>
+            <section key={p.id} id={p.kind} className={`relative flex scroll-mt-24 flex-col rounded-3xl bg-white p-6 sm:p-7 ${best ? "shadow-lift ring-2 ring-brand-navy" : "shadow-soft ring-1 ring-brand-line"}`}>
+              {best && <span className="absolute -top-3 left-6 rounded-full bg-gradient-to-b from-brand-gold to-brand-flame px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-brand-ink shadow-glow">Best value</span>}
+              <p className="text-[11.5px] font-bold uppercase tracking-[0.18em] text-brand-royal">{KIND_LABEL[p.kind]}</p>
+              <h2 className="mt-1 text-[22px] font-extrabold leading-tight tracking-tight text-slate-900">{p.name}</h2>
+              {p.nameHi && (
+                <p className="text-[13px] text-slate-500" lang="hi">
+                  {p.nameHi}
+                </p>
               )}
-              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#c8102e]">{KIND_LABEL[p.kind]}</p>
-              <h2 className="mt-1 text-[22px] font-extrabold leading-tight text-gray-900">{p.name}</h2>
-              {p.nameHi && <p className="text-[13px] text-gray-500" lang="hi">{p.nameHi}</p>}
-              <div className="mt-4 flex items-baseline gap-2">
-                <span className="text-[36px] font-extrabold text-[#0d2a6b]">{rupees(price)}</span>
-                {off ? (
-                  <span className="text-[15px] text-gray-400 line-through">{rupees(p.priceInr)}</span>
-                ) : (
-                  p.mrpInr && p.mrpInr > p.priceInr && <span className="text-[15px] text-gray-400 line-through">{rupees(p.mrpInr)}</span>
+              <div className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <span className="text-[38px] font-extrabold leading-none tracking-tight text-brand-navy">{rupees(price)}</span>
+                {off ? <span className="text-[15px] text-slate-400 line-through">{rupees(p.priceInr)}</span> : p.mrpInr && p.mrpInr > p.priceInr && <span className="text-[15px] text-slate-400 line-through">{rupees(p.mrpInr)}</span>}
+                {off && (
+                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11.5px] font-bold text-emerald-800">
+                    −{rupees(off.discount)} with {coupon?.code}
+                  </span>
                 )}
-                {off && <span className="rounded bg-green-100 px-2 py-0.5 text-[11px] font-bold text-green-800">−{rupees(off.discount)} with {coupon?.code}</span>}
               </div>
-              <p className="text-[12px] text-gray-500">{p.validityDays ? `Valid ${p.validityDays} days from purchase` : "No expiry"} · incl. all taxes</p>
-              <ul className="mt-4 flex-1 space-y-1.5 text-[14px] text-gray-700">
+              <p className="mt-1.5 text-[12.5px] font-semibold text-slate-500">{p.validityDays ? `Valid ${p.validityDays} days from purchase` : "No expiry"} · incl. all taxes</p>
+              <ul className="mt-5 flex-1 space-y-2.5 border-t border-brand-line pt-5 text-[14.5px] text-slate-700">
                 {KIND_POINTS[p.kind].map((pt) => (
-                  <li key={pt} className="flex gap-2">
-                    <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-green-100 text-[10px] font-bold text-green-700" aria-hidden="true">✓</span>
+                  <li key={pt} className="flex gap-2.5">
+                    <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700" aria-hidden="true">
+                      <Icon name="check" className="h-3.5 w-3.5" strokeWidth={3} />
+                    </span>
                     {pt}
                   </li>
                 ))}
               </ul>
-              {p.description && <p className="mt-3 text-[12px] text-gray-500">{p.description}</p>}
-              <div className="mt-5">
+              {p.description && <p className="mt-4 text-[13px] leading-relaxed text-slate-500">{p.description}</p>}
+              <div className="mt-6">
                 {mine ? (
-                  <p className="rounded-md bg-green-50 px-4 py-3 text-center text-[13px] font-bold text-green-800">
-                    ✓ Active{mine.expiresAt ? ` till ${formatDate(mine.expiresAt.slice(0, 10))}` : ""}
-                  </p>
+                  <p className="rounded-xl bg-emerald-50 px-4 py-3 text-center text-[13.5px] font-bold text-emerald-800 ring-1 ring-emerald-600/20">✓ Active{mine.expiresAt ? ` till ${formatDate(mine.expiresAt.slice(0, 10))}` : ""}</p>
                 ) : !online ? (
-                  <p className="rounded-md border border-dashed border-gray-300 px-4 py-3 text-center text-[12px] text-gray-600">Admission through the Kautilya Classes team</p>
+                  <p className="rounded-xl border border-dashed border-slate-300 px-4 py-3 text-center text-[12.5px] font-semibold text-slate-600">Admission through the Kautilya Classes team</p>
                 ) : !profile && LAUNCH.signup ? (
-                  <Link href={`/signup?next=/packages`} className={`block rounded-md px-4 py-3 text-center text-[14px] font-bold ${best ? "bg-[#0d2a6b] text-white hover:bg-[#0a2158]" : "border border-[#0d2a6b] text-[#0d2a6b] hover:bg-[#eef2fb]"}`}>
+                  <Link href={`/signup?next=/packages`} className={best ? SOLID : LINE}>
                     Create account to buy
                   </Link>
                 ) : !profile ? (
-                  <Link href="/login?next=/packages" className={`block rounded-md px-4 py-3 text-center text-[14px] font-bold ${best ? "bg-[#0d2a6b] text-white hover:bg-[#0a2158]" : "border border-[#0d2a6b] text-[#0d2a6b] hover:bg-[#eef2fb]"}`}>
+                  <Link href="/login?next=/packages" className={best ? SOLID : LINE}>
                     Sign in to buy
                   </Link>
                 ) : online ? (
-                  <BuyButton slug={p.slug} coupon={off ? coupon?.code : ""} label={`Buy · ${rupees(price)}`} className={`w-full rounded-md px-4 py-3 text-center text-[14px] font-bold disabled:opacity-60 ${best ? "bg-[#0d2a6b] text-white hover:bg-[#0a2158]" : "border border-[#0d2a6b] text-[#0d2a6b] hover:bg-[#eef2fb]"}`} />
+                  <BuyButton slug={p.slug} coupon={off ? coupon?.code : ""} label={`Buy · ${rupees(price)}`} className={best ? SOLID : LINE} />
                 ) : null}
               </div>
             </section>
@@ -168,13 +200,21 @@ export function PackagesView({ profile, packages, freeMock, online, held, paid, 
         })}
       </div>
 
-      <p className="mt-6 text-[13px] text-gray-600">
+      <p className="mt-8 text-[13.5px] leading-relaxed text-slate-600">
         {online ? (
           <>Pay securely by UPI, card or net banking through Razorpay. The package is added the moment the payment goes through.</>
         ) : (
-          <>Admission and payment are handled by the Kautilya Classes team: message us on WhatsApp ({CONTACT.phone}) with your name and mobile number, and the package is added to your account the same day.</>
+          <>
+            Admission and payment are handled by the Kautilya Classes team: message us on WhatsApp ({CONTACT.phone}) with your name and mobile number, and the package is added to your account the same day.
+          </>
         )}
-        <span className="block text-[12px] text-gray-500">Kautilya Classes students get their package from the institute. See the <Link href="/refund-policy" className="underline">refund policy</Link>.</span>
+        <span className="mt-1 block text-[12.5px] text-slate-500">
+          Kautilya Classes students get their package from the institute. See the{" "}
+          <Link href="/refund-policy" className="font-semibold text-brand-navy underline underline-offset-2">
+            refund policy
+          </Link>
+          .
+        </span>
       </p>
     </main>
   );

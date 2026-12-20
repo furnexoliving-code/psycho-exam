@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { PublicFooter, PublicHeader } from "@/components/landing/LandingPage";
+import Link from "@/components/Link";
+import { PublicShell } from "@/components/landing/PublicShell";
+import { PageHero } from "@/components/landing/PageHero";
+import { Icon } from "@/components/landing/icons";
 import { examLabel } from "@/components/blog/PostView";
 import { formatDate } from "@/lib/format-time";
 import { listPublishedPosts } from "@/lib/blog";
@@ -15,45 +17,58 @@ export const metadata: Metadata = {
 export const revalidate = 300;
 
 /**
- * The articles, newest first. Nothing in the portal's menus leads here;
- * search engines reach it through the sitemap and the footer, and a
- * reader through a search result.
+ * The articles, newest first. Search engines reach it through the
+ * sitemap, the menu and the footer, and a reader through a search result.
  */
 export default async function BlogIndex() {
   const posts = await listPublishedPosts();
   return (
-    <div className="flex min-h-screen flex-col bg-white text-gray-900">
-      <PublicHeader />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 md:py-14">
-        <p className="text-[12px] font-bold uppercase tracking-[0.25em] text-[#c8102e]">Articles · लेख</p>
-        <h1 className="mt-2 text-[32px] font-extrabold sm:text-[40px]">Railway psycho test guides</h1>
-        <p className="mt-2 max-w-2xl text-[16px] text-gray-600">How the five tests of the CBAT work, what the T-Score means, and how to prepare. Written by Team Kautilya; the educator behind them is Pindel Sir (Er. Mahendra Pindel), founder of Kautilya Classes.</p>
+    <PublicShell tone="mist">
+      <PageHero
+        crumbs={[{ href: "/", label: "Home" }, { label: "Articles" }]}
+        eyebrow="Articles · लेख"
+        title="Railway psycho test guides"
+        lead="How the five tests of the CBAT work, what the T-Score means, and how to prepare. Written by Team Kautilya; the educator behind them is Pindel Sir (Er. Mahendra Pindel), founder of Kautilya Classes."
+      />
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-16 pt-8 md:pb-20 md:pt-12">
         {posts.length === 0 ? (
-          <p className="mt-10 rounded-xl border border-dashed border-gray-300 p-10 text-center text-[14px] text-gray-500">Articles are on their way.</p>
+          <p className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center text-[15px] text-slate-500">Articles are on their way.</p>
         ) : (
-          <ul className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {posts.map((p) => (
-              <li key={p.id} className="flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm hover:shadow-md">
+              <li key={p.id} className="group relative flex flex-col overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-brand-line transition duration-200 hover:-translate-y-1 hover:shadow-lift hover:ring-brand-navy/25">
                 {p.coverImageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={p.coverImageUrl} alt="" className="h-44 w-full object-cover" loading="lazy" />
                 ) : (
-                  <div className="flex h-44 items-center justify-center bg-[#0d2a6b] text-[12px] font-bold uppercase tracking-[0.25em] text-[#ff9933]">{examLabel(p.exam)} · Psycho Test</div>
+                  <div className="kc-hero relative isolate flex h-44 flex-col items-center justify-center gap-3 overflow-hidden text-white" aria-hidden="true">
+                    <div className="kc-grid absolute inset-0 -z-10" />
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-brand-gold ring-1 ring-white/20">
+                      <Icon name="book" className="h-6 w-6" />
+                    </span>
+                    <span className="text-[11.5px] font-bold uppercase tracking-[0.22em] text-brand-gold">{examLabel(p.exam)} · Psycho Test</span>
+                  </div>
                 )}
-                <div className="flex flex-1 flex-col p-5">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500">{examLabel(p.exam)}{p.publishedAt ? ` · ${formatDate(p.publishedAt)}` : ""}</p>
-                  <h2 className="mt-1 text-[19px] font-extrabold leading-tight">
-                    <Link href={`/blog/${p.slug}`} className="hover:underline">{p.title}</Link>
+                <div className="flex flex-1 flex-col p-5 sm:p-6">
+                  <p className="text-[11.5px] font-bold uppercase tracking-[0.14em] text-brand-royal">
+                    {examLabel(p.exam)}
+                    {p.publishedAt ? <span className="font-semibold text-slate-500"> · {formatDate(p.publishedAt)}</span> : null}
+                  </p>
+                  <h2 className="mt-2 text-[19px] font-extrabold leading-snug tracking-tight text-slate-900">
+                    <Link href={`/blog/${p.slug}`} className="after:absolute after:inset-0 after:rounded-3xl group-hover:text-brand-navy">
+                      {p.title}
+                    </Link>
                   </h2>
-                  {p.excerpt && <p className="mt-2 line-clamp-3 flex-1 text-[14px] text-gray-600">{p.excerpt}</p>}
-                  <Link href={`/blog/${p.slug}`} className="mt-3 text-[13px] font-bold text-[#0d2a6b] hover:underline">Read →</Link>
+                  {p.excerpt && <p className="mt-2 line-clamp-3 flex-1 text-[14.5px] leading-relaxed text-slate-600">{p.excerpt}</p>}
+                  <p className="mt-4 inline-flex items-center gap-1.5 text-[13.5px] font-bold text-brand-navy" aria-hidden="true">
+                    Read the article <Icon name="arrow" className="h-4 w-4 transition group-hover:translate-x-0.5" strokeWidth={2.4} />
+                  </p>
                 </div>
               </li>
             ))}
           </ul>
         )}
       </main>
-      <PublicFooter />
-    </div>
+    </PublicShell>
   );
 }
