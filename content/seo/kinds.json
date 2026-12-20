@@ -946,6 +946,169 @@
  },
  {
   "kind": "kind",
+  "code": "1g",
+  "slug": "rail-signal-position-test",
+  "battery": 1,
+  "name": "Rail Signal Position Test",
+  "hindi": "रेल संकेत स्थिति परीक्षण",
+  "title": "Rail Signal Position Test for RRB ALP: Pattern, Example",
+  "description": "Rail Signal Position Test (1g) of the RRB ALP CBAT Memory Test: rail signals on a railway map in two sections; mark where each stood. Example and tips.",
+  "keywords": [
+   "rail signal position test rrb alp",
+   "rail signal position test kaise hota hai",
+   "rrb alp memory test 1g",
+   "rrb alp second mock link memory test",
+   "rail sanket sthiti parikshan rrb alp",
+   "cbat memory test railway map signals",
+   "signal position test alp psycho test",
+   "alp cbat mock link cen 01/2025 memory test",
+   "rail signal position test questions"
+  ],
+  "intro": [
+   "The Rail Signal Position Test is kind 1g of the Memory Test, Test 1 of the RRB ALP CBAT. The railway's second mock link for CEN 01/2025 (24 October 2026) gives Test 1 as this kind, in two sections. Each section is a railway map with rail signals on it. In the mock link each section has 3 questions in 2 minutes: 1 minute to study the map and 1 minute to answer. This portal gives 12 questions a section, with 2 minutes to study and 2 minutes to answer, so 24 questions in 8 minutes. You memorise where each rail signal stands. Then, on the same map lettered A to D, you name the letter at each signal's place.",
+   "On the study screen a railway map appears with the rail signals at their places. There is nothing to click. When the study clock ends, the test screen opens. The same map returns with the letters A, B, C and D in place of the signals, and the signals sit beside it as pictures, one question each. You click the letter at each signal's old place; the click is kept at once, and the section closes when its clock reaches zero or on Submit. This page gives the screen flow, a method for both stages, an example with the mock link's own answers and a 7-day plan."
+  ],
+  "introHi": "रेल संकेत स्थिति परीक्षण (1g) RRB ALP CBAT के पहले टेस्ट यानी स्मृति परीक्षण का एक प्रकार है। CEN 01/2025 के लिए रेलवे का दूसरा मॉक लिंक (24 अक्टूबर 2026) टेस्ट 1 इसी प्रकार में देता है। इसमें दो खंड हैं और हर खंड में एक रेल मानचित्र पर रेल संकेतों की स्थिति याद करनी है; फिर वही नक्शा A से D अक्षरों के साथ आता है और हर संकेत के लिए उसकी जगह वाला अक्षर चुनना है। मॉक लिंक में हर खंड में 3 सवाल 2 मिनट में थे, यानी 1 मिनट नक्शा याद करने के लिए और 1 मिनट जवाब देने के लिए। इस पोर्टल पर हर खंड में 12 सवाल हैं, 2 मिनट नक्शा याद करने के लिए और 2 मिनट जवाब के लिए, यानी 24 सवाल 8 मिनट में।",
+  "answerStyle": "Four options A to D against each pictured signal; click the letter that now stands where it stood. A letter may stand at more than one place on the map, so recall the spot, not the letter.",
+  "hallNote": "This portal's own count and clock: 12 questions a section, with 2 minutes to study and 2 minutes to answer, the same as the House Position Test. The railway's second mock link for CEN 01/2025 gave 3 questions a section, 1 minute to study and 1 minute to answer.",
+  "how": [
+   {
+    "h": "Instruction screen",
+    "p": "The test opens with the first section's rules in Hindi and English. The wording is from the railway's second mock link; the count and clock are this portal's: 12 questions, 4 minutes (2+2). The rules speak of a railway map with symbols; the symbols are the rail signals. On the portal this screen allows 5 minutes; Skip Instruction starts the test sooner."
+   },
+   {
+    "h": "Study screen, Section 1",
+    "p": "A railway map appears under its own clock of 2 minutes, with 12 rail signals at their places. The portal's screen calls the section Part 1. There is nothing to click or write; at zero the map closes and will not return."
+   },
+   {
+    "h": "Test screen, Section 1",
+    "p": "The lettered map sits at the left, with the letters A to D where the signals stood. The 12 signals stand at the right as questions, one picture each with A to D. Click the letter at each signal's old place; the click is kept at once, and Save only sends it up. The clock gives 2 minutes for the section's 12 signals."
+   },
+   {
+    "h": "Break, then Section 2",
+    "p": "A short break with a summary follows. Then the second section opens with an instruction screen of its own, as in the mock link, with Skip Instruction to go on sooner. It brings its own railway map and its own 12 signals: again 2 minutes to study and 2 minutes to answer."
+   },
+   {
+    "h": "Submit",
+    "p": "Press Submit, or the clock submits for you at zero. Submit in Section 1 closes only that section, and the break opens. After Section 2 your T-Score appears at once on the portal, with a review of every signal. In a Full Mock, Test 2 follows after a break."
+   }
+  ],
+  "example": {
+   "lines": [
+    "Study screen, as the portal's sample of the mock link's first section shows it: a railway map with three rail signals on it. One is a post with two round lights, one has three lamps in a box, and one has crossed arms.",
+    "Test screen: the same map with the letters A, B, C and D at seven places, so some letters stand twice. The three signals are pictured beside it as questions 1 to 3.",
+    "Where did signal 1 stand? Where did signal 2 stand? Where did signal 3 stand?"
+   ],
+   "answer": "In the mock link's first section the answers for signals 1 to 3 are D, B and A. In its second section, three more signals on a railway map, the answers are B, C and A."
+  },
+  "method": [
+   {
+    "h": "Read the tracks first, then the signals",
+    "p": "Take in the tracks in one glance: which way the main line runs, where a line forks off, where two lines cross. The lettered map keeps every track. Then take the signals in a fixed order, left to right and top to bottom."
+   },
+   {
+    "h": "Give every signal an address",
+    "p": "Name each signal by the track it stands on and what is near it: the signal at the fork, the one where the lines cross, the one at the end of the upper line. An address survives the study clock; a picture of the whole map does not."
+   },
+   {
+    "h": "Test yourself before the clock ends",
+    "p": "The study clock is 2 minutes. At about a minute and a half, look away from the map and recall each signal's address. Take one more look for any that will not come. At zero the map is gone."
+   },
+   {
+    "h": "Go picture, address, letter",
+    "p": "Look at the pictured signal, recall its address, find that spot on the lettered map and read the letter standing there. Click it; the answer is kept at once, and there is no Save & Next on this screen. The same letter can stand at another place too, so the spot decides, not the letter."
+   }
+  ],
+  "tips": [
+   {
+    "h": "Learn the signals by shape",
+    "p": "The questions are pictures of the signals. In the portal's sample of the mock link they differ in shape: a post with round lights, three lamps in a box, crossed arms. Name each one by its shape as you fix its place, so the picture beside the test map calls up the place at once."
+   },
+   {
+    "h": "Expect the same letter at more than one place",
+    "p": "The test map has only four letters, A to D, for all its places. It can also carry more lettered places than there were signals, as the sample does: seven places for three signals. A letter you half remember proves nothing. Fix the place; the letter at that place is the answer."
+   },
+   {
+    "h": "Keep to 10 seconds a signal",
+    "p": "12 signals in 2 minutes is 10 seconds each. Mark the signals you are sure of first and do not wait on one that will not come. The CBAT has no negative marking, so click a letter for every signal before the clock ends."
+   },
+   {
+    "h": "Watch for a shape that returns",
+    "p": "In the sample the same three shapes come again in Section 2, each at a new place. The place a shape held in Section 1 means nothing in Section 2. Give every signal a fresh address on the second map."
+   },
+   {
+    "h": "Treat Section 2 as a new test",
+    "p": "Section 2 has its own instruction screen, its own map and its own clocks. On the portal that instruction screen can run for 3 minutes. Use it to clear your head, or press Skip Instruction when you are ready."
+   }
+  ],
+  "mistakes": [
+   "Memorising the signals as pictures without tying each one to a track, a fork or a crossing.",
+   "Clicking a letter because it was somewhere near, when the same letter also stands at another place.",
+   "Spending the whole study time looking at the map and leaving no time to test the recall.",
+   "Carrying the first map into Section 2 and placing a signal where it stood before.",
+   "Mixing up two signals of a similar shape, so both go to the wrong place.",
+   "Leaving signals unmarked when the 2 minutes end; a blank scores nothing."
+  ],
+  "plan": [
+   {
+    "day": "Day 1",
+    "task": "Read the instruction screen in full, in the language you read faster. Note its words: study screen, test screen, symbols, A to D. Then sit one practice paper to meet the two maps and the clocks."
+   },
+   {
+    "day": "Day 2",
+    "task": "Open the review. For each wrong signal, note why: no address, a letter taken from the wrong place, or two shapes swapped. Choose your route through a map and keep it from today."
+   },
+   {
+    "day": "Day 3",
+    "task": "Study stage. Sit a paper and spend the full 2 minutes on each map: tracks first, then addresses, then a self-test in the last 30 seconds."
+   },
+   {
+    "day": "Day 4",
+    "task": "Test stage. Sit a paper and go picture, address, letter on every question, checking the spot before the letter. Reach the twelfth signal of both sections before the clock ends."
+   },
+   {
+    "day": "Day 5",
+    "task": "Two maps, two memories. Before the second map opens, drop the first. In the review, mark every Section 2 error that came from Section 1."
+   },
+   {
+    "day": "Day 6",
+    "task": "One Rail Signal Position Test paper and one Vehicle & Signal Position Test paper, both on a laptop or desktop. The second starts with a street map and gives 2.5 minutes a stage. Note which T-Score is nearer 60."
+   },
+   {
+    "day": "Day 7",
+    "task": "Sit the free Full Mock on a laptop or desktop. If Test 1 arrives as a map kind, read the tracks or roads first, as you did all week; if another kind comes, keep the same fixed order. Then go on to Test 2 without replaying the maps."
+   }
+  ],
+  "faq": [
+   {
+    "q": "What is the Rail Signal Position Test in the RRB ALP psycho test?",
+    "a": "A kind of the Memory Test, Test 1 of the CBAT. The railway's second mock link for CEN 01/2025 gives Test 1 as this kind. In two sections you memorise where rail signals stand on a railway map; then, on the same map lettered A to D, you mark where each signal stood."
+   },
+   {
+    "q": "How many questions does it have and how much time do I get?",
+    "a": "In the railway's second mock link for CEN 01/2025, 3 questions a section and 2 minutes a section: 1 minute to study the map and 1 minute to answer, so 6 questions in 4 minutes. This portal's practice papers give 12 questions a section, 2 minutes to study and 2 minutes to answer, so 24 questions in 8 minutes. The railway's first mock link for the same exam says the count and the clock of each test will vary in the actual exam."
+   },
+   {
+    "q": "Rail signal position test kaise hota hai: what exactly is asked?",
+    "a": "A railway map with rail signals is shown for 2 minutes. Then the map returns with the letters A to D in place of the signals, and the signals pictured beside it. For each picture you click the letter at its old place."
+   },
+   {
+    "q": "How is it different from the Vehicle & Signal Position Test?",
+    "a": "Both come from the railway's mock links for CEN 01/2025, and both give four options A to D with pictured questions. The Vehicle & Signal Position Test (1f), from the first link, gives a street map with vehicles and then a railway map with rail signals. The Rail Signal Position Test (1g), from the second link, gives a railway map with rail signals in both sections. On this portal 1f allows 2.5 minutes to study and 2.5 to answer a part; 1g allows 2 and 2."
+   },
+   {
+    "q": "How is it different from the Railway Track Route Test?",
+    "a": "Both show a railway map, with 12 questions a part and 2 minutes to study. The Railway Track Route Test (1c) asks where each named station was and gives five options, A to E. The Rail Signal Position Test asks where each pictured signal stood and gives four options, A to D."
+   },
+   {
+    "q": "Do I need to know what each rail signal means?",
+    "a": "No. The rules call the signals symbols and ask only where each one stood on the map. You need its shape and its place, not its meaning."
+   }
+  ],
+  "summaryHi": "रेल संकेत स्थिति परीक्षण RRB ALP CBAT के स्मृति परीक्षण का प्रकार 1g है, जो CEN 01/2025 के लिए रेलवे के दूसरे मॉक लिंक में आया है। इसके दो खंड हैं और दोनों में रेल मानचित्र पर रेल संकेत होते हैं। पोर्टल पर हर खंड में 2 मिनट नक्शा याद करने के लिए और 2 मिनट में 12 सवाल हैं (मॉक लिंक में 1-1 मिनट में 3 सवाल थे), यानी 24 सवाल 8 मिनट में; हर चित्र के लिए A से D में से उसकी जगह वाला अक्षर चुनना है। परीक्षण नक्शे में एक ही अक्षर एक से ज़्यादा जगह हो सकता है, इसलिए अक्षर नहीं, जगह याद रखें। पहले पटरियाँ पढ़ें, फिर हर संकेत को उसकी पटरी और पड़ोस से नाम दें, और घड़ी खत्म होने से पहले खुद को परखें। दूसरे खंड में पहले नक्शे को भूल जाएँ। पोर्टल पर लॉगइन के बाद एक फुल मॉक मुफ़्त है, और हर प्रैक्टिस पेपर में इसी गिनती और घड़ी के साथ T-Score तुरंत मिलता है।"
+ },
+ {
+  "kind": "kind",
   "code": "2a",
   "slug": "letter-table-test",
   "battery": 2,
@@ -1418,6 +1581,174 @@
    }
   ],
   "summaryHi": "नंबर टेबल टेस्ट में अंकों की तालिका बाईं ओर और 10 सवाल दाईं ओर दिखते हैं। हर सवाल उसी तालिका पर एक निर्देश है: जैसे किसी अंक के ठीक ऊपर कौन सा अंक है, किसी पंक्ति को उलटने के बाद कौन सा अंक कहाँ आता है, या कोशिकाओं के किसी रास्ते पर चलकर कौन सा अंक मिलता है। निर्देश को एक बार पूरा पढ़ें, तालिका में वह अंक खोजें, नियम के अनुसार आगे बढ़ें और जो अंक मिले उसे चुनें। 5 मिनट में 10 सवाल हैं, इसलिए एक सवाल पर 30 सेकंड से ज़्यादा न रुकें और कोई सवाल खाली न छोड़ें। लॉगिन के बाद एक फुल मॉक मुफ़्त है, और हर प्रैक्टिस पेपर पर जमा करते ही T-Score और हर सवाल का हल मिलता है। तालिका में कोई अंक दो बार भी आ सकता है, इसलिए पहले तय करें कि निर्देश किस अंक की बात कर रहा है, फिर आगे बढ़ें।"
+ },
+ {
+  "kind": "kind",
+  "code": "2d",
+  "slug": "letter-table-test-type-2",
+  "battery": 2,
+  "name": "Letter Table Test Type-II",
+  "hindi": "लेटर टेबल टेस्ट प्रकार-II",
+  "title": "Letter Table Test Type-II for RRB ALP: Pattern, Example",
+  "description": "Letter Table Test Type-II (2d) of the RRB ALP CBAT: two grids of letters, 10 questions on each, 20 in 10 minutes on this portal. Example, method, plan.",
+  "keywords": [
+   "letter table test type 2 rrb alp",
+   "letter table test type-ii",
+   "letter table test type 2 kaise hota hai",
+   "rrb alp psycho test 2d",
+   "following directions test two grids of letters",
+   "letter table test row column questions",
+   "rrb alp second mock link following directions test",
+   "alp cbat mock link cen 01/2025 letter table",
+   "letter table test type 2 questions"
+  ],
+  "intro": [
+   "The Letter Table Test Type-II is kind 2d of the Following Directions Test, Test 2 of the RRB ALP CBAT. The railway's second mock link for CEN 01/2025 (24 October 2026) gives Test 2 as this kind. It has two tables of letters, which the rules call grids. A question names a letter by its row and column and asks which letter stands above, below or beside it. The mock link gave 2 questions on each grid, 4 questions in 2 minutes. This portal gives 10 questions on each grid, 20 questions in 10 minutes, which is 30 seconds a question.",
+   "The grid sits at the left and its 10 questions run down the right, each with letters as options. Nothing has to be memorised: the grid of the part you are on stays in front of you. Save & Next brings the second grid with its questions, and Previous brings the first one back. One clock of 10 minutes runs over both grids. The sections below walk through the screen and work the mock link's own example. Then come a method, the errors that lose marks and a plan for the week."
+  ],
+  "introHi": "लेटर टेबल टेस्ट प्रकार-II RRB ALP CBAT के टेस्ट 2 (निर्देश पालन परीक्षण) का प्रकार 2d है। CEN 01/2025 के लिए रेलवे का दूसरा मॉक लिंक (24 अक्टूबर 2026) टेस्ट 2 इसी प्रकार में देता है। इसमें अक्षरों की दो तालिकाएँ (ग्रिड) होती हैं; हर सवाल किसी अक्षर को उसकी पंक्ति और कॉलम से बताता है और पूछता है कि उसके ऊपर, नीचे या बगल में कौन सा अक्षर है। मॉक लिंक में हर ग्रिड पर 2 सवाल थे, यानी 4 सवाल 2 मिनट में। इस पोर्टल पर हर ग्रिड पर 10 सवाल हैं, यानी 20 सवाल 10 मिनट में: हर सवाल के लिए 30 सेकंड।",
+  "answerStyle": "Each question comes with letters from the grid as options, five in the portal's sample; click one.",
+  "hallNote": "This portal's own count and clock: 10 questions on each of the two grids, 20 questions in 10 minutes. The railway's second mock link for CEN 01/2025 gave 2 questions on each grid, 4 questions in 2 minutes.",
+  "how": [
+   {
+    "h": "Instruction screen",
+    "p": "The test opens with its rules in Hindi and English. The wording is from the mock link; the count and clock are this portal's: 20 questions based on 2 grids, 10 on each, and a time limit of 10 minutes. Below the rules stands the mock link's example: a grid with its rows and columns numbered, two questions and their answers. The portal gives this screen 5 minutes; Skip Instruction starts the test sooner."
+   },
+   {
+    "h": "The test screen, Part 1",
+    "p": "The first grid is fixed at the left. Its 10 questions are stacked at the right, each with letters as options. A line above the grid reads 'Part 1 of 2 · Questions 1–10'. The Time Left clock starts at 10 minutes and runs over both grids."
+   },
+   {
+    "h": "Answering a question",
+    "p": "Read the direction, go to the row and column it names, make the move and click the letter you reach. The answer is kept the moment you click, and you can change it until you submit."
+   },
+   {
+    "h": "Save & Next and Previous",
+    "p": "Save & Next opens Part 2: the second grid and questions 11 to 20. Previous brings the first grid back, with your answers as you left them. The mouse wheel is off on the question list; drag the scrollbar to reach the lower questions."
+   },
+   {
+    "h": "Submit and result",
+    "p": "Press Submit Test when both parts are marked, or let the clock submit for you at zero. Your T-Score appears at once, with the correct letter for every question."
+   }
+  ],
+  "example": {
+   "lines": [
+    "The grid on the instruction screen, from the railway's second mock link for CEN 01/2025, with rows and columns numbered 1 to 5. Row 1: A B C D E. Row 2: E A B C D. Row 3: D E A B C. Row 4: C D E A B. Row 5: B C D E A.",
+    "1. Which is the only letter that appears directly above the letter 'A'?",
+    "2. If one letter occurs more frequently than another, the answer is the most frequently occurring letter; if no letter occurs most frequently, the answer is the letter in the upper left to lower right diagonal.",
+    "A question from the portal's sample of the mock link's first grid, where Row 3 is B D C A E and Row 4 is E B D C A: which letter appears directly above the letter 'C' in Row 4, Column 4?"
+   ],
+   "answer": "The mock link's example gives B for question 1 and A for question 2. Check both on the grid. Wherever A has a letter over it, that letter is B. Every letter occurs five times, so none occurs most often, and the diagonal from the upper left to the lower right reads A all the way. In the sample question, Row 4, Column 4 holds C, and the cell one row up, Row 3, Column 4, holds A. The answer is A."
+  },
+  "method": [
+   {
+    "h": "Find the anchor and the move",
+    "p": "Read the direction to its end first. Every one has an anchor and a move. The anchor is a letter with its place, such as C in Row 4, Column 4. The move is above, below or beside. Name both to yourself before your eyes drop to the grid."
+   },
+   {
+    "h": "Go to the cell by its numbers",
+    "p": "Count down to the row and across to the column. In the mock link's grids each letter comes once in every row, so the letter alone cannot tell you where to go. The row and column numbers can."
+   },
+   {
+    "h": "Check the letter you land on",
+    "p": "The cell you reach must hold the letter the question names. If the question says C and you are on D, you have slipped a row or a column. Count again before you move."
+   },
+   {
+    "h": "Make the move in your head",
+    "p": "Above and below keep the column and move one row. Beside keeps the row and moves one column. Directly above means the same column, one row up, never across."
+   },
+   {
+    "h": "Click and keep your place",
+    "p": "Click the letter and let your eye fall to the next direction, not back to the grid. Mark all 10 questions of a grid before you press Save & Next. Previous can bring the grid back, but every return costs seconds."
+   }
+  ],
+  "tips": [
+   {
+    "h": "Use the numbers printed on the grid",
+    "p": "In the mock link's grids the column numbers run along the top and the row numbers down the left side. A row is read across; a column is read down. Mixing the two sends you to the wrong cell."
+   },
+   {
+    "h": "Read in the language you read faster",
+    "p": "Choose the line you read faster on the instruction screen and keep to it for the whole test. Switching between the Hindi and English lines mid-test costs seconds on every question."
+   },
+   {
+    "h": "Give each grid 5 minutes",
+    "p": "10 minutes for 20 questions is 30 seconds a question and 5 minutes a grid. If Part 1 runs past 5 minutes, Part 2 pays for it. Click the likeliest letter and move on; the CBAT has no negative marking."
+   },
+   {
+    "h": "Settle a condition before you answer",
+    "p": "The mock link's second example is not a plain move. It sets a condition: the most frequent letter, and if there is none, the letter on the diagonal from the upper left to the lower right. Settle the condition first with a count. Only then read off the answer."
+   },
+   {
+    "h": "Start the second grid from nothing",
+    "p": "Part 2 has its own grid, and in the portal's sample it is a different pattern from the first. A cell you remember from Part 1 tells you nothing about Part 2. Count the row and the column again on the new grid."
+   }
+  ],
+  "mistakes": [
+   "Finding the letter by sight instead of by its row and column, and landing on the same letter in another row.",
+   "Reading the row number as the column number, or the column as the row.",
+   "Taking 'above' as the letter one row up and one column across, instead of the same column.",
+   "Carrying a cell from the first grid into the second after Save & Next.",
+   "Letting Part 1 take most of the 10 minutes, so the second grid's questions get no click before the clock submits.",
+   "Practising only the Type-II grids and meeting the Watch Table, the Letter Table or the Number Table in the hall."
+  ],
+  "plan": [
+   {
+    "day": "Day 1",
+    "task": "Open the instruction screen and work the mock link's example by hand: B above A, then the question on the most frequent letter, whose answer is A. Sit one practice paper; note where you lost time."
+   },
+   {
+    "day": "Day 2",
+    "task": "Rows and columns. For every question, say the row and the column to yourself and check the letter in that cell before you move. Sit one paper and read the review of every question, not only the wrong ones."
+   },
+   {
+    "day": "Day 3",
+    "task": "Above, below and beside. Sit one paper; in the review, redo each wrong question by counting the row and the column again."
+   },
+   {
+    "day": "Day 4",
+    "task": "Pace. Sit one paper with 5 minutes for Part 1 and 5 minutes for Part 2. Press Save & Next only when all 10 questions of the first grid are marked."
+   },
+   {
+    "day": "Day 5",
+    "task": "Two papers back to back, scrollbar only. The second paper shows whether the method holds when you are tired. Take a second attempt at the weaker one after its review."
+   },
+   {
+    "day": "Day 6",
+    "task": "Sibling day: a Watch Table paper, then a Letter Table paper. The railway's first mock link for CEN 01/2025 gave the Watch Table Test, so keep the circle ready too."
+   },
+   {
+    "day": "Day 7",
+    "task": "Full Mock, in one sitting, on a laptop or desktop: the Following Directions Test comes second, after the Memory Test, as in the railway's second mock link. On the scorecard, check whether its row cleared 42 and how far it sits from 60."
+   }
+  ],
+  "faq": [
+   {
+    "q": "What is the Letter Table Test Type-II in the RRB ALP psycho test?",
+    "a": "It is a kind of the Following Directions Test, Test 2 of the CBAT, and the kind the railway's second mock link for CEN 01/2025 gives. Two grids of letters come one after the other. Each question names a letter by its row and column and asks which letter stands above, below or beside it."
+   },
+   {
+    "q": "How many questions does it have and how much time do I get?",
+    "a": "In the railway's second mock link for CEN 01/2025: 2 grids, 2 questions on each, 4 questions in 2 minutes. On this portal: 2 grids, 10 questions on each, 20 questions in 10 minutes. The portal's count and clock are its own setting. The railway's first mock link for the same exam says the count and the clock of each test will vary in the actual exam."
+   },
+   {
+    "q": "How is it different from the Letter Table Test?",
+    "a": "The Letter Table Test (2a) has one table and 10 questions in 5 minutes. Type-II (2d) has two grids, and on this portal 20 questions in 10 minutes. In Type-II a question points to a letter by its row number and column number. Both kinds give 30 seconds a question."
+   },
+   {
+    "q": "Why does a question give the row and column of the letter?",
+    "a": "Because the same letter stands at many places in the grid. In the mock link's grids each letter comes once in every row. 'C in Row 4, Column 4' points to one C only. Go to the cell by its numbers, check that it holds C, then make the move."
+   },
+   {
+    "q": "Do both grids share one clock?",
+    "a": "Yes, on this portal. The Time Left clock starts at 10 minutes and runs through both parts. Save & Next takes you to the second grid, and Previous brings the first one back, while the same clock keeps running."
+   },
+   {
+    "q": "Did the first mock link for CEN 01/2025 give this kind?",
+    "a": "No. The railway's first mock link for CEN 01/2025 gave the Watch Table Test (2b) for Test 2. The second link, of 24 October 2026, gives the Letter Table Test Type-II. Practise both first, and keep the Letter Table and the Number Table ready."
+   }
+  ],
+  "summaryHi": "लेटर टेबल टेस्ट प्रकार-II RRB ALP CBAT के टेस्ट 2 (निर्देश पालन परीक्षण) का प्रकार 2d है, जो CEN 01/2025 के लिए रेलवे के दूसरे मॉक लिंक में आया है। इसमें अक्षरों की दो तालिकाएँ (ग्रिड) होती हैं। हर सवाल किसी अक्षर को उसकी पंक्ति और कॉलम से बताता है और पूछता है कि उसके ठीक ऊपर, नीचे या बगल में कौन सा अक्षर है। मॉक लिंक में हर ग्रिड पर 2 सवाल थे, यानी 4 सवाल 2 मिनट में; इस पोर्टल पर हर ग्रिड पर 10 सवाल हैं, यानी 20 सवाल 10 मिनट में, हर सवाल के लिए 30 सेकंड। पहले पंक्ति और कॉलम गिनकर सही खाने पर पहुँचें, वहाँ का अक्षर मिलाएँ, फिर एक खाना ऊपर, नीचे या बगल में जाएँ। Save & Next से दूसरा ग्रिड आता है और Previous से पहला वापस आता है; दोनों पर एक ही घड़ी चलती है। लॉगिन के बाद पहला फुल मॉक मुफ़्त है, और प्रैक्टिस पेपर जमा करते ही T-Score के साथ हर सवाल का सही अक्षर दिखता है। अभ्यास लैपटॉप या डेस्कटॉप पर करें, क्योंकि परीक्षा हॉल में माउस वाला डेस्कटॉप ही होता है।"
  },
  {
   "kind": "kind",

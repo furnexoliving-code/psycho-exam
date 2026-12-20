@@ -39,8 +39,9 @@ export const TESTS: { n: number; slug: string; en: string; hi: string; what: str
  * The railway exams that have a psycho test, and where the portal stands
  * on each. One is live; the others are named so a candidate of any of
  * them knows this is the place, and can ask to be told when it opens.
+ * `page` is the exam's own public page (lib/seo/exams.ts), where it has one.
  */
-export const SERIES: { slug: string; name: string; hi: string; exam: string; status: "live" | "soon"; note: string; icon: IconName; ask: string }[] = [
+export const SERIES: { slug: string; name: string; hi: string; exam: string; status: "live" | "soon"; note: string; icon: IconName; ask: string; page?: string }[] = [
   {
     slug: "alp",
     name: "RRB ALP",
@@ -60,6 +61,7 @@ export const SERIES: { slug: string; name: string; hi: string; exam: string; sta
     note: "The Station Master battery, on the same exam-hall screen. Test series coming soon.",
     icon: "signal",
     ask: "Namaste, mujhe Station Master CBAT test series ki jaankari chahiye.",
+    page: "/rrb-station-master-psycho-test",
   },
   {
     slug: "section-controller",
@@ -70,6 +72,7 @@ export const SERIES: { slug: string; name: string; hi: string; exam: string; sta
     note: "The second-stage aptitude test for Section Controller. Test series coming soon.",
     icon: "route",
     ask: "Namaste, mujhe Section Controller CBAT test series ki jaankari chahiye.",
+    page: "/rrb-section-controller-psycho-test",
   },
   {
     slug: "train-operator",
@@ -80,6 +83,7 @@ export const SERIES: { slug: string; name: string; hi: string; exam: string; sta
     note: "The psycho test of the metro rail recruitments. Test series coming soon.",
     icon: "metro",
     ask: "Namaste, mujhe Metro Train Operator psycho test series ki jaankari chahiye.",
+    page: "/metro-psycho-test",
   },
 ];
 
@@ -284,12 +288,25 @@ export function LandingPage({ packages = [] }: { packages?: Package[] }) {
                   </span>
                   <span className="rounded-full bg-white px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wider text-slate-600 ring-1 ring-brand-line">Coming soon</span>
                 </div>
-                <h3 className="mt-4 text-[17px] font-extrabold leading-snug text-slate-900">{s.name}</h3>
+                <h3 className="mt-4 text-[17px] font-extrabold leading-snug text-slate-900">
+                  {s.page ? (
+                    <Link href={s.page} className="hover:text-brand-navy">
+                      {s.name}
+                    </Link>
+                  ) : (
+                    s.name
+                  )}
+                </h3>
                 <p className="mt-1 text-[13px] text-slate-500" lang="hi">
                   {s.hi}
                 </p>
                 <p className="mt-0.5 text-[12px] font-semibold uppercase tracking-wide text-brand-royal">{s.exam}</p>
                 <p className="mt-3 flex-1 text-[13.5px] leading-relaxed text-slate-700">{s.note}</p>
+                {s.page && (
+                  <Link href={s.page} className="mt-3 inline-flex items-center gap-1 text-[12.5px] font-bold text-brand-navy underline-offset-2 hover:underline">
+                    About this test <Icon name="arrow" className="h-3.5 w-3.5" strokeWidth={2.4} />
+                  </Link>
+                )}
                 <a href={`${CONTACT.whatsapp}?text=${encodeURIComponent(s.ask)}`} className="mt-5 inline-flex items-center justify-center rounded-xl bg-white px-3.5 py-2.5 text-[13.5px] font-bold text-brand-navy ring-1 ring-brand-line transition hover:ring-brand-navy/40">
                   Tell me when it opens
                 </a>
@@ -305,7 +322,9 @@ export function LandingPage({ packages = [] }: { packages?: Package[] }) {
           </span>
           <div className="min-w-0 grow basis-[260px]">
             <p className="flex flex-wrap items-center gap-2">
-              <span className="text-[18px] font-extrabold text-slate-900">ALP CBT 2 practice sessions</span>
+              <Link href="/rrb-alp-cbt-2-mock-test" className="text-[18px] font-extrabold text-slate-900 hover:text-brand-navy">
+                ALP CBT 2 practice sessions
+              </Link>
               <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-amber-700 ring-1 ring-amber-600/20">Coming soon</span>
             </p>
             <p className="mt-1 text-[14.5px] leading-relaxed text-slate-700">Timed practice for the second-stage CBT is coming to this portal, so the written exam and the psycho test are prepared in one place, on one login.</p>
@@ -313,9 +332,14 @@ export function LandingPage({ packages = [] }: { packages?: Package[] }) {
               ALP CBT 2 के प्रैक्टिस सेशन जल्द: लिखित परीक्षा और साइको टेस्ट की तैयारी एक ही जगह।
             </p>
           </div>
-          <a href={`${CONTACT.whatsapp}?text=${encodeURIComponent("Namaste, mujhe ALP CBT 2 practice sessions ki jaankari chahiye.")}`} className="rounded-xl border border-brand-line px-4 py-2.5 text-[14px] font-bold text-brand-navy transition hover:bg-brand-mist">
-            Tell me when it opens
-          </a>
+          <div className="flex flex-wrap gap-2.5">
+            <Link href="/rrb-alp-cbt-2-mock-test" className="rounded-xl border border-brand-line px-4 py-2.5 text-[14px] font-bold text-brand-navy transition hover:bg-brand-mist">
+              About ALP CBT 2
+            </Link>
+            <a href={`${CONTACT.whatsapp}?text=${encodeURIComponent("Namaste, mujhe ALP CBT 2 practice sessions ki jaankari chahiye.")}`} className="rounded-xl border border-brand-line px-4 py-2.5 text-[14px] font-bold text-brand-navy transition hover:bg-brand-mist">
+              Tell me when it opens
+            </a>
+          </div>
         </div>
       </section>
 
@@ -640,9 +664,10 @@ export function PublicFooter() {
         <FooterList title="Exams">
           <FooterLink href="/rrb-alp-psycho-test">RRB ALP psycho test guide</FooterLink>
           <FooterLink href="/psycho-test">All ALP question types</FooterLink>
-          <FooterLink href="/#exams">Station Master & Traffic Assistant</FooterLink>
-          <FooterLink href="/#exams">Section Controller</FooterLink>
-          <FooterLink href="/#exams">Metro Train Operator</FooterLink>
+          <FooterLink href="/rrb-alp-cbt-2-mock-test">RRB ALP CBT-2</FooterLink>
+          <FooterLink href="/rrb-station-master-psycho-test">Station Master psycho test</FooterLink>
+          <FooterLink href="/rrb-section-controller-psycho-test">Section Controller psycho test</FooterLink>
+          <FooterLink href="/metro-psycho-test">Metro psycho test</FooterLink>
           <FooterLink href="/packages">Packages & prices</FooterLink>
         </FooterList>
 

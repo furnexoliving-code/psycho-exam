@@ -1,5 +1,6 @@
 import Link from "@/components/Link";
 import { StudentHeader } from "@/components/StudentHeader";
+import { BTN_GO, BTN_NAVY, CARD, PAGE, PageBand, Stat, WRAP } from "@/components/student/ui";
 import { BATTERIES } from "@/lib/wt/categories";
 import type { BatteryProgress } from "@/lib/wt/progress";
 import { MOCK_LINK_CODES, NEXT_EXAM_LABEL, studentSectionsOfBattery, type Section } from "@/lib/wt/sections";
@@ -136,30 +137,24 @@ export function PracticeView({ profile, groups, hidden, progress, sat, bestT, la
   const examIn = examDate ? daysUntil(examDate, indianDay(now)) : null;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f3f5f9]">
+    <div className={PAGE}>
       <StudentHeader name={profile.full_name || "Candidate"} photoUrl={profile.photoUrl} active="practice" />
 
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#0d2a6b] via-[#113279] to-[#1e2a78] text-white">
-        {/* Gentle glows, so the band is not a flat block. */}
-        <div aria-hidden="true" className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-[#ff9933]/20 blur-3xl" />
-        <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 right-0 h-96 w-96 rounded-full bg-[#38bdf8]/20 blur-3xl" />
-        <div className="relative mx-auto w-full max-w-6xl px-4 py-6 sm:px-5 sm:py-7">
-          <div className="max-w-3xl">
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#ffb84d]">Sectional practice · सेक्शनल अभ्यास</p>
-            <h1 className="mt-1 text-[26px] font-extrabold tracking-tight sm:text-[30px]">
-              Practice Tests{" "}
-              <span className="text-[16px] font-normal text-blue-200" lang="hi">
-                / अभ्यास परीक्षण
-              </span>
-            </h1>
-            <p className="mt-2 text-[13px] leading-relaxed text-blue-100">
+      <PageBand
+        emoji="🎯"
+        eyebrow="Sectional practice · सेक्शनल अभ्यास"
+        title="Practice Tests"
+        hindi="अभ्यास परीक्षण"
+        text={
+          <>
+            <p>
               All {allCards.length} tests of the RRB ALP CBAT, numbered as the RDSO guideline numbers them, each with the hall&apos;s question count and time limit. T-Score {stages.pass} in every battery is the pass mark and opens the Full Mocks; then aim for{" "}
               {stages.average}, then {stages.target}.
             </p>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-blue-200" lang="hi">
+            <p className="mt-1 text-[12.5px] text-blue-200" lang="hi">
               RRB ALP CBAT के सभी {allCards.length} टेस्ट, हॉल के क्रम, प्रश्न-संख्या और समय के साथ। हर बैटरी में T-Score {stages.pass} पास है और इससे Full Mock खुलते हैं; फिर {stages.average}, फिर {stages.target} का लक्ष्य।
             </p>
-            <div className="mt-2.5 flex flex-wrap gap-1.5 text-[10.5px] font-bold">
+            <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-bold">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-white">
                 <span className="h-2 w-2 rounded-full bg-[#f87171]" aria-hidden="true" />
                 below {stages.pass} · सुधार चाहिए
@@ -173,95 +168,105 @@ export function PracticeView({ profile, groups, hidden, progress, sat, bestT, la
                 {stages.target}+ · target
               </span>
             </div>
-          </div>
+          </>
+        }
+      >
+        {/* Three tiles to a row on a phone, and a last row of two shares the width, so five tiles leave no hole; one row from a tablet up. */}
+        <div className={`flex flex-wrap gap-2 sm:grid sm:gap-3 [&>*]:min-w-[30%] [&>*]:flex-1 ${examIn !== null ? "sm:grid-cols-6" : "sm:grid-cols-5"}`}>
+          <Stat emoji="📝" value={satCount} of={allPapers.length} label="papers attempted" hindi="पेपर दिए" tone="amber" />
+          <Stat emoji="📂" value={openTypes} of={allCards.length} label="tests open" hindi="टेस्ट खुले" />
+          <Stat emoji="✅" value={kindsPassed} of={openTypes} label={`tests at ${stages.pass}+`} hindi="टेस्ट पास" tone="green" />
+          <Stat emoji="🔋" value={cleared} of={batteries.length} label={`batteries at ${stages.pass}+`} hindi="बैटरी पास" tone="teal" />
+          <Stat emoji="📅" value={todayCount} label="attempts today" hindi="आज दिए" tone="violet" />
+          {examIn !== null && examDate && (
+            <Stat emoji="⏰" value={Math.max(0, examIn)} label={examIn > 0 ? `days to exam · ${formatDayMonth(examDate)}` : examIn === 0 ? "exam is today" : "exam day passed"} hindi="परीक्षा में दिन" tone="amber" />
+          )}
+        </div>
 
-          <div className={`mt-5 grid grid-cols-3 gap-2 sm:gap-3 ${examIn !== null ? "sm:grid-cols-6" : "sm:grid-cols-5"}`}>
-            <Stat value={satCount} of={allPapers.length} label="papers attempted" hindi="पेपर दिए" ink="text-[#c2410c]" bar="bg-[#f97316]" />
-            <Stat value={openTypes} of={allCards.length} label="tests open" hindi="टेस्ट खुले" ink="text-[#1d4ed8]" bar="bg-[#3b82f6]" />
-            <Stat value={kindsPassed} of={openTypes} label={`tests at ${stages.pass}+`} hindi="टेस्ट पास" ink="text-[#15803d]" bar="bg-[#22c55e]" />
-            <Stat value={cleared} of={batteries.length} label={`batteries at ${stages.pass}+`} hindi="बैटरी पास" ink="text-[#0f766e]" bar="bg-[#14b8a6]" />
-            <Stat value={todayCount} label="attempts today" hindi="आज दिए" ink="text-[#6d28d9]" bar="bg-[#8b5cf6]" />
-            {examIn !== null && examDate && (
-              <Stat value={Math.max(0, examIn)} label={examIn > 0 ? `days to exam · ${formatDayMonth(examDate)}` : examIn === 0 ? "exam is today" : "exam day passed"} hindi="परीक्षा में दिन" ink="text-[#b45309]" bar="bg-[#f59e0b]" />
-            )}
-          </div>
-
-          <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_340px]">
-            {mockKinds.length > 0 && (
-              // The five the railway's mock link for the coming exam gives,
-              // one per battery: the first thing to practise, and framed in
-              // gold on their cards below.
-              <div className="rounded-[14px] border-l-4 border-[#f59e0b] bg-[#fffaeb] p-3 text-gray-900 shadow-lg shadow-black/15 sm:p-4">
-                <div className="flex items-start gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#fef3c7] text-[18px]" aria-hidden="true">
-                    🌟
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[14px] font-extrabold leading-snug text-[#0d2a6b]" lang="hi">
-                      {NEXT_EXAM_LABEL} में ये टेस्ट आएँगे: इनका अभ्यास सबसे पहले करें।
-                    </p>
-                    <p className="text-[11.5px] text-gray-600">Coming in {NEXT_EXAM_LABEL}: practise these first.</p>
-                  </div>
-                </div>
-                <div className="mt-2.5 flex flex-wrap gap-2 sm:pl-12">
-                  {mockKinds.map((c) =>
-                    c.series ? (
-                      <Link key={c.code} href={paperHref(locked, c.battery, c.series.slug)} className="rounded-full border border-[#f59e0b]/60 bg-white px-3 py-1 text-[12px] font-bold text-[#0d2a6b] shadow-sm transition hover:bg-[#fef3c7]">
-                        <span className="text-[#b45309]">{c.code}</span> {c.name}
-                      </Link>
-                    ) : (
-                      <span key={c.code} className="rounded-full border border-gray-200 bg-white/70 px-3 py-1 text-[12px] font-bold text-gray-500">
-                        <span className="text-[#b45309]">{c.code}</span> {c.name}
-                      </span>
-                    ),
-                  )}
+        <div className="mt-3 grid gap-3 sm:mt-4 lg:grid-cols-[1fr_340px]">
+          {mockKinds.length > 0 && (
+            // The five the railway's mock link for the coming exam gives,
+            // one per battery: the first thing to practise, and framed in
+            // gold on their cards below.
+            <div className="rounded-2xl border-l-4 border-[#f59e0b] bg-[#fffaeb] p-3 text-gray-900 shadow-lg shadow-black/15 sm:p-4">
+              <div className="flex items-start gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#fef3c7] text-[18px]" aria-hidden="true">
+                  🌟
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[14px] font-extrabold leading-snug text-brand-navy" lang="hi">
+                    {NEXT_EXAM_LABEL} में ये टेस्ट आएँगे: इनका अभ्यास सबसे पहले करें।
+                  </p>
+                  <p className="text-[12px] text-gray-600">Coming in {NEXT_EXAM_LABEL}: practise these first.</p>
                 </div>
               </div>
-            )}
+              {/* 44 px tall on a phone, so a thumb lands on the one it means. */}
+              <div className="mt-2.5 flex flex-wrap gap-1.5 sm:gap-2 sm:pl-12">
+                {mockKinds.map((c) =>
+                  c.series ? (
+                    <Link key={c.code} href={paperHref(locked, c.battery, c.series.slug)} className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[#f59e0b]/60 bg-white px-3 text-[12px] font-bold text-brand-navy shadow-sm transition hover:bg-[#fef3c7] md:min-h-[34px] md:px-3.5 md:text-[12.5px]">
+                      <span className="text-[#b45309]">{c.code}</span> {c.name}
+                    </Link>
+                  ) : (
+                    <span key={c.code} className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-gray-200 bg-white/70 px-3 text-[12px] font-bold text-gray-500 md:min-h-[34px] md:px-3.5 md:text-[12.5px]">
+                      <span className="text-[#b45309]">{c.code}</span> {c.name}
+                    </span>
+                  ),
+                )}
+              </div>
+            </div>
+          )}
 
-            {weakest && weakest.card.series ? (
-              // Where to start today: the kind with the lowest best T.
-              <div className="flex flex-col rounded-[14px] border-l-4 border-[#e11d48] bg-[#fff1f2] p-3 text-gray-900 shadow-lg shadow-black/15 sm:p-4">
-                <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-[#be123c]">▼ Your weakest · सबसे कमज़ोर</p>
-                <p className="mt-1 text-[17px] font-extrabold leading-tight text-[#0d2a6b]">{weakest.card.name}</p>
-                <p className="mt-0.5 text-[12px] text-gray-700">
-                  best T <span className="font-extrabold text-[#be123c]">{weakest.t.toFixed(0)}</span> · {weakest.t >= stages.pass ? `above the pass mark ${stages.pass}, lowest of yours` : `below the pass mark ${stages.pass}`}
-                </p>
-                <p className="text-[11.5px] text-gray-600" lang="hi">
+          {weakest && weakest.card.series ? (
+            // Where to start today: the kind with the lowest best T.
+            <div className="flex flex-col rounded-2xl border-l-4 border-[#e11d48] bg-[#fff1f2] p-3 text-gray-900 shadow-lg shadow-black/15 sm:p-4">
+              <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-[#be123c]">▼ Your weakest · सबसे कमज़ोर</p>
+              <p className="mt-1 text-[17px] font-extrabold leading-tight text-brand-navy">{weakest.card.name}</p>
+              <p className="mt-0.5 text-[12.5px] text-gray-700">
+                best T <span className="font-extrabold text-[#be123c]">{weakest.t.toFixed(0)}</span> · {weakest.t >= stages.pass ? `above the pass mark ${stages.pass}, lowest of yours` : `below the pass mark ${stages.pass}`}
+              </p>
+              {/* The Hindi line and the button share a row, which keeps the band shorter on a phone. */}
+              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <p className="text-[12px] text-gray-600" lang="hi">
                   आज यहीं से शुरू करें।
                 </p>
-                <Link href={paperHref(locked, weakest.card.battery, weakest.card.series.slug)} className="mt-3 inline-block self-start rounded-full bg-[#e11d48] px-4 py-1.5 text-[12px] font-bold text-white shadow transition hover:bg-[#be123c]">
+                {/* The page's one warm button. Without the package the warm one is the packages button below, so this one turns navy. */}
+                <Link href={paperHref(locked, weakest.card.battery, weakest.card.series.slug)} className={locked ? BTN_NAVY : BTN_GO}>
                   Practise now →
                 </Link>
               </div>
-            ) : (
-              <div className="flex flex-col rounded-[14px] border-l-4 border-gray-400 bg-white p-3 text-gray-900 shadow-lg shadow-black/15 sm:p-4">
-                <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-gray-500">Your weakest · सबसे कमज़ोर</p>
-                <p className="mt-1 text-[14px] font-extrabold leading-tight text-[#0d2a6b]">Not measured yet</p>
-                <p className="mt-0.5 text-[12px] text-gray-700">Sit any paper and your weakest kind shows here, with a button straight to it.</p>
-                <p className="text-[11.5px] text-gray-600" lang="hi">
-                  कोई भी पेपर दें, सबसे कमज़ोर टेस्ट यहाँ दिखेगा।
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
-        <div className="h-1 bg-gradient-to-r from-[#ff9933] via-white to-[#138808]" />
-      </section>
-
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-5">
-        {locked && (
-          <section className="flex flex-wrap items-center gap-3 rounded-[14px] border border-amber-300 bg-amber-50 px-5 py-4">
-            <span className="text-[24px]" aria-hidden="true">
-              🔒
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[14px] font-bold text-amber-900">Practice papers are in the Sectional package. Every test below is what the hall gives; each opens with the package.</p>
-              <p className="text-[12px] text-amber-800" lang="hi">
-                प्रैक्टिस पेपर सेक्शनल पैकेज में हैं। नीचे सभी टेस्ट देख सकते हैं; पैकेज के साथ हर टेस्ट खुल जाएगा।
+            </div>
+          ) : (
+            <div className="flex flex-col rounded-2xl border-l-4 border-gray-400 bg-white p-3 text-gray-900 shadow-lg shadow-black/15 sm:p-4">
+              <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-gray-500">Your weakest · सबसे कमज़ोर</p>
+              <p className="mt-1 text-[15px] font-extrabold leading-tight text-brand-navy">
+                <span aria-hidden="true">⏳</span> Not measured yet
+              </p>
+              <p className="mt-0.5 text-[12.5px] text-gray-700">Sit any paper and your weakest kind shows here, with a button straight to it.</p>
+              <p className="text-[12px] text-gray-600" lang="hi">
+                कोई भी पेपर दें, सबसे कमज़ोर टेस्ट यहाँ दिखेगा।
               </p>
             </div>
-            <Link href="/packages#sectional" className="rounded-lg bg-[#0d2a6b] px-4 py-2 text-[13px] font-bold text-white hover:bg-[#0a2158]">
+          )}
+        </div>
+      </PageBand>
+
+      <main className={`${WRAP} flex-1 py-5 sm:py-6`}>
+        {locked && (
+          // On a phone the words sit above the button, each the full width; beside each other they squeezed the words into a thin column.
+          <section className="flex flex-col gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:px-5">
+            <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+              <span className="text-[24px] leading-none" aria-hidden="true">
+                🔒
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[14px] font-bold text-amber-900">Practice papers are in the Sectional package. Every test below is what the hall gives; each opens with the package.</p>
+                <p className="mt-0.5 text-[12.5px] text-amber-800" lang="hi">
+                  प्रैक्टिस पेपर सेक्शनल पैकेज में हैं। नीचे सभी टेस्ट देख सकते हैं; पैकेज के साथ हर टेस्ट खुल जाएगा।
+                </p>
+              </div>
+            </div>
+            <Link href="/packages#sectional" className={`${BTN_GO} w-full shrink-0 sm:w-auto`}>
               See packages and prices →
             </Link>
           </section>
@@ -277,28 +282,30 @@ export function PracticeView({ profile, groups, hidden, progress, sat, bestT, la
           const done = papers.filter((p) => sat.has(p.id)).length;
           const pct = papers.length ? Math.round((done / papers.length) * 100) : 0;
           return (
-            <section key={b.id} id={`battery-${b.id}`} className="mt-5 scroll-mt-4 overflow-hidden rounded-[18px] border border-gray-200 bg-white shadow-sm">
+            <section key={b.id} id={`battery-${b.id}`} className={`mt-5 scroll-mt-4 overflow-hidden first:mt-0 ${CARD}`}>
               <div className={`h-1.5 bg-gradient-to-r ${tone.bar}`} />
               <div className={`bg-gradient-to-r ${tone.tint} to-white px-4 py-4 sm:px-5`}>
                 <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-                  <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-gradient-to-br ${tone.bar} text-[24px] shadow-md`} aria-hidden="true">
+                  <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${tone.bar} text-[24px] shadow-md`} aria-hidden="true">
                     {ICON[b.id]}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className={`text-[11px] font-bold uppercase tracking-[0.15em] ${tone.text}`}>Test {b.id} of 5</p>
-                    <h2 className="text-[17px] font-extrabold leading-tight text-gray-900">
+                    <h2 className="text-[17px] font-extrabold leading-tight text-brand-ink sm:text-[18px]">
                       {b.title}{" "}
-                      <span className="text-[14px] font-normal text-gray-500" lang="hi">
+                      {/* Kept in one piece, so the slash never ends a line with the Hindi name on the next. */}
+                      <span className="inline-block text-[14px] font-normal text-gray-500" lang="hi">
                         / {b.hindi}
                       </span>
                     </h2>
-                    <p className="mt-0.5 text-[12px] text-gray-500">
+                    <p className="mt-0.5 text-[12.5px] text-gray-500">
                       {cards.length} test types · {open} open · {papers.length} paper{papers.length === 1 ? "" : "s"}
                     </p>
                   </div>
-                  <div className="flex items-center gap-3 sm:gap-5">
-                    <div className="hidden w-36 sm:block">
-                      <div className="flex justify-between text-[10px] font-semibold uppercase tracking-wide text-gray-500">
+                  {/* On a phone these two take a row of their own under the title, so the title keeps the full width and the bar shows there too. */}
+                  <div className="flex w-full items-center gap-3 sm:w-auto sm:gap-5">
+                    <div className="min-w-0 flex-1 sm:w-36 sm:flex-none">
+                      <div className="flex justify-between text-[11px] font-bold uppercase tracking-wide text-gray-500">
                         <span>Attempted</span>
                         <span className="tabular-nums">
                           {done}/{papers.length}
@@ -313,7 +320,7 @@ export function PracticeView({ profile, groups, hidden, progress, sat, bestT, la
                 </div>
               </div>
 
-              <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="grid gap-3 p-3.5 sm:grid-cols-2 sm:p-5 lg:grid-cols-3 xl:grid-cols-4">
                 {cards.map((c) =>
                   c.series ? (
                     <OpenCard
@@ -336,7 +343,7 @@ export function PracticeView({ profile, groups, hidden, progress, sat, bestT, la
           );
         })}
 
-        <p className="mt-5 text-[11px] text-gray-500">
+        <p className="mt-6 text-[12px] leading-relaxed text-gray-500">
           <span className="rounded-full border border-dashed border-gray-300 bg-white px-1.5 py-0.5 font-bold text-gray-500">Coming soon</span> tests are in the hall&apos;s battery; their practice papers open here as they are published.
           <span lang="hi"> ये टेस्ट हॉल की परीक्षा में हैं; इनके प्रैक्टिस पेपर जैसे-जैसे बनेंगे, यहीं खुलेंगे।</span> A gold frame marks a test to practise first for {NEXT_EXAM_LABEL}.
           <span lang="hi"> सुनहरा फ्रेम = {NEXT_EXAM_LABEL} के लिए सबसे पहले अभ्यास करें।</span>
@@ -346,32 +353,13 @@ export function PracticeView({ profile, groups, hidden, progress, sat, bestT, la
   );
 }
 
-/** One figure on a white card, its number and top line in the figure's own colour. */
-function Stat({ value, of, label, hindi, ink, bar }: { value: number; of?: number; label: string; hindi: string; ink: string; bar: string }) {
-  return (
-    <div className="overflow-hidden rounded-[14px] bg-white text-center text-gray-900 shadow-lg shadow-black/15">
-      <div className={`h-1 ${bar}`} />
-      <div className="px-2 pb-2.5 pt-2 sm:px-3">
-        <div className={`text-[22px] font-extrabold tabular-nums leading-tight sm:text-[24px] ${ink}`}>
-          {value}
-          {of !== undefined && <span className="text-[12px] font-semibold text-gray-400"> / {of}</span>}
-        </div>
-        <div className="text-[9.5px] font-bold uppercase tracking-wide text-gray-600 sm:text-[10px]">{label}</div>
-        <div className="text-[9.5px] text-gray-500" lang="hi">
-          {hindi}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function TChip({ t, stages }: { t: number | null; stages: { pass: number; target: number } }) {
-  const style = t === null ? "border-gray-200 bg-white text-gray-400" : t >= stages.target ? "border-green-200 bg-green-50 text-green-700" : t >= stages.pass ? "border-amber-200 bg-amber-50 text-amber-700" : "border-red-200 bg-red-50 text-red-700";
+  const style = t === null ? "border-gray-200 bg-white text-gray-500" : t >= stages.target ? "border-green-200 bg-green-50 text-green-700" : t >= stages.pass ? "border-amber-200 bg-amber-50 text-amber-700" : "border-red-200 bg-red-50 text-red-700";
   const word = t === null ? "not yet" : t >= stages.target ? "target" : t >= stages.pass ? "passed" : "below pass";
   return (
-    <div className={`min-w-[88px] rounded-[12px] border px-3 py-1.5 text-center shadow-sm ${style}`}>
+    <div className={`min-w-[92px] shrink-0 rounded-xl border px-3 py-1.5 text-center shadow-sm ${style}`}>
       <div className="text-[20px] font-extrabold tabular-nums leading-tight">{t === null ? "—" : t.toFixed(0)}</div>
-      <div className="text-[9.5px] font-semibold uppercase tracking-wide">best T · {word}</div>
+      <div className="text-[10px] font-bold uppercase tracking-wide">best T · {word}</div>
     </div>
   );
 }
@@ -380,23 +368,23 @@ function TChip({ t, stages }: { t: number | null; stages: { pass: number; target
 function BestT({ t, done, stages }: { t: number | null; done: boolean; stages: { pass: number; target: number } }) {
   if (t === null) {
     return (
-      <span className="shrink-0 rounded-[10px] border border-gray-200 bg-gray-50 px-2 py-1 text-center leading-tight text-gray-400" title={done ? "Too few students on these papers yet to measure a T-score" : "Not attempted yet"}>
+      <span className="shrink-0 rounded-lg border border-gray-200 bg-gray-50 px-2 py-1 text-center leading-tight text-gray-500" title={done ? "Too few students on these papers yet to measure a T-score" : "Not attempted yet"}>
         <span className="block text-[14px] font-extrabold">—</span>
-        <span className="block text-[8.5px] font-semibold uppercase tracking-wide">best T</span>
+        <span className="block text-[10px] font-bold uppercase">best T</span>
       </span>
     );
   }
   const style = t >= stages.target ? "border-green-200 bg-green-50 text-green-700" : t >= stages.pass ? "border-amber-200 bg-amber-50 text-amber-700" : "border-red-200 bg-red-50 text-red-700";
   return (
-    <span className={`shrink-0 rounded-[10px] border px-2 py-1 text-center leading-tight ${style}`}>
+    <span className={`shrink-0 rounded-lg border px-2 py-1 text-center leading-tight ${style}`}>
       <span className="block text-[14px] font-extrabold tabular-nums">{t.toFixed(0)}</span>
-      <span className="block text-[8.5px] font-semibold uppercase tracking-wide">best T</span>
+      <span className="block text-[10px] font-bold uppercase">best T</span>
     </span>
   );
 }
 
 function Chip({ children, muted }: { children: React.ReactNode; muted?: boolean }) {
-  return <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${muted ? "bg-gray-100 text-gray-500" : "bg-[#eef2fb] text-[#0d2a6b]"}`}>{children}</span>;
+  return <span className={`rounded-md px-1.5 py-0.5 text-[11.5px] font-bold tabular-nums ${muted ? "bg-gray-100 text-gray-500" : "bg-[#eef2fb] text-brand-navy"}`}>{children}</span>;
 }
 
 /** The code in its battery's colour; a gold star on it for a test the railway's mock link gives for the coming exam. */
@@ -430,17 +418,17 @@ function OpenCard({ card, series, battery, sat, bestT, stages, marks, locked = f
   const done = series.papers.filter((p) => sat.has(p.id)).length;
   const pct = series.papers.length ? Math.round((done / series.papers.length) * 100) : 0;
   const t = bestOf(series, bestT);
-  const frame = marks.mockKind ? "border-[#f59e0b] bg-gradient-to-b from-[#fffbeb] to-white shadow-[0_0_0_3px_rgba(251,191,36,0.22)]" : `border-gray-200 bg-white ${tone.ring}`;
+  const frame = marks.mockKind ? "border-[#f59e0b] bg-gradient-to-b from-[#fffbeb] to-white shadow-[0_0_0_3px_rgba(251,191,36,0.22)]" : `border-brand-line bg-white shadow-soft ${tone.ring}`;
   return (
-    <Link href={paperHref(locked, battery, series.slug)} className={`group flex flex-col overflow-hidden rounded-[14px] border shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg ${frame}`}>
+    <Link href={paperHref(locked, battery, series.slug)} className={`flex flex-col overflow-hidden rounded-xl border transition hover:-translate-y-0.5 hover:shadow-lift ${frame}`}>
       <div className={`h-1 bg-gradient-to-r ${marks.mockKind ? "from-[#f59e0b] to-[#fde68a]" : tone.bar}`} />
       <div className="flex flex-1 flex-col p-3.5">
         <div className="flex items-start gap-2.5">
           {card.code && <CodeBadge code={card.code} battery={battery} star={marks.mockKind} />}
           <div className="min-w-0 flex-1">
-            <div className="text-[14px] font-extrabold leading-tight text-gray-900">{card.name}</div>
+            <div className="text-[14.5px] font-extrabold leading-tight text-brand-ink">{card.name}</div>
             {card.hindi && (
-              <div className="text-[11px] leading-tight text-gray-500" lang="hi">
+              <div className="mt-0.5 text-[12px] leading-tight text-gray-500" lang="hi">
                 {card.hindi}
               </div>
             )}
@@ -449,7 +437,7 @@ function OpenCard({ card, series, battery, sat, bestT, stages, marks, locked = f
         </div>
         {marks.weakest && (
           <div className="mt-2.5">
-            <span className="rounded-full border border-red-200 bg-gradient-to-r from-red-50 to-rose-100 px-2 py-0.5 text-[10px] font-bold text-red-700" title="Your lowest best T-score">
+            <span className="rounded-full border border-red-200 bg-gradient-to-r from-red-50 to-rose-100 px-2 py-0.5 text-[11px] font-bold text-red-700" title="Your lowest best T-score">
               ▼ Weakest · सबसे कमज़ोर
             </span>
           </div>
@@ -462,21 +450,22 @@ function OpenCard({ card, series, battery, sat, bestT, stages, marks, locked = f
         )}
         <div className="mt-auto pt-3">
           {locked ? (
-            <div className="flex items-center justify-between gap-2 text-[11px]">
+            <div className="flex items-center justify-between gap-2 text-[12px]">
               <span className="text-gray-600">
                 {series.papers.length} paper{series.papers.length === 1 ? "" : "s"}
               </span>
-              <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">🔒 In the Sectional package</span>
+              <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">🔒 In the Sectional package</span>
             </div>
           ) : (
             <>
-              <div className="flex items-center justify-between gap-2 text-[11px]">
+              <div className="flex items-center justify-between gap-2 text-[12px]">
                 <span className="text-gray-600">
                   {series.papers.length} paper{series.papers.length === 1 ? "" : "s"} · {done} attempted
                 </span>
-                <span className={`shrink-0 font-bold ${tone.text}`}>{done === 0 ? "Start" : pct === 100 ? "Reattempt" : "Continue"} ›</span>
+                {/* The whole card is the link; this is its word for what a tap does, set as a small button in the battery's colour. */}
+                <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-bold ${tone.soft} ${tone.text}`}>{done === 0 ? "Start" : pct === 100 ? "Reattempt" : "Continue"} ›</span>
               </div>
-              <div className="mt-0.5 text-[10.5px] text-gray-500">
+              <div className="mt-1 text-[11.5px] text-gray-500">
                 {marks.last ? `Last practised ${ago(marks.last, marks.now)}` : "Not started yet"}
                 <span className="ml-1" lang="hi">
                   {marks.last ? "· पिछली बार" : "· अभी शुरू नहीं"}
@@ -495,13 +484,13 @@ function OpenCard({ card, series, battery, sat, bestT, stages, marks, locked = f
 
 function SoonCard({ card, mockKind = false }: { card: Card; mockKind?: boolean }) {
   return (
-    <div className={`flex flex-col rounded-[14px] border border-dashed p-3.5 ${mockKind ? "border-[#f59e0b] bg-gradient-to-b from-[#fffbeb] to-[#fafbfd]" : "border-gray-300 bg-[#fafbfd]"}`} aria-label={`${card.name}: coming soon`}>
+    <div className={`flex flex-col rounded-xl border border-dashed p-3.5 ${mockKind ? "border-[#f59e0b] bg-gradient-to-b from-[#fffbeb] to-[#fafbfd]" : "border-gray-300 bg-[#fafbfd]"}`} aria-label={`${card.name}: coming soon`}>
       <div className="flex items-start gap-2.5">
         {card.code && <CodeBadge code={card.code} battery={0} star={mockKind} muted />}
         <div className="min-w-0 flex-1">
-          <div className="text-[14px] font-extrabold leading-tight text-gray-700">{card.name}</div>
+          <div className="text-[14.5px] font-extrabold leading-tight text-gray-700">{card.name}</div>
           {card.hindi && (
-            <div className="text-[11px] leading-tight text-gray-500" lang="hi">
+            <div className="mt-0.5 text-[12px] leading-tight text-gray-500" lang="hi">
               {card.hindi}
             </div>
           )}
@@ -514,7 +503,7 @@ function SoonCard({ card, mockKind = false }: { card: Card; mockKind?: boolean }
         </div>
       )}
       <div className="mt-auto pt-3">
-        <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-gray-300 bg-white px-2 py-0.5 text-[10px] font-bold text-gray-500">
+        <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-gray-300 bg-white px-2 py-0.5 text-[11px] font-bold text-gray-500">
           <span aria-hidden="true">⏳</span> Coming soon · जल्द
         </span>
       </div>

@@ -4,7 +4,7 @@ import { CONTACT } from "@/lib/contact";
 import { KIND_LABEL, rupees, type Package } from "@/lib/packages";
 import { FreeMockCta } from "@/components/FreeMockCta";
 import { Icon, type IconName } from "@/components/landing/icons";
-import { NEXT_EXAM_LABEL, hallOf, kindUrl, mockGives, type Faq, type KindPage, type PlanRow, type Step } from "@/lib/seo/content";
+import { KIND_PAGES, NEXT_EXAM_LABEL, hallOf, kindUrl, mockGives, type Faq, type KindPage, type PlanRow, type Step } from "@/lib/seo/content";
 
 /**
  * The pieces the public reading pages are built from (the guide, the
@@ -23,6 +23,16 @@ export const BTN_GREEN = "block rounded-xl bg-emerald-600 px-4 py-2.5 text-cente
 const BATTERY_ICONS: Record<number, IconName> = { 1: "memory", 2: "compass", 3: "cube", 4: "eye", 5: "bolt" };
 export function batteryIcon(battery: number): IconName {
   return BATTERY_ICONS[battery] ?? "book";
+}
+
+/** "a, b and c": a short list inside a sentence. */
+export function andList(items: string[]): string {
+  return items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}` : items.join("");
+}
+
+/** The kinds whose count and clock are this portal's own setting, not the guideline's, by code: "1f, 1g and 2d". */
+export function ownSettingKinds(): string {
+  return andList(KIND_PAGES.filter((k) => k.hallNote).map((k) => k.code));
 }
 
 /** The text column and the offers beside it; on a phone the offers follow the text. */
@@ -250,7 +260,7 @@ export function Sidebar({ packages, test, laptop = true }: { packages: Package[]
           </div>
         )}
         {side.map((p, i) => (
-          <PriceCard key={p.id} p={p} pushed={i === 0} text={p.kind === "combo" ? "Every practice paper of all 20 kinds of test, and every Full Mock." : "Every practice paper of all 20 kinds of test."}>
+          <PriceCard key={p.id} p={p} pushed={i === 0} text={p.kind === "combo" ? `Every practice paper of all ${KIND_PAGES.length} kinds of test, and every Full Mock.` : `Every practice paper of all ${KIND_PAGES.length} kinds of test.`}>
             <Link href="/packages" className={i === 0 ? BTN_SOLID : BTN_LINE}>
               See package
             </Link>

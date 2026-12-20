@@ -110,6 +110,7 @@ export async function middleware(request: NextRequest) {
     path.startsWith("/results") ||
     path.startsWith("/practice") ||
     path.startsWith("/mocks") ||
+    path.startsWith("/cbt") ||
     path.startsWith("/test");
 
   if (isPrivate && !user) {

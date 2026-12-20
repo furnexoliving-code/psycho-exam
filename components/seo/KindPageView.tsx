@@ -3,7 +3,7 @@ import { PublicShell } from "@/components/landing/PublicShell";
 import { HeroStats, PageHero } from "@/components/landing/PageHero";
 import { FreeMockCta } from "@/components/FreeMockCta";
 import { ArticleLayout, FaqList, H2, HindiSummary, Intro, JoinBand, JumpNav, LinkCards, Mistakes, Note, PlanRows, SeeAlso, Sidebar, Steps, Tips, batteryIcon } from "@/components/seo/parts";
-import { BATTERY_PAGES, DEVICE_TIP, NEXT_EXAM_LABEL, STANDARD_FAQ, batteryPageOf, batteryUrl, hallOf, kindUrl, kindsOfBattery, mockGives, type KindPage } from "@/lib/seo/content";
+import { BATTERY_PAGES, DEVICE_TIP, KIND_PAGES, NEXT_EXAM_LABEL, STANDARD_FAQ, batteryPageOf, batteryUrl, hallOf, kindUrl, kindsOfBattery, mockGives, type KindPage } from "@/lib/seo/content";
 import type { Package } from "@/lib/packages";
 
 /**
@@ -118,7 +118,7 @@ export function KindPageView({ page, packages }: { page: KindPage; packages: Pac
         <H2>The other four tests of the CBAT</H2>
         <LinkCards items={others.map((b) => ({ href: batteryUrl(b), title: `Test ${b.battery} · ${b.name}`, icon: batteryIcon(b.battery), hindi: b.hindi, note: `${kindsOfBattery(b.battery).length} kinds of question` }))} />
         <SeeAlso>
-          New to the exam? Start with the <Link href="/rrb-alp-psycho-test">complete guide to the RRB ALP psycho test</Link>, or see <Link href="/psycho-test">all 20 kinds of question</Link> on one page.
+          New to the exam? Start with the <Link href="/rrb-alp-psycho-test">complete guide to the RRB ALP psycho test</Link>, or see <Link href="/psycho-test">all {KIND_PAGES.length} kinds of question</Link> on one page.
         </SeeAlso>
       </ArticleLayout>
     </PublicShell>

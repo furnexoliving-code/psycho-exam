@@ -1,6 +1,7 @@
 "use client";
 
 import { formatDayMonth } from "@/lib/format-time";
+import { CARD } from "@/components/student/ui";
 import type { CutOff, StandingWire, TopicRow } from "@/app/api/watch-table/score/route";
 import { paceOf, secs } from "@/lib/wt/verdict";
 import type { TScore } from "@/lib/wt/tscore";
@@ -77,14 +78,9 @@ export function Card({
   className?: string;
 }) {
   return (
-    <section
-      className={`rounded-2xl p-5 ${className}`}
-      style={{
-        background: "var(--surface-1)",
-        boxShadow: "0 4px 16px rgba(11,11,11,0.06)",
-        border: "1px solid var(--hairline)",
-      }}
-    >
+    // The white card every signed-in page shares; a little less padding on
+    // a phone, where the attempts table needs every pixel of the width.
+    <section className={`${CARD} p-4 sm:p-5 ${className}`}>
       {title && (
         <header className="mb-3">
           <h2
@@ -144,7 +140,7 @@ export function Stat({
   const t = TONES[tone];
   return (
     <div
-      className="rounded-2xl px-4 py-3 transition hover:-translate-y-0.5 hover:shadow-md"
+      className="rounded-2xl px-3.5 py-3 shadow-soft transition hover:-translate-y-0.5 hover:shadow-lift sm:px-4"
       style={{ background: t.bg, border: `1px solid ${t.ring}` }}
     >
       <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide" style={{ color: "var(--text-secondary)" }}>
@@ -159,7 +155,7 @@ export function Stat({
         {value}
       </div>
       {foot && (
-        <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+        <div className="text-[12px]" style={{ color: "var(--text-muted)" }}>
           {foot}
         </div>
       )}
@@ -246,10 +242,7 @@ export function TScoreHero({
             <div className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide" style={{ color: "var(--text-secondary)" }}>
               <span aria-hidden="true" className="text-[18px]">🏆</span> Score
             </div>
-            <div
-              className="text-[56px] font-extrabold leading-none"
-              style={{ color: "#1d4ed8" }}
-            >
+            <div className="text-[56px] font-extrabold leading-none text-brand-royal">
               {marks}
               <span
                 className="text-[22px] font-medium"
@@ -314,15 +307,14 @@ export function TScoreHero({
           <div className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide" style={{ color: "var(--text-secondary)" }}>
             <span aria-hidden="true" className="text-[18px]">🎯</span> T-Score
           </div>
-          <div
-            className="text-[56px] font-extrabold leading-none"
-            style={{ color: "#1d4ed8" }}
-          >
+          <div className="text-[56px] font-extrabold leading-none text-brand-royal">
             {value.toFixed(1)}
           </div>
         </div>
+        {/* A pill on one line; the corners stay a card's when the longer
+            sentences wrap onto a second line on a phone. */}
         <span
-          className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[13px] font-bold"
+          className="inline-flex items-center gap-2 rounded-2xl px-4 py-1.5 text-[13px] font-bold"
           style={{ background: standing.bg, color: standing.ink }}
         >
           <span aria-hidden="true">{standing.emoji}</span>
@@ -330,7 +322,10 @@ export function TScoreHero({
         </span>
       </div>
 
-      <div className="relative mt-5 h-2 rounded-full" style={{ background: "var(--series-1-track)" }}>
+      {/* The room under the meter is the "50" label's own: it hangs below
+          the bar, and without it sat on the card's edge or on the line
+          that follows. */}
+      <div className="relative mb-6 mt-5 h-2 rounded-full" style={{ background: "var(--series-1-track)" }}>
         <div
           className="absolute inset-y-0 left-0 rounded-full"
           style={{ width: `${pos}%`, background: "var(--series-1)" }}
@@ -342,7 +337,7 @@ export function TScoreHero({
           aria-hidden="true"
         />
         <span
-          className="absolute -bottom-5 -translate-x-1/2 text-[10px]"
+          className="absolute -bottom-[22px] -translate-x-1/2 text-[11px]"
           style={{ left: `${mid}%`, color: "var(--text-muted)" }}
         >
           50
@@ -439,7 +434,7 @@ export function CutOffBanner({ cutOff }: { cutOff: CutOff | null }) {
 
   return (
     <div
-      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-5 py-4"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-4 py-4 shadow-soft sm:px-5"
       style={{ background: tone.bg, border: `1px solid ${tone.ring}` }}
     >
       <span aria-hidden="true" className="text-[34px] leading-none">
@@ -474,11 +469,10 @@ export function ExpertComment({ comment }: { comment: string | null }) {
 
   return (
     <section
-      className="flex h-full flex-col justify-center rounded-2xl p-5"
+      className="flex h-full flex-col justify-center rounded-2xl p-4 shadow-soft sm:p-5"
       style={{
         background: "linear-gradient(135deg,#fffbeb,#fef3c7)",
         border: "1px solid #fde68a",
-        boxShadow: "0 4px 16px rgba(11,11,11,0.06)",
       }}
     >
       <h2 className="flex items-center gap-2 text-[16px] font-bold" style={{ color: "#92400e" }}>
@@ -744,14 +738,19 @@ export function AttemptHistory({ attempts }: { attempts: PastAttempt[] }) {
         </text>
       </svg>
 
-      <div className="mt-3 overflow-x-auto">
+      {/* No cell breaks in two ("8 /" over "20", "11" over "Dec"): every
+          column stays on one line. On a phone the columns sit closer and
+          the table borrows most of the card's side padding, so the six
+          fit; on a screen narrower still it scrolls inside its own box
+          instead of pushing the page sideways. */}
+      <div className="mt-3 overflow-x-auto max-sm:-mx-3">
         <table className="w-full border-collapse text-[12px]">
           <thead>
             <tr style={{ color: "var(--text-muted)" }}>
               {["Attempt", "Score", "Attempted", "Time", "Change", "Date"].map((h) => (
                 <th
                   key={h}
-                  className="px-2 py-1.5 text-left font-medium"
+                  className="whitespace-nowrap px-1 py-1.5 text-left font-medium sm:px-2"
                   style={{ borderBottom: "1px solid var(--grid)" }}
                 >
                   {h}
@@ -767,24 +766,24 @@ export function AttemptHistory({ attempts }: { attempts: PastAttempt[] }) {
 
               return (
                 <tr key={a.at} style={{ borderBottom: "1px solid var(--grid)" }}>
-                  <td className="px-2 py-1.5" style={{ color: "var(--text-primary)" }}>
+                  <td className="whitespace-nowrap px-1 py-1.5 sm:px-2" style={{ color: "var(--text-primary)" }}>
                     {i + 1}
                     {latest && (
-                      <span className="ml-2 text-[10px]" style={{ color: "var(--text-muted)" }}>
+                      <span className="ml-1.5 text-[11px]" style={{ color: "var(--text-muted)" }}>
                         this one
                       </span>
                     )}
                   </td>
-                  <td className="px-2 py-1.5 tabular-nums" style={{ color: "var(--text-primary)" }}>
+                  <td className="whitespace-nowrap px-1 py-1.5 tabular-nums sm:px-2" style={{ color: "var(--text-primary)" }}>
                     {a.marks} / {a.total}
                   </td>
-                  <td className="px-2 py-1.5 tabular-nums" style={{ color: "var(--text-secondary)" }}>
+                  <td className="whitespace-nowrap px-1 py-1.5 tabular-nums sm:px-2" style={{ color: "var(--text-secondary)" }}>
                     {a.attempted}
                   </td>
-                  <td className="px-2 py-1.5 tabular-nums" style={{ color: "var(--text-secondary)" }}>
+                  <td className="whitespace-nowrap px-1 py-1.5 tabular-nums sm:px-2" style={{ color: "var(--text-secondary)" }}>
                     {a.durationSec === null ? "—" : duration(a.durationSec)}
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td className="whitespace-nowrap px-1 py-1.5 sm:px-2">
                     {change === null ? (
                       <span style={{ color: "var(--text-muted)" }}>—</span>
                     ) : (
@@ -805,7 +804,7 @@ export function AttemptHistory({ attempts }: { attempts: PastAttempt[] }) {
                       </span>
                     )}
                   </td>
-                  <td className="px-2 py-1.5" style={{ color: "var(--text-secondary)" }}>
+                  <td className="whitespace-nowrap px-1 py-1.5 sm:px-2" style={{ color: "var(--text-secondary)" }}>
                     {formatDayMonth(a.at)}
                   </td>
                 </tr>

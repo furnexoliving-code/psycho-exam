@@ -1,0 +1,255 @@
+{
+ "kind": "exam",
+ "slug": "rrb-section-controller-psycho-test",
+ "name": "Section Controller CBAT",
+ "hindi": "सेक्शन कंट्रोलर CBAT",
+ "title": "RRB Section Controller Psycho Test (CBAT): Rules & T-Score",
+ "description": "RRB Section Controller psycho test (CBAT): stages, T-Score rule, 70:30 merit and negative marking under CEN 04/2025, and what is confirmed for CEN 03/2026.",
+ "keywords": [
+  "section controller psycho test",
+  "rrb section controller psycho test",
+  "section controller cbat",
+  "rrb section controller aptitude test",
+  "section controller cbat t score",
+  "section controller cbat negative marking",
+  "section controller cbat weightage",
+  "section controller psycho test kya hai",
+  "section controller psycho test kaise hota hai",
+  "section controller cbat me kitna t score chahiye"
+ ],
+ "h1": "RRB Section Controller Psycho Test (CBAT): What the Notices Say",
+ "intro": [
+  "The RRB Section Controller psycho test is the Computer Based Aptitude Test, CBAT for short. It comes after the single-stage Computer Based Test (CBT) in the Section Controller recruitment. Under the notice CEN 04/2025, only candidates shortlisted from the CBT sit it, and the shortlist is 8 times the vacancies. Under that notice one rule decides pass or fail: a minimum T-Score of 42 in each test battery, with no relaxation. The same notice has no negative marking in the CBAT. Its merit list is drawn only from those who qualify, with 70% weightage for CBT marks and 30% for CBAT marks.",
+  "Two RRB notices for this post are covered here. One is CEN 04/2025, whose CBAT was conducted on 6 June 2026. The other is CEN 03/2026, whose detailed notice RRB Bhubaneswar lists with the date 14 July 2026. The CBAT rules above are confirmed for CEN 04/2025 only. For CEN 03/2026 the official FAQ confirms the stages, the CBAT among them, but the CBAT paragraph of that notice could not be read from an official copy. One more limit: the notice files themselves could not be opened for this page. Its quotes come from the extracts of the official documents that a search engine showed on 20 December 2026. Read your own notice before you rely on any point here."
+ ],
+ "introHi": "RRB सेक्शन कंट्रोलर का साइको टेस्ट असल में कंप्यूटर आधारित अभिरुचि परीक्षा (CBAT) है, जो एक चरण वाली CBT के बाद होती है। नोटिस CEN 04/2025 के अनुसार इसे CBT से चुने गए उम्मीदवार ही देते हैं और CBAT की हर टेस्ट बैटरी में कम से कम 42 का T-Score लाना ज़रूरी है; इसमें कोई छूट नहीं है और CBAT में नेगेटिव मार्किंग नहीं है। उसी नोटिस में मेरिट सिर्फ़ CBAT क्वालिफाई करने वालों में से बनती है, जिसमें CBT के अंकों का वज़न 70% और CBAT के अंकों का 30% है। CEN 03/2026 के उम्मीदवार ये नियम अपने नोटिस में ज़रूर जाँच लें।",
+ "facts": [
+  {
+   "label": "Notices covered",
+   "value": "CEN 04/2025 and CEN 03/2026, both for Section Controller",
+   "source": "FAQ of CEN 04/2025 (RRB Secunderabad copy); CEN 03/2026 detailed notice, listed by RRB Bhubaneswar with the date 14 July 2026"
+  },
+  {
+   "label": "Stages of selection",
+   "value": "Single-stage CBT, then CBAT, then Document Verification and Medical Examination",
+   "source": "CEN 04/2025 (Section Controller) notice; official FAQ of CEN 03/2026"
+  },
+  {
+   "label": "CBT under CEN 04/2025",
+   "value": "100 questions, total duration 120 minutes",
+   "source": "CEN 04/2025 (Section Controller) detailed notice"
+  },
+  {
+   "label": "Negative marking in the CBT",
+   "value": "One-third mark cut for each wrong answer",
+   "source": "Official FAQ of CEN 04/2025; official FAQ of CEN 03/2026"
+  },
+  {
+   "label": "Shortlist for the CBAT",
+   "value": "8 times the vacancies, on performance in the CBT",
+   "source": "CEN 04/2025 (Section Controller)"
+  },
+  {
+   "label": "Qualifying mark in the CBAT",
+   "value": "Minimum T-Score of 42 in each test battery",
+   "source": "CEN 04/2025 (Section Controller)"
+  },
+  {
+   "label": "Relaxation in the T-Score",
+   "value": "None. No relaxation in the minimum T-Score is permissible",
+   "source": "CEN 04/2025 (Section Controller)"
+  },
+  {
+   "label": "Negative marking in the CBAT",
+   "value": "None",
+   "source": "CEN 04/2025 (Section Controller)"
+  },
+  {
+   "label": "Merit weightage",
+   "value": "70% for CBT marks and 30% for CBAT marks, only among candidates who qualify in the CBAT",
+   "source": "CEN 04/2025 (Section Controller); RRB Ahmedabad result notice for CEN 04/2025"
+  },
+  {
+   "label": "Language of the CBAT",
+   "value": "Only English and Hindi",
+   "source": "CEN 04/2025 (Section Controller)"
+  },
+  {
+   "label": "Vision Certificate",
+   "value": "To be produced at the CBAT in the Annexure VI format, in original; without it, no entry to the CBAT",
+   "source": "CEN 04/2025 (Section Controller)"
+  },
+  {
+   "label": "CBAT rules of CEN 03/2026",
+   "value": "Not confirmed here. The official FAQ confirms the stages; the CBAT paragraph of the notice could not be read from an official copy",
+   "source": "Official FAQ of CEN 03/2026 (stages only)"
+  }
+ ],
+ "sections": [
+  {
+   "h": "What is the RRB Section Controller psycho test (CBAT)?",
+   "paragraphs": [
+    "Candidates call it the psycho test or the aptitude test. The RRB notices call it the Computer Based Aptitude Test, or CBAT. It is one stage in the recruitment of Section Controllers by the Railway Recruitment Boards (RRBs).",
+    "Two notices for this post are covered here. The earlier one is CEN 04/2025 (Section Controller). Its CBAT is over. The RRB Ahmedabad result notice records that the CBAT was conducted on 6 June 2026. RRB Bhopal lists the CBAT result with the date 30 June 2026. The later one is CEN 03/2026 (Section Controller). RRB Bhubaneswar lists its detailed notice with the date 14 July 2026.",
+    "Under CEN 04/2025 the CBAT is only in English and Hindi. The notice speaks of test batteries inside the CBAT, and you must qualify in each of them. The official lines read for this page do not say how many test batteries there are or what they are called.",
+    "Every rule on this page carries its notice number, because a rule can change from one notice to the next. Most of the CBAT rules confirmed here are from CEN 04/2025. Treat them as the rules of that notice, not as a promise about any other."
+   ]
+  },
+  {
+   "h": "Section Controller selection process: where the CBAT comes",
+   "paragraphs": [
+    "Both notices set the same four stages. The official FAQ of CEN 03/2026 lists them as \"Single Stage Computer Based Test (CBT), Computer Based Aptitude Test (CBAT), Document Verification (DV) and Medical Examination (ME)\". The CEN 04/2025 notice describes a single-stage CBT followed by the CBAT, then document verification and medical examination.",
+    "Under CEN 04/2025, not everyone who sits the CBT is called for the CBAT. The notice says: \"The short listing for CBAT shall be to the extent of 8 times the vacancies\". Under that notice candidates are shortlisted on their performance in the CBT.",
+    "One certificate is named in the confirmed lines. Under CEN 04/2025 the shortlisted candidates must produce the Vision Certificate in the Annexure VI format, in original, at the CBAT. The notice says that failing this they \"will not be permitted to appear in the CBAT\". For the other papers to carry, follow your own notice.",
+    "A short note on the CBT, because it decides who reaches the CBAT. Under CEN 04/2025 the notice gives the CBT 100 questions and a total duration of 120 minutes. The official FAQ of that notice says: \"there shall be negative marking @1/3rd mark for each wrong answer in CBT\". The official FAQ of CEN 03/2026 also says one-third mark is cut for each wrong answer in the CBT. The subject-wise split of the CBT is not printed here, because it could not be read clearly from an official copy. For CEN 03/2026 the number of questions and the duration are not confirmed on this page. Take them from your own notice."
+   ]
+  },
+  {
+   "h": "What T-Score do you need to qualify in the Section Controller CBAT?",
+   "paragraphs": [
+    "Under CEN 04/2025 the rule is one line. The notice says candidates \"need to secure a minimum T-Score of 42 marks in each of the test batteries to qualify\".",
+    "The bar of 42 applies to each test battery on its own. A high score in one battery does not make up for a score below 42 in another.",
+    "There is no lower bar for anyone under that notice. It says: \"No relaxation in the minimum T-Score is permissible.\"",
+    "The notice gives the pass mark as a T-Score. The official lines read for this page do not explain how a T-Score is worked out from your answers, so this page does not explain it either. This site's guide to the RRB ALP psycho test explains the T-Score as the ALP CBAT uses it. That guide is about the ALP exam, not about Section Controller.",
+    "For CEN 03/2026 the minimum T-Score is not confirmed on this page. The CBAT paragraph of that notice could not be read from an official copy. If you are a CEN 03/2026 candidate, read the figure and the relaxation rule in your own notice."
+   ]
+  },
+  {
+   "h": "How much weightage does the CBAT have in the Section Controller merit?",
+   "paragraphs": [
+    "The CBAT is more than a pass or fail stage. Under CEN 04/2025 it also counts in the merit. The notice says: \"The merit list will be drawn only from amongst the candidates qualifying in the CBAT, with 70% weightage for the marks obtained in the CBT and 30% weightage for the marks obtained in CBAT.\"",
+    "The result of that notice was made the same way. The RRB Ahmedabad result notice for CEN 04/2025 says the result was prepared from the marks, with the CBT at 70% and the CBAT at 30%. It adds that qualifying status in the CBAT was considered.",
+    "Two things follow under that notice. A candidate who misses 42 in any one test battery is out of the merit list, whatever the CBT marks. And among those who qualify, higher CBAT marks lift the rank. So 42 is the floor, not the target.",
+    "The weightage under CEN 03/2026 is not confirmed on this page. Read it in the CBAT paragraph of your own notice."
+   ]
+  },
+  {
+   "h": "Is there negative marking in the Section Controller CBAT?",
+   "paragraphs": [
+    "Under CEN 04/2025, no. The notice says: \"There shall be no negative marking in CBAT.\" So under that notice a wrong answer in the CBAT does not cut your marks.",
+    "That line is about the CBAT only. The CBT is different. The official FAQ of CEN 04/2025 says one-third mark is cut for each wrong answer in the CBT. The official FAQ of CEN 03/2026 says the same about its CBT. So do not carry the CBAT rule back to the CBT.",
+    "For the CBAT of CEN 03/2026, negative marking is not confirmed on this page. Check the CBAT paragraph of your own notice."
+   ]
+  },
+  {
+   "h": "Section Controller CBAT under CEN 03/2026: what is confirmed",
+   "paragraphs": [
+    "CEN 03/2026 is the later of the two notices. Its CBAT paragraph is the part that is not confirmed here, because an official copy of the notice could not be read for this page. So the minimum T-Score, the relaxation rule, negative marking, the weightage and the size of the CBAT shortlist under CEN 03/2026 are not stated on this page.",
+    "The CEN 04/2025 rules on this page show what the earlier notice said. They do not prove what CEN 03/2026 says. If you are a CEN 03/2026 candidate, open the notice on your RRB's website and read its CBAT paragraph line by line. Read the corrigenda too.",
+    "What official RRB pages do confirm about CEN 03/2026 is this."
+   ],
+   "list": [
+    "RRB Bhubaneswar lists the detailed notice CEN 03/2026 with the date 14 July 2026. It also lists a Corrigendum No. 1, on the zonal railway of RRB Bhubaneswar, with the date 15 July 2026.",
+    "The official FAQ of CEN 03/2026 gives 15 July 2026 as the opening date of application, and 14 August 2026 at 23.59 hrs as the closing date as notified. RRB Bilaspur lists a later corrigendum to this notice dated 11 August 2026. Its content was not read for this page.",
+    "The same FAQ lists four stages: single-stage CBT, CBAT, Document Verification and Medical Examination. So this notice has a CBAT.",
+    "The same FAQ says one-third mark is cut for each wrong answer in the CBT. It was not seen to say anything about marking in the CBAT."
+   ]
+  },
+  {
+   "h": "Do not be misled",
+   "paragraphs": [
+    "A claim is in circulation that unreserved and EWS candidates also need a 70% composite T-Score. The confirmed text of CEN 04/2025 does not say this. It sets one bar for the CBAT: a minimum T-Score of 42 in each test battery, with no relaxation. In that text, 70% is the weightage of the CBT marks in the merit list.",
+    "Websites also print lists of the tests in the Section Controller CBAT, and their lists do not agree with each other. No official page that names the test batteries for Section Controller could be found for this page. So this page names no tests, and gives no number of questions or time for the CBAT.",
+    "Dates need the same care. This page gives no CBAT date for CEN 03/2026, because none could be confirmed on an official RRB page on 20 December 2026. A date can also move. Under CEN 04/2025, RRB Bhopal lists a notice rescheduling the CBAT, dated 19 May 2026, and the CBAT was conducted on 6 June 2026. Take dates only from the notices on your own RRB's website."
+   ]
+  },
+  {
+   "h": "How to prepare for the Section Controller CBAT",
+   "paragraphs": [
+    "Start with official papers, not with guesswork. The CEN 04/2025 notice advises candidates to visit the RDSO website for question patterns and other details of the CBAT. The path it gives is: www.rdso.indianrailways.gov.in, then Directorates, then Psycho Technical Directorate, then Guidelines for CBAT. For the same notice, RRB Chandigarh lists a CBAT mock test link dated 29 May 2026, meant to make candidates familiar with the process of the CBAT. That link was not opened for this page and may no longer work. No official CBAT mock test for CEN 03/2026 could be confirmed. Look on the website of your own RRB for anything the board puts up for the CBAT, and use that first.",
+    "Nobody can promise you selection or a fixed T-Score, and this portal does not. What is in your hands is steady daily practice, enough sleep before the test and a calm start on the day. The steps below keep your preparation tied to what the notices say."
+   ],
+   "list": [
+    "Read the CBAT paragraph of your own notice. Note the minimum T-Score, the relaxation rule, the weightage and the line on negative marking.",
+    "Once official material shows you the test batteries, give each one its own practice. Under CEN 04/2025 you need 42 in each, so your weakest battery decides the result.",
+    "Aim well above 42. Under CEN 04/2025 the CBAT carries 30% of the merit, so higher marks there help your rank.",
+    "If your notice says there is no negative marking in the CBAT, as CEN 04/2025 does, attempt every question. A blank answer earns nothing.",
+    "Practise on a computer, because the CBAT is a computer based test. Time yourself, and look at every wrong answer the same day.",
+    "Keep the Vision Certificate ready in the format your notice gives. Under CEN 04/2025 it is the Annexure VI format, in original. Check your RRB's website for any corrigendum to that format.",
+    "Take the test names, the dates and the pattern only from official pages. Lists on other websites do not agree with each other."
+   ]
+  }
+ ],
+ "portal": {
+  "status": "coming",
+  "h": "Section Controller psycho test series on this portal",
+  "paragraphs": [
+   "The psycho test series for Section Controller on the Railway Psycho Test Portal of Kautilya Classes is being prepared. It is not open yet.",
+   "The practice open on the portal today is for the RRB ALP psycho test (CBAT). Those papers are made for the ALP exam. No official source read for this page names the tests of the Section Controller CBAT, so the portal does not say that the ALP papers match it."
+  ]
+ },
+ "faq": [
+  {
+   "q": "Is there a psycho test for RRB Section Controller?",
+   "a": "Yes. The CEN 04/2025 notice and the official FAQ of CEN 03/2026 both place a Computer Based Aptitude Test (CBAT) after the single-stage CBT. Candidates call the CBAT the psycho test."
+  },
+  {
+   "q": "What is the minimum T-Score in the Section Controller CBAT?",
+   "a": "Under CEN 04/2025, a minimum T-Score of 42 in each of the test batteries. The notice says no relaxation in the minimum T-Score is permissible."
+  },
+  {
+   "q": "Is there negative marking in the Section Controller CBAT?",
+   "a": "Under CEN 04/2025, no: the notice says there shall be no negative marking in CBAT. That line is about the CBAT only. In the CBT, the official FAQ of the same notice says one-third mark is cut for each wrong answer."
+  },
+  {
+   "q": "How much weightage does the CBAT have in the Section Controller merit?",
+   "a": "Under CEN 04/2025, 30%. The merit list gives 70% weightage to CBT marks and 30% to CBAT marks, and it is drawn only from candidates who qualify in the CBAT."
+  },
+  {
+   "q": "How many candidates are called for the Section Controller CBAT?",
+   "a": "Under CEN 04/2025, the notice says the shortlisting for the CBAT shall be to the extent of 8 times the vacancies."
+  },
+  {
+   "q": "Section Controller psycho test me kaun se test aate hain?",
+   "a": "This page does not name them. No official page that names the test batteries of the Section Controller CBAT could be found for this page. Lists on other websites do not agree with each other."
+  },
+  {
+   "q": "Is a Vision Certificate needed for the Section Controller CBAT?",
+   "a": "Under CEN 04/2025, yes. Shortlisted candidates must produce the Vision Certificate in the Annexure VI format, in original, at the CBAT. The notice says that failing this they will not be permitted to appear in the CBAT."
+  },
+  {
+   "q": "Do the CEN 04/2025 rules also apply to the CBAT of CEN 03/2026?",
+   "a": "That is not confirmed on this page. The official FAQ of CEN 03/2026 confirms the four stages, the CBAT among them, but the CBAT paragraph of that notice could not be read from an official copy. Check the T-Score, the weightage and negative marking in your own notice."
+  }
+ ],
+ "summaryHi": "RRB सेक्शन कंट्रोलर की भर्ती में साइको टेस्ट यानी CBAT, एक चरण वाली CBT के बाद आता है; उसके बाद दस्तावेज़ सत्यापन और मेडिकल जाँच होती है। नोटिस CEN 04/2025 के अनुसार CBAT के लिए रिक्तियों के 8 गुना उम्मीदवार चुने जाते हैं और क्वालिफाई करने के लिए CBAT की हर टेस्ट बैटरी में कम से कम 42 का T-Score चाहिए; इसमें कोई छूट नहीं है। उसी नोटिस के अनुसार CBAT में नेगेटिव मार्किंग नहीं है, और मेरिट सिर्फ़ क्वालिफाई करने वालों में से बनती है: CBT के अंकों का वज़न 70% और CBAT के अंकों का 30%। CEN 03/2026 के लिए आधिकारिक FAQ से सिर्फ़ चरण पक्के हैं, इसलिए उसके उम्मीदवार अपने नोटिस का CBAT वाला पैरा ज़रूर पढ़ें। टेस्टों के नाम और तारीख़ें सिर्फ़ अपने RRB की वेबसाइट से लें।",
+ "sources": [
+  {
+   "label": "CEN 04/2025 (Section Controller), detailed notice, RRB Bhopal copy",
+   "url": "https://rrbbhopal.gov.in/2025/04_2025%20Section%20Controller%20CEN%2008.09.2025.pdf"
+  },
+  {
+   "label": "CEN 04/2025 (Section Controller), detailed notice, RRB Secunderabad copy",
+   "url": "https://rrbsecunderabad.gov.in/wp-content/uploads/2025/09/04_2025-Section-Controller-CEN-08.09.2025.pdf"
+  },
+  {
+   "label": "CEN 04/2025 (Section Controller), Frequently Asked Questions, RRB Secunderabad copy",
+   "url": "https://rrbsecunderabad.gov.in/wp-content/uploads/2025/09/FAQ-ENGLISH-SECTION-CONTROLLER.pdf"
+  },
+  {
+   "label": "CEN 04/2025 (Section Controller), result notice of RRB Ahmedabad",
+   "url": "https://rrbahmedabad.gov.in/wp-content/uploads/2026/06/sec-result.pdf"
+  },
+  {
+   "label": "RRB Bhopal home page, listing of CEN 04/2025 CBAT notices and result",
+   "url": "https://rrbbhopal.gov.in/default.htm"
+  },
+  {
+   "label": "CEN 04/2025 (Section Controller) page of RRB Chandigarh, listing of the CBAT mock test link",
+   "url": "https://www.rrbcdg.gov.in/2025-04-sctrl.php"
+  },
+  {
+   "label": "CEN 03/2026 (Section Controller), Frequently Asked Questions, RRB Ahmedabad copy",
+   "url": "https://rrbahmedabad.gov.in/wp-content/uploads/2026/07/FINAL-FAQ-ENGLISH-CEN-03_2026-SECTION-CONTROLLER.pdf"
+  },
+  {
+   "label": "CEN 03/2026 (Section Controller), Frequently Asked Questions, RRB Bilaspur copy",
+   "url": "http://rrbbilaspur.gov.in/file/notice/FINAL%20FAQ%20ENGLISH%20CEN%2003_2026%20SECTION%20CONTROLLER.pdf"
+  },
+  {
+   "label": "CEN 03/2026 page of RRB Bhubaneswar, listing of the detailed notice and Corrigendum No. 1",
+   "url": "https://www.rrbbbs.gov.in/cen.php?prmt=TkRjPQ%3D%3D"
+  }
+ ],
+ "checkedOn": "2026-12-20"
+}

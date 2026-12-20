@@ -1,9 +1,13 @@
 import Link from "@/components/Link";
 import { formatDate, formatDateTime, formatDayMonth } from "@/lib/format-time";
+import { brand } from "@/lib/fonts/brand";
+import { LAUNCH } from "@/lib/launch";
 import { daysUntil, type ExamSettings } from "@/lib/settings";
 import type { Notice } from "@/lib/notices";
 import { StudentHeader } from "@/components/StudentHeader";
+import { CbtCard } from "@/components/dashboard/CbtCard";
 import { NoticeBoard } from "@/components/dashboard/NoticeBoard";
+import { BlockTitle, BTN_GO, BTN_LINE, BTN_NAVY, CARD, LINK_GO, Meter, PAGE, Pill, StatRow, Tricolour, WRAP } from "@/components/student/ui";
 import { BATTERIES, CATEGORIES } from "@/lib/wt/categories";
 import type { PaperSummary } from "@/lib/wt/db";
 import type { AttemptAllowance } from "@/lib/wt/attempts";
@@ -41,6 +45,27 @@ export interface DashboardInput {
 
 const BATTERY_ICON: Record<number, string> = { 1: "🧠", 2: "🧭", 3: "🧊", 4: "👁️", 5: "🔍" };
 const BATTERY_SOFT: Record<number, string> = { 1: "bg-violet-50", 2: "bg-sky-50", 3: "bg-cyan-50", 4: "bg-lime-50", 5: "bg-rose-50" };
+
+/** The quiet button beside the warm one on the navy welcome block: glass, white words. */
+const GLASS = "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/10 px-5 py-2.5 text-center text-[14px] font-bold text-white";
+const BTN_GLASS = `${GLASS} transition hover:bg-white/20 active:translate-y-px`;
+
+/** The small grey second line of a card's heading: its Hindi, or what the card is about. */
+const SUB = "block text-[12.5px] font-medium leading-snug text-gray-500";
+
+// A phone has no room for the plan's six columns. Below the tablet width
+// each row of the table is drawn as a card (a grid of labelled cells) and
+// its paper link as a button as wide as the card, tall enough for a
+// thumb. From a tablet up none of the max-md classes apply and it is the
+// table.
+const PLAN_ROW = "border-t border-brand-line max-md:grid max-md:grid-cols-[auto_1fr] max-md:gap-x-5 max-md:gap-y-2.5 max-md:rounded-2xl max-md:border max-md:p-3.5";
+const PLAN_CELL = "px-2.5 py-3 max-md:p-0";
+const PLAN_GO =
+  "font-bold text-brand-royal hover:underline max-md:flex max-md:min-h-[44px] max-md:w-full max-md:items-center max-md:justify-center max-md:rounded-xl max-md:px-4 max-md:py-2.5 max-md:text-center max-md:text-[13.5px] max-md:hover:no-underline";
+const PLAN_GO_SOLID = "max-md:bg-brand-navy max-md:text-white";
+const PLAN_GO_LINE = "max-md:border max-md:border-brand-line max-md:bg-white max-md:text-brand-navy";
+const PLAN_NOTE = "text-gray-500 max-md:block max-md:rounded-xl max-md:bg-brand-mist max-md:px-3 max-md:py-3 max-md:text-center";
+const PLAN_TRACK = "mr-1.5 inline-block h-1.5 w-[70px] overflow-hidden rounded-full bg-[#e8edf7] align-middle";
 
 export function DashboardView({ profile, now, today, notices, papers, hidden, progress, mocks, mockResults, inMock, exam, mocksToday, allowances, leaders = [], leadersSlot, access = { sectional: true, full: true } }: DashboardInput) {
   const stages = { pass: exam.passT, average: STAGES.average, target: exam.targetT };
@@ -99,40 +124,44 @@ export function DashboardView({ profile, now, today, notices, papers, hidden, pr
     .slice(-8);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f3f5f9]">
+    // The brand typeface is switched on here, on the page's own frame, so
+    // the exam screen (which takes its font from <body>) is left alone.
+    <div className={`${brand.variable} ${PAGE}`}>
       <StudentHeader name={profile.full_name || "Candidate"} photoUrl={profile.photoUrl} active="dashboard" />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-5">
+      <main className={`${WRAP} flex-1 pb-10 pt-4 sm:pt-5`}>
         <NoticeBoard notices={notices} />
 
         {freeMockPending && freeMock && (
           // A new account's first step, on a card of its own: the free mock,
           // before anything that is locked.
-          <section className="relative mb-4 overflow-hidden rounded-[18px] border border-[#16a34a]/40 bg-gradient-to-r from-[#f0fdf4] via-white to-[#fefce8] px-5 py-5 shadow-[0_10px_30px_rgba(22,163,74,0.12)] sm:px-6">
-            <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#16a34a] via-[#4ade80] to-[#facc15]" aria-hidden="true" />
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[16px] bg-gradient-to-br from-[#16a34a] to-[#4ade80] text-[28px] shadow-md" aria-hidden="true">
-                🎁
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#15803d]">
-                  Your free Full Mock is ready{" "}
-                  <span className="font-semibold normal-case tracking-normal" lang="hi">
-                    · आपका फ्री फुल मॉक तैयार है
-                  </span>
-                </p>
-                <h2 className="mt-0.5 text-[20px] font-extrabold leading-tight text-gray-900">{freeMock.name}</h2>
-                <p className="mt-1 text-[13px] text-gray-700">All {freeMock.paperIds.length} tests in the hall&apos;s order, one sitting, then a scorecard with every test&apos;s T-Score. Free for every account, no package needed.</p>
-                <p className="text-[12px] text-gray-500" lang="hi">
-                  पाँचों टेस्ट हॉल के क्रम में, एक बैठक में; अंत में हर टेस्ट का T-Score। कोई पैकेज नहीं चाहिए।
-                </p>
+          <section className="relative mb-4 overflow-hidden rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-white to-amber-50 px-4 py-4 shadow-soft sm:px-6 sm:py-5">
+            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 via-emerald-300 to-brand-gold" aria-hidden="true" />
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+              <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-4">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-300 text-[23px] shadow-md sm:h-14 sm:w-14 sm:text-[28px]" aria-hidden="true">
+                  🎁
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-emerald-700 sm:tracking-[0.18em]">
+                    Your free Full Mock is ready{" "}
+                    <span className="font-semibold normal-case tracking-normal" lang="hi">
+                      · आपका फ्री फुल मॉक तैयार है
+                    </span>
+                  </p>
+                  <h2 className="mt-0.5 text-[20px] font-extrabold leading-tight text-brand-ink">{freeMock.name}</h2>
+                  <p className="mt-1 text-[13.5px] leading-relaxed text-gray-700">All {freeMock.paperIds.length} tests in the hall&apos;s order, one sitting, then a scorecard with every test&apos;s <span className="whitespace-nowrap">T-Score</span>. Free for every account, no package needed.</p>
+                  <p className="mt-0.5 text-[12.5px] leading-relaxed text-gray-600" lang="hi">
+                    पाँचों टेस्ट हॉल के क्रम में, एक बैठक में; अंत में हर टेस्ट का <span className="whitespace-nowrap">T-Score</span>। कोई पैकेज नहीं चाहिए।
+                  </p>
+                </div>
               </div>
-              <div className="flex shrink-0 flex-col gap-2 sm:items-end">
-                <Link href={`/mock/${freeMock.slug}`} className="rounded-xl bg-[#15803d] px-6 py-3 text-center text-[15px] font-extrabold text-white shadow-lg shadow-green-700/25 hover:bg-[#166534]">
+              <div className="flex shrink-0 flex-col sm:items-end">
+                <Link href={`/mock/${freeMock.slug}`} className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-emerald-700 px-6 py-3 text-center text-[15px] font-extrabold text-white shadow-lg shadow-emerald-700/25 transition hover:bg-emerald-800 active:translate-y-px">
                   Start the free Full Mock ▶
                 </Link>
                 {!access.sectional && (
-                  <Link href="/packages" className="text-center text-[12px] font-semibold text-[#0d2a6b] underline sm:text-right">
+                  <Link href="/packages" className="inline-flex min-h-[44px] items-center justify-center text-center text-[12.5px] font-semibold text-brand-navy underline sm:justify-end sm:text-right">
                     Practice papers and more mocks: see packages →
                   </Link>
                 )}
@@ -142,12 +171,12 @@ export function DashboardView({ profile, now, today, notices, papers, hidden, pr
         )}
 
         {(!access.sectional || !access.full) && !freeMockPending && (
-          <section className="mb-4 flex flex-wrap items-center gap-3 rounded-[14px] border border-amber-300 bg-amber-50 px-5 py-4">
-            <span className="text-[24px]" aria-hidden="true">
+          <section className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3.5 sm:px-5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[20px] ring-1 ring-amber-200" aria-hidden="true">
               🔒
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[14px] font-bold text-amber-900">
+              <p className="text-[14px] font-bold leading-snug text-amber-900">
                 {!access.sectional && !access.full
                   ? freeMock
                     ? "Practice papers and the other Full Mocks come with a package."
@@ -156,7 +185,7 @@ export function DashboardView({ profile, now, today, notices, papers, hidden, pr
                     ? "Practice papers come with the Sectional package. Your Full Mocks are open."
                     : "Full Mocks come with the Full Mock package. Your practice papers are open."}
               </p>
-              <p className="text-[12px] text-amber-800" lang="hi">
+              <p className="mt-0.5 text-[12.5px] text-amber-800" lang="hi">
                 {!access.sectional && !access.full
                   ? freeMock
                     ? "प्रैक्टिस पेपर और बाकी फुल मॉक पैकेज के साथ मिलते हैं।"
@@ -166,165 +195,202 @@ export function DashboardView({ profile, now, today, notices, papers, hidden, pr
                     : "फुल मॉक टेस्ट फुल मॉक पैकेज के साथ मिलते हैं।"}
               </p>
             </div>
-            <Link href="/packages" className="rounded-lg bg-[#0d2a6b] px-4 py-2 text-[13px] font-bold text-white hover:bg-[#0a2158]">
+            <Link href="/packages" className={`${BTN_NAVY} w-full sm:w-auto`}>
               See packages →
             </Link>
           </section>
         )}
 
         {/* ------------------------------ Hero ------------------------------ */}
-        <section className="relative overflow-hidden rounded-[20px] px-6 py-6 text-white shadow-[0_14px_34px_rgba(13,42,107,0.28)] sm:px-7" style={{ background: "linear-gradient(135deg,#0b1f52 0%,#0d2a6b 45%,#1a44b8 100%)" }}>
-          <div
-            className="pointer-events-none absolute inset-0"
-            style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Cpath d='M40 0H0v40' fill='none' stroke='%23ffffff' stroke-opacity='.06'/%3E%3C/svg%3E\")" }}
-            aria-hidden="true"
-          />
-          <div className="relative grid gap-6 lg:grid-cols-[1fr_230px]">
-            <div>
-              <div className="text-[10.5px] font-bold tracking-[0.24em] text-[#93c5fd]">
+        <section className="relative overflow-hidden rounded-3xl text-white shadow-lift kc-hero">
+          <div className="pointer-events-none absolute inset-0 kc-grid" aria-hidden="true" />
+          <div className="relative grid gap-4 px-4 py-5 sm:px-7 sm:py-7 lg:grid-cols-[1fr_230px] lg:gap-6">
+            {/* On a phone the two buttons come before the four numbers, so the thing to press is on the first screen. */}
+            <div className="flex min-w-0 flex-col">
+              <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-brand-gold sm:text-[11px] sm:tracking-[0.18em]">
                 RRB ALP CBAT
                 {exam.examDate && (
                   <>
                     {" "}
-                    &nbsp;·&nbsp; EXAM DATE <b className="text-[12px] text-white">{formatDate(exam.examDate).toUpperCase()}</b>
+                    &nbsp;·&nbsp;{" "}
+                    <span className="whitespace-nowrap">
+                      EXAM DATE <b className="text-[12px] text-white">{formatDate(exam.examDate).toUpperCase()}</b>
+                    </span>
                   </>
                 )}
               </div>
-              <h1 className="mt-1.5 text-[26px] font-extrabold tracking-tight sm:text-[28px]">Welcome{profile.full_name ? `, ${profile.full_name.split(" ")[0]}` : ""}</h1>
+              <h1 className="mt-1.5 break-words text-[26px] font-extrabold leading-tight tracking-tight sm:text-[32px]">
+                Welcome{profile.full_name ? `, ${profile.full_name.split(" ")[0]}` : ""} <span aria-hidden="true">👋</span>
+              </h1>
+              <p className="mt-1 text-[13px] leading-relaxed text-blue-100">
+                Ready when you are. Let&apos;s make today count.{" "}
+                <span className="text-blue-200" lang="hi">
+                  आइए, आज की तैयारी शुरू करें।
+                </span>
+              </p>
 
-              <div className="mt-3 flex flex-wrap items-center gap-2">
+              <div className="mt-3.5 grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
                 {[
                   { n: 1, label: "Stage 1 · Pass", t: stages.pass },
                   { n: 2, label: "Stage 2 · Average", t: stages.average },
                   { n: 3, label: "Stage 3 · Target", t: stages.target },
                 ].map((s, i) => (
-                  <span key={s.n} className="flex items-center gap-2">
+                  <span key={s.n} className="flex min-w-0 items-stretch gap-2 sm:items-center">
                     {i > 0 && (
-                      <span className="text-[16px] text-[#93c5fd]" aria-hidden="true">
+                      <span className="hidden text-[16px] text-brand-sky sm:inline" aria-hidden="true">
                         ›
                       </span>
                     )}
                     <span
-                      className={`rounded-full border px-3 py-1.5 text-[11.5px] ${
-                        overallStage > s.n ? "border-[#4ade80] text-[#bbf7d0]" : overallStage === s.n ? "border-white bg-white font-semibold text-[#0d2a6b]" : "border-white/20 bg-white/[0.08] text-[#c9d8ff]"
+                      className={`flex w-full flex-col items-center justify-center rounded-xl border px-1 py-1.5 text-center text-[11px] leading-tight sm:w-auto sm:flex-row sm:gap-1 sm:rounded-full sm:px-3 sm:text-[12px] sm:leading-normal ${
+                        overallStage > s.n ? "border-emerald-400 text-emerald-200" : overallStage === s.n ? "border-white bg-white font-semibold text-brand-navy" : "border-white/25 bg-white/[0.08] text-blue-100"
                       }`}
                     >
-                      {overallStage > s.n ? "✓ " : ""}
-                      {s.label} <b className={overallStage === s.n ? "text-[#0d2a6b]" : "text-white"}>T-Score: {s.t}</b>
+                      <span>
+                        {overallStage > s.n ? "✓ " : ""}
+                        {s.label}
+                      </span>{" "}
+                      <b className={overallStage === s.n ? "text-brand-navy" : "text-white"}>T-Score: {s.t}</b>
                     </span>
                   </span>
                 ))}
               </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                <HeroStat big={daysLeft === null ? "—" : daysLeft < 0 ? "0" : String(daysLeft)} label={daysLeft !== null && daysLeft === 0 ? "exam day is today" : "days to the exam"} />
-                <HeroStat big={String(passed)} suffix={`/${inPlay.length}`} label={`tests passed · T-Score ${stages.pass}+`} />
-                <HeroStat big={String(atTarget)} suffix={`/${inPlay.length}`} label={`tests at target · T-Score ${stages.target}+`} />
-                <HeroStat big={newest && scoreOutOf30(newest.tests) !== null ? scoreOutOf30(newest.tests)!.toFixed(1) : "—"} suffix={newest ? "/30" : ""} label={newest ? `last Full Mock · ${newest.mockName}` : "no Full Mock yet"} />
+              <div className="order-2 mt-4 sm:order-none">
+                <StatRow count={4}>
+                  <HeroStat emoji="📅" tone="navy" big={daysLeft === null ? "—" : daysLeft < 0 ? "0" : String(daysLeft)} label={daysLeft !== null && daysLeft === 0 ? "exam day is today" : "days to the exam"} />
+                  <HeroStat emoji="✅" tone="green" big={String(passed)} suffix={`/${inPlay.length}`} label="tests passed" sub={`T-Score ${stages.pass}+`} />
+                  <HeroStat emoji="🎯" tone="teal" big={String(atTarget)} suffix={`/${inPlay.length}`} label="tests at target" sub={`T-Score ${stages.target}+`} />
+                  <HeroStat
+                    emoji="🏁"
+                    tone="violet"
+                    big={newest && scoreOutOf30(newest.tests) !== null ? scoreOutOf30(newest.tests)!.toFixed(1) : "—"}
+                    suffix={newest ? "/30" : ""}
+                    label={newest ? "last Full Mock" : "no Full Mock yet"}
+                    sub={newest ? newest.mockName : undefined}
+                  />
+                </StatRow>
               </div>
 
-              <div className="mt-4 flex flex-wrap gap-2.5">
+              <div className="order-1 mt-4 flex flex-col gap-2.5 sm:order-none sm:flex-row sm:flex-wrap">
                 {inMock ? (
-                  <Link href={`/test/${inMock.paper.slug}`} className="rounded-[10px] bg-white px-4 py-2.5 text-[13.5px] font-bold text-[#0d2a6b] shadow-lg hover:bg-blue-50">
+                  <Link href={`/test/${inMock.paper.slug}`} className={`${BTN_GO} text-center`}>
                     ▶ Continue {inMock.mock.name} · Test {inMock.step + 1} of {inMock.papers.length}
                   </Link>
                 ) : focus && focusNext ? (
-                  <Link href={`/test/${focusNext.paper.slug}`} className="rounded-[10px] bg-white px-4 py-2.5 text-[13.5px] font-bold text-[#0d2a6b] shadow-lg hover:bg-blue-50">
+                  <Link href={`/test/${focusNext.paper.slug}`} className={`${BTN_GO} text-center`}>
                     ▶ Start today&apos;s plan · {focus.title.replace(" Test", "")}
                   </Link>
                 ) : (
-                  <Link href="#practice" className="rounded-[10px] bg-white px-4 py-2.5 text-[13.5px] font-bold text-[#0d2a6b] shadow-lg hover:bg-blue-50">
+                  <Link href="#practice" className={`${BTN_GO} text-center`}>
                     ▶ Sectional practice
                   </Link>
                 )}
                 {featured &&
                   !inMock &&
                   (plan.mocksUnlocked ? (
-                    <Link href={`/mock/${featured.slug}`} className="rounded-[10px] border border-white/35 bg-white/10 px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-white/20">
+                    <Link href={`/mock/${featured.slug}`} className={BTN_GLASS}>
                       {mockStatus(featured) === "live" ? `Start ${featured.name}` : `${featured.name} · opens ${featured.opensAt ? formatDateTime(featured.opensAt) : "soon"}`}
                     </Link>
                   ) : freeMock ? (
-                    <Link href={`/mock/${freeMock.slug}`} className="rounded-[10px] border border-white/35 bg-white/10 px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-white/20">
-                      🎁 Start the free Full Mock
+                    <Link href={`/mock/${freeMock.slug}`} className={BTN_GLASS}>
+                      <span aria-hidden="true">🎁</span> Start the free Full Mock
                     </Link>
                   ) : (
-                    <span className="rounded-[10px] border border-white/35 bg-white/10 px-4 py-2.5 text-[13px] font-semibold text-white/90">🔒 Full Mock unlocks when every battery is {stages.pass}+</span>
+                    <span className={GLASS}>
+                      <span aria-hidden="true">🔒</span> Full Mock unlocks when every battery is {stages.pass}+
+                    </span>
                   ))}
               </div>
             </div>
 
-            <div className="flex flex-col items-center justify-center lg:border-l lg:border-white/15 lg:pl-5">
+            <div className="flex items-center gap-4 border-t border-white/15 pt-4 lg:flex-col lg:justify-center lg:gap-0 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
               <Gauge percent={ready} />
-              <p className="mt-2 text-center text-[11px] leading-relaxed text-[#c9d8ff]">
-                How ready you are: all 5 tests measured against <b className="text-white">T-Score: {stages.target}</b>.
+              <p className="min-w-0 flex-1 text-[12.5px] leading-relaxed text-blue-100 lg:mt-2 lg:flex-none lg:text-center lg:text-[12px]">
+                How ready you are: all 5 tests measured against <b className="whitespace-nowrap text-white">T-Score: {stages.target}</b>.
               </p>
             </div>
           </div>
+          <Tricolour />
         </section>
 
+        {/* The door to the CBT-2 practice section, once the section is switched on. */}
+        {LAUNCH.cbt && <CbtCard />}
+
         {/* ---------------------------- Today's plan ---------------------------- */}
-        <section className="mt-4 rounded-[14px] border border-gray-200 bg-white p-4 shadow-sm sm:p-5" id="plan">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[14px] font-bold text-gray-900">
-              Today&apos;s plan{" "}
-              <span className="font-normal text-gray-500" lang="hi">
-                / आज का प्लान
-              </span>
-              <span className="ml-1 font-normal text-gray-500">· {formatDate(now)}</span>
-            </h2>
-            <div className="text-[12px] text-gray-600">
-              <b className="text-gray-900">
+        <section className={`${CARD} mt-4 p-4 sm:p-5`} id="plan">
+          <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
+            <BlockTitle
+              emoji="📋"
+              title={
+                <>
+                  Today&apos;s plan{" "}
+                  <span className="text-[13px] font-medium text-gray-500" lang="hi">
+                    / आज का प्लान
+                  </span>{" "}
+                  <span className="block text-[12.5px] font-medium text-gray-500 sm:inline sm:text-[13px]">
+                    <span className="hidden sm:inline">· </span>
+                    {formatDate(now)}
+                  </span>
+                </>
+              }
+            />
+            <div className="text-[13px] text-gray-600">
+              <b className="text-brand-ink">
                 {plan.sectionalDone} of {plan.sectionalTarget}
               </b>{" "}
               practice tests done today
-              {" · "}Full Mock <b className="text-gray-900">{plan.mocksUnlocked ? `${mocksToday} of ${plan.mocksTarget}` : "locked"}</b>
+              {" · "}Full Mock <b className="text-brand-ink">{plan.mocksUnlocked ? `${mocksToday} of ${plan.mocksTarget}` : "locked"}</b>
             </div>
           </div>
-          <p className="mt-1.5 text-[12px] text-gray-600">
+          <p className="mt-2.5 text-[13px] leading-relaxed text-gray-600">
             Do the rows top to bottom: the weakest test comes first. Each row shows your best T-Score, the next goal to reach, how many papers to do today, and the paper to open.
-            <span className="block text-[11px] text-gray-500" lang="hi">
+            <span className="mt-0.5 block text-[12.5px] text-gray-500" lang="hi">
               ऊपर से नीचे करें: सबसे कमज़ोर टेस्ट सबसे ऊपर है। हर पंक्ति में आपका best T-Score, अगला लक्ष्य, आज कितने पेपर देने हैं, और कौन सा पेपर खोलना है।
             </span>
           </p>
-          <div className="mt-2.5 h-2 overflow-hidden rounded bg-[#eef1f6]">
-            <div
-              className="h-full rounded"
-              style={{
-                width: `${plan.sectionalTarget ? Math.min(100, (plan.sectionalDone / plan.sectionalTarget) * 100) : 100}%`,
-                background: "linear-gradient(90deg,#1d4ed8,#3b82f6)",
-              }}
-            />
-          </div>
+          <Meter percent={plan.sectionalTarget ? Math.min(100, (plan.sectionalDone / plan.sectionalTarget) * 100) : 100} className="mt-3" />
 
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full border-collapse text-[12px]">
-              <thead>
-                <tr className="text-left text-[10px] font-bold text-gray-500">
-                  <th className="px-2 py-1.5">Test</th>
-                  <th className="whitespace-nowrap px-2 py-1.5">Best T-Score</th>
-                  <th className="whitespace-nowrap px-2 py-1.5">Next goal</th>
-                  <th className="whitespace-nowrap px-2 py-1.5">Do today</th>
-                  <th className="whitespace-nowrap px-2 py-1.5">Done today</th>
-                  <th className="whitespace-nowrap px-2 py-1.5">Open this paper</th>
+          <div className="mt-4 md:overflow-x-auto">
+            <table className="w-full border-collapse text-[13px] max-md:block">
+              <thead className="max-md:hidden">
+                <tr className="text-left text-[10.5px] font-bold uppercase tracking-wide text-gray-500">
+                  <th className="px-2.5 py-2">Test</th>
+                  <th className="whitespace-nowrap px-2.5 py-2">Best T-Score</th>
+                  <th className="whitespace-nowrap px-2.5 py-2">Next goal</th>
+                  <th className="whitespace-nowrap px-2.5 py-2">Do today</th>
+                  <th className="whitespace-nowrap px-2.5 py-2">Done today</th>
+                  <th className="whitespace-nowrap px-2.5 py-2">Open this paper</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="max-md:block max-md:space-y-3">
                 {plan.rows.map((row) => {
                   const next = nextPaper(row);
                   const hot = focus?.battery === row.battery;
-                  const tone = row.bestT === null ? "text-gray-400" : row.bestT < stages.pass ? "text-red-700" : row.bestT < stages.target ? "text-amber-700" : "text-green-700";
+                  const tone = row.bestT === null ? "text-gray-500" : row.bestT < stages.pass ? "text-red-700" : row.bestT < stages.target ? "text-amber-700" : "text-green-700";
                   const pct = row.keepSharp ? 100 : row.target ? Math.min(100, (row.done / row.target) * 100) : 0;
                   return (
-                    <tr key={row.battery} className={`border-t border-gray-100 ${hot ? "bg-[#f3f6ff]" : ""} ${row.keepSharp && !row.due ? "text-gray-500" : ""}`}>
-                      <td className={`whitespace-nowrap px-2 py-2.5 font-bold text-gray-900 ${hot ? "border-l-[3px] border-[#1d4ed8]" : ""}`}>
-                        Test {row.battery} · {row.title.replace(" Test", "")}
-                        {hot && <span className="mt-1 block w-fit rounded bg-[#1d4ed8] px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white">Do this first</span>}
+                    <tr key={row.battery} className={`${PLAN_ROW} ${hot ? "bg-[#f3f6ff] max-md:border-brand-royal max-md:shadow-soft" : "max-md:bg-white"} ${row.keepSharp && !row.due ? "text-gray-500" : ""}`}>
+                      <td
+                        className={`${PLAN_CELL} font-bold text-brand-ink max-md:col-span-2 max-md:flex max-md:flex-wrap max-md:items-center max-md:justify-between max-md:gap-2 max-md:text-[15px] max-md:font-extrabold lg:whitespace-nowrap ${
+                          hot ? "border-l-[3px] border-brand-royal max-md:border-l-0" : ""
+                        }`}
+                      >
+                        <span>
+                          Test {row.battery} · {row.title.replace(" Test", "")}
+                        </span>
+                        {hot && <span className="mt-1 block w-fit rounded-md bg-brand-royal px-1.5 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wide text-white max-md:mt-0 max-md:px-2 max-md:py-1 max-md:text-[10.5px]">Do this first</span>}
                       </td>
-                      <td className={`px-2 py-2.5 font-bold tabular-nums ${tone}`}>{row.bestT === null ? "—" : row.bestT.toFixed(0)}</td>
-                      <td className="whitespace-nowrap px-2 py-2.5">
+                      <td className={`${PLAN_CELL} font-bold tabular-nums ${tone}`}>
+                        <CellLabel>Best T-Score</CellLabel>
+                        <span className={row.bestT === null ? "" : "max-md:text-[22px] max-md:font-extrabold max-md:leading-none"}>{row.bestT === null ? "—" : row.bestT.toFixed(0)}</span>
+                      </td>
+                      <td className={`${PLAN_CELL} md:whitespace-nowrap`}>
+                        <CellLabel>Next goal</CellLabel>
                         <StageChip row={row} stages={stages} />
                       </td>
-                      <td className="px-2 py-2.5 whitespace-nowrap">
+                      <td className={`${PLAN_CELL} whitespace-nowrap`}>
+                        <CellLabel>Do today</CellLabel>
                         {row.keepSharp ? (
                           row.due ? (
                             <b>1 paper</b>
@@ -337,30 +403,35 @@ export function DashboardView({ profile, now, today, notices, papers, hidden, pr
                           </>
                         )}
                       </td>
-                      <td className="px-2 py-2.5 whitespace-nowrap">
-                        <span className="mr-1.5 inline-block h-1.5 w-[70px] overflow-hidden rounded bg-[#eef1f6] align-middle">
-                          <span className={`block h-full rounded ${row.keepSharp && !row.due ? "bg-green-600" : "bg-[#1d4ed8]"}`} style={{ width: `${pct}%` }} />
+                      <td className={`${PLAN_CELL} whitespace-nowrap`}>
+                        <CellLabel>Done today</CellLabel>
+                        <span className={PLAN_TRACK}>
+                          <span className={`block h-full rounded-full ${row.keepSharp && !row.due ? "bg-emerald-500" : "bg-brand-royal"}`} style={{ width: `${pct}%` }} />
                         </span>
-                        <span className="text-[11px] text-gray-600">{row.keepSharp && !row.due ? "✓" : `${row.done} / ${row.keepSharp ? 1 : row.target}`}</span>
+                        <span className="text-[12px] text-gray-600">{row.keepSharp && !row.due ? "✓" : `${row.done} / ${row.keepSharp ? 1 : row.target}`}</span>
                       </td>
-                      <td className="px-2 py-2.5 whitespace-nowrap">
+                      <td className={`${PLAN_CELL} max-md:col-span-2`}>
                         {next ? (
-                          <Link href={`/test/${next.paper.slug}`} className="font-bold text-[#1d4ed8] hover:underline">
-                            {row.keepSharp && !row.due ? "Revise" : "Start"} · {next.paper.displayName}
-                            {next.allowance.max !== null && (
-                              <span className="font-normal text-gray-500">
-                                {" "}
-                                ({next.allowance.remaining} of {next.allowance.max} attempts left)
+                          <Link href={`/test/${next.paper.slug}`} className={`${PLAN_GO} ${hot ? PLAN_GO_SOLID : PLAN_GO_LINE}`}>
+                            <span>
+                              {row.keepSharp && !row.due ? "Revise" : "Start"} · {next.paper.displayName}{" "}
+                              {/* The attempts and the arrow break onto the next line together, never the arrow alone. */}
+                              <span className="whitespace-nowrap">
+                                {next.allowance.max !== null && (
+                                  <span className={`font-normal text-gray-500 ${hot ? "max-md:text-white/80" : ""}`}>
+                                    ({next.allowance.remaining} of {next.allowance.max} attempts left){" "}
+                                  </span>
+                                )}
+                                →
                               </span>
-                            )}
-                            {" →"}
+                            </span>
                           </Link>
                         ) : (
-                          <span className="text-gray-400">
+                          <span className={access.sectional ? PLAN_NOTE : "text-gray-500 max-md:block"}>
                             {access.sectional ? (
                               "No paper with attempts left"
                             ) : (
-                              <Link href="/packages#sectional" className="font-semibold text-[#1d4ed8] hover:underline">
+                              <Link href="/packages#sectional" className={`${PLAN_GO} ${PLAN_GO_LINE}`}>
                                 In the Sectional package →
                               </Link>
                             )}
@@ -370,29 +441,31 @@ export function DashboardView({ profile, now, today, notices, papers, hidden, pr
                     </tr>
                   );
                 })}
-                <tr className="border-t border-gray-100 bg-[#fafafa]">
-                  <td className="px-2 py-2.5 font-bold text-gray-900">Full Mock Tests</td>
-                  <td className="whitespace-nowrap px-2 py-2.5" colSpan={2}>
-                    <span className="rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-bold text-green-700">✓ Open</span>
+                <tr className={`${PLAN_ROW} bg-brand-mist`}>
+                  <td className={`${PLAN_CELL} font-bold text-brand-ink max-md:text-[15px] max-md:font-extrabold`}>Full Mock Tests</td>
+                  <td className={`${PLAN_CELL} whitespace-nowrap max-md:text-right`} colSpan={2}>
+                    <Pill tone="green">✓ Open</Pill>
                   </td>
-                  <td className="px-2 py-2.5 whitespace-nowrap">
+                  <td className={`${PLAN_CELL} whitespace-nowrap`}>
+                    <CellLabel>Do today</CellLabel>
                     <b>2</b> mocks
                   </td>
-                  <td className="px-2 py-2.5 whitespace-nowrap">
-                    <span className="mr-1.5 inline-block h-1.5 w-[70px] overflow-hidden rounded bg-[#eef1f6] align-middle">
-                      <span className="block h-full rounded bg-[#1d4ed8]" style={{ width: `${plan.mocksUnlocked ? Math.min(100, (mocksToday / 2) * 100) : 0}%` }} />
+                  <td className={`${PLAN_CELL} whitespace-nowrap`}>
+                    <CellLabel>Done today</CellLabel>
+                    <span className={PLAN_TRACK}>
+                      <span className="block h-full rounded-full bg-brand-royal" style={{ width: `${plan.mocksUnlocked ? Math.min(100, (mocksToday / 2) * 100) : 0}%` }} />
                     </span>
-                    <span className="text-[11px] text-gray-600">{mocksToday} / 2</span>
+                    <span className="text-[12px] text-gray-600">{mocksToday} / 2</span>
                   </td>
-                  <td className="px-2 py-2.5 whitespace-nowrap">
+                  <td className={`${PLAN_CELL} max-md:col-span-2`}>
                     {plan.mocksUnlocked && featured ? (
-                      <Link href={`/mock/${featured.slug}`} className="font-bold text-[#1d4ed8] hover:underline">
+                      <Link href={`/mock/${featured.slug}`} className={`${PLAN_GO} ${PLAN_GO_LINE}`}>
                         Open · {featured.name} →
                       </Link>
                     ) : plan.mocksUnlocked ? (
-                      <span className="text-gray-400">No Full Mock open right now</span>
+                      <span className={PLAN_NOTE}>No Full Mock open right now</span>
                     ) : (
-                      <span className="text-gray-500">
+                      <span className={PLAN_NOTE}>
                         Reach T-Score {stages.pass} in{" "}
                         {plan.rows
                           .filter((r) => r.stage === 1)
@@ -406,7 +479,7 @@ export function DashboardView({ profile, now, today, notices, papers, hidden, pr
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-[11px] text-gray-500">
+          <p className="mt-3 text-[12px] leading-relaxed text-gray-600">
             T-Score colours: <span className="font-bold text-red-700">red</span> below {stages.pass} · <span className="font-bold text-amber-700">amber</span> {stages.pass}–{stages.target - 1}, passed · <span className="font-bold text-green-700">green</span>{" "}
             {stages.target}+, target reached.
             <span className="ml-1" lang="hi">
@@ -416,68 +489,75 @@ export function DashboardView({ profile, now, today, notices, papers, hidden, pr
         </section>
 
         {/* --------------------------- Battery tiles --------------------------- */}
-        <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 px-1">
-          <h2 className="text-[14px] font-bold text-gray-900">
-            Your 5 tests{" "}
-            <span className="font-normal text-gray-500" lang="hi">
-              / आपके 5 टेस्ट
-            </span>
-          </h2>
-          <p className="text-[11px] text-gray-500">
+        <div className="mt-6 px-1">
+          <BlockTitle emoji="🧩" title="Your 5 tests" hindi="आपके 5 टेस्ट" />
+          <p className="mt-2 text-[12.5px] leading-relaxed text-gray-600">
             The real exam has these 5 tests. Pass needs T-Score {stages.pass} in each; aim for {stages.target}. Bar: {stages.pass} pass · {stages.average} average · {stages.target} target. Lines below: your best score each day;{" "}
             <span className="font-bold text-red-500">|</span> = {stages.pass}, <span className="font-bold text-green-600">|</span> = {stages.target}.
           </p>
         </div>
-        <section className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <section className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {visibleBatteries.map((battery) => {
             const p = progress.find((x) => x.battery === battery.id) as BatteryProgress;
             const t = p?.bestT ?? null;
             const hot = focus?.battery === battery.id;
             return (
-              <div key={battery.id} className={`relative rounded-[14px] border bg-white p-3.5 shadow-sm ${hot ? "border-2 border-[#1d4ed8] shadow-[0_6px_18px_rgba(29,78,216,0.18)]" : "border-gray-200"}`}>
-                {hot && <span className="absolute -top-2.5 right-3 rounded-full bg-[#1d4ed8] px-2 py-0.5 text-[9px] font-extrabold text-white">FOCUS TODAY</span>}
-                <div className="flex items-center gap-2">
-                  <span className={`flex h-8 w-8 items-center justify-center rounded-[9px] text-[15px] ${BATTERY_SOFT[battery.id]}`} aria-hidden="true">
-                    {BATTERY_ICON[battery.id]}
-                  </span>
-                  <span>
-                    <span className="block text-[10px] text-gray-500">Test {battery.id}</span>
-                    <span className="block text-[12px] font-bold leading-tight text-gray-900">{battery.title.replace(" Test", "")}</span>
-                  </span>
+              <div key={battery.id} className={`relative rounded-2xl bg-white p-3.5 ${hot ? "border-2 border-brand-royal shadow-lift" : "border border-brand-line shadow-soft"}`}>
+                {hot && <span className="absolute -top-2.5 right-3 rounded-full bg-brand-royal px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white">FOCUS TODAY</span>}
+                {/*
+                  On a phone the tile is wide: the score sits beside the test's name, which saves a line a tile.
+                  On a wide screen five tiles stand side by side: the name and the chip each keep room for two
+                  lines, so the bars of all five line up whatever wraps.
+                */}
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:block">
+                  <div className="flex items-center gap-2.5 lg:min-h-[50px] lg:gap-2">
+                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[17px] ${BATTERY_SOFT[battery.id]}`} aria-hidden="true">
+                      {BATTERY_ICON[battery.id]}
+                    </span>
+                    <span>
+                      <span className="block text-[11px] font-semibold text-gray-500">Test {battery.id}</span>
+                      <span className="block text-[13.5px] font-extrabold leading-tight text-brand-ink lg:text-[13px] lg:tracking-tight">{battery.title.replace(" Test", "")}</span>
+                    </span>
+                  </div>
+                  <div className={`text-right leading-none sm:mt-2.5 sm:text-left ${t === null ? "text-[20px] font-bold text-gray-400" : "text-[28px] font-extrabold text-brand-ink"}`}>
+                    {t === null ? "—" : t.toFixed(0)} <span className="block text-[11px] font-semibold leading-normal text-gray-500 sm:inline">your best T-Score</span>
+                  </div>
                 </div>
-                <div className="mt-2 text-[26px] font-extrabold leading-none text-gray-900">
-                  {t === null ? "—" : t.toFixed(0)} <span className="text-[10px] font-semibold text-gray-500">your best T-Score</span>
-                </div>
-                <div className="mt-2">
+                <div className="mt-2.5 lg:min-h-[42px]">
                   <StageChip row={{ ...stageRow(t, stages) }} stages={stages} />
                 </div>
                 <StageBar t={t} stages={stages} />
 
-                <div className="mt-2.5 border-t border-dashed border-gray-200 pt-2">
-                  <div className="flex justify-between text-[10px] font-semibold text-gray-500">
+                <div className="mt-3 border-t border-dashed border-brand-line pt-2.5">
+                  <div className="flex justify-between text-[10.5px] font-bold uppercase tracking-wide text-gray-500">
                     <span>Last 3 days</span>
                     <span>T-Score</span>
                   </div>
                   {p?.days.map((d, i) => {
                     const scale = (v: number) => Math.max(0, Math.min(100, ((v - 20) / 60) * 100));
                     return (
-                      <div key={d.day} className="mt-1.5 grid grid-cols-[40px_1fr_26px] items-center gap-1.5 text-[10px] text-gray-600">
+                      <div key={d.day} className="mt-1.5 grid grid-cols-[46px_1fr_26px] items-center gap-1.5 text-[12px] text-gray-600 lg:grid-cols-[42px_1fr_24px] lg:text-[11px]">
                         <span>{i === 2 ? "Today" : formatDayMonth(`${d.day}T12:00:00+05:30`)}</span>
-                        <span className="relative block h-1.5 rounded bg-[#eef1f6]">
-                          {d.bestT !== null && <span className="absolute left-0 top-0 h-full rounded bg-[#1d4ed8]" style={{ width: `${Math.max(3, scale(d.bestT))}%` }} />}
+                        <span className="relative block h-1.5 rounded-full bg-[#e8edf7]">
+                          {d.bestT !== null && <span className="absolute left-0 top-0 h-full rounded-full bg-brand-royal" style={{ width: `${Math.max(3, scale(d.bestT))}%` }} />}
                           <span className="absolute -top-0.5 h-2.5 w-0.5 bg-red-400" style={{ left: `${scale(stages.pass)}%` }} title={`Pass ${stages.pass}`} />
                           <span className="absolute -top-0.5 h-2.5 w-0.5 bg-green-600" style={{ left: `${scale(stages.target)}%` }} title={`Target ${stages.target}`} />
                         </span>
-                        <b className={`text-right ${d.bestT === null ? "font-medium text-gray-400" : "text-gray-900"}`}>{d.bestT === null ? "—" : d.bestT.toFixed(0)}</b>
+                        <b className={`text-right ${d.bestT === null ? "font-medium text-gray-500" : "text-brand-ink"}`}>{d.bestT === null ? "—" : d.bestT.toFixed(0)}</b>
                       </div>
                     );
                   })}
-                  <div className="mt-1.5 text-[9px] text-gray-500">
+                  <div className="mt-2 text-[12px] leading-snug text-gray-600 lg:text-[11px]">
                     {(() => {
                       const seen = (p?.days ?? []).filter((d) => d.bestT !== null);
                       if (seen.length >= 2) {
                         const delta = (seen[seen.length - 1].bestT as number) - (seen[0].bestT as number);
-                        return `${delta >= 0 ? "📈 +" : "📉 "}${delta.toFixed(0)} over ${seen.length} days · ${p.today} today`;
+                        return (
+                          <>
+                            <span aria-hidden="true">{delta >= 0 ? "📈" : "📉"}</span> {delta >= 0 ? "+" : ""}
+                            {delta.toFixed(0)} over {seen.length} days · {p.today} today
+                          </>
+                        );
                       }
                       return p?.attempts ? `${p.attempts} attempt${p.attempts === 1 ? "" : "s"} on ${p.papersSat} paper${p.papersSat === 1 ? "" : "s"}` : "Not started yet · do one paper today";
                     })()}
@@ -488,112 +568,144 @@ export function DashboardView({ profile, now, today, notices, papers, hidden, pr
           })}
         </section>
 
-        <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_330px]">
+        <div className="mt-6 grid gap-4">
           <div className="min-w-0">
             {/* ------------------ Full Mocks and Practice, in brief ------------------ */}
             <div className="grid gap-4 sm:grid-cols-2">
-              <section className="flex flex-col rounded-[14px] border border-gray-200 bg-white p-4 shadow-sm sm:p-5" id="mocks">
-                <h2 className="flex items-center text-[14px] font-bold text-gray-900">
-                  Full Mock Tests{" "}
-                  <span className="ml-1 font-normal text-gray-500" lang="hi">
-                    / पूर्ण मॉक
-                  </span>
-                  <Link href="/mocks" className="ml-auto text-[11px] font-semibold text-[#1d4ed8] hover:underline">
-                    All mocks →
-                  </Link>
-                </h2>
-                <div className="mt-3 grid grid-cols-3 gap-2 border-b border-gray-100 pb-3 text-center">
+              <section className={`${CARD} flex flex-col p-4 sm:p-5`} id="mocks">
+                <BlockTitle
+                  emoji="🏁"
+                  title={
+                    <>
+                      Full Mock Tests{" "}
+                      <span className={SUB} lang="hi">
+                        पूर्ण मॉक
+                      </span>
+                    </>
+                  }
+                  right={
+                    <Link href="/mocks" className={`${LINK_GO} min-h-[44px]`}>
+                      All mocks →
+                    </Link>
+                  }
+                />
+                <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                   <Mini big={String(mocks.length)} label="available" />
                   <Mini big={String(latestByMock.size)} label="completed" />
                   <Mini big={newest ? (scoreOutOf30(newest.tests) ?? 0).toFixed(1) : "—"} label="last / 30" tone={newest ? (newest.qualified ? "green" : "red") : "gray"} />
                 </div>
-                <div className="mt-3 flex-1 text-[12px]">
+                <div className="mt-3 flex flex-1 items-center rounded-xl bg-brand-mist px-3.5 py-3 text-[13px] leading-relaxed">
                   {inMock ? (
                     <p className="text-gray-700">
-                      <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">⏵ In progress</span> <b>{inMock.mock.name}</b> · Test {inMock.step + 1} of {inMock.papers.length}
+                      <Pill tone="navy">⏵ In progress</Pill> <b>{inMock.mock.name}</b> · Test {inMock.step + 1} of {inMock.papers.length}
                     </p>
                   ) : featured ? (
                     <p className="text-gray-700">
                       <b>{featured.name}</b> · {mockWindow(featured, mockStatus(featured))}
                     </p>
                   ) : (
-                    <p className="text-gray-500">Full Mocks appear here when the institute opens them.</p>
+                    <p className="text-gray-600">Full Mocks appear here when the institute opens them.</p>
                   )}
                 </div>
                 <Link
                   href={inMock ? `/mock/${inMock.mock.slug}` : plan.mocksUnlocked && featured && mockStatus(featured) === "live" ? `/mock/${featured.slug}` : "/mocks"}
-                  className={`mt-3 block rounded-lg px-3 py-2 text-center text-[12px] font-bold ${inMock || (plan.mocksUnlocked && featured && mockStatus(featured) === "live") ? "bg-[#1d4ed8] text-white hover:bg-[#1e40af]" : "border border-gray-300 bg-white text-gray-800 hover:bg-gray-50"}`}
+                  className={`mt-3 w-full text-center ${inMock || (plan.mocksUnlocked && featured && mockStatus(featured) === "live") ? BTN_NAVY : BTN_LINE}`}
                 >
                   {inMock ? "Continue the mock →" : plan.mocksUnlocked && featured && mockStatus(featured) === "live" ? `Start ${featured.name} →` : "See all Full Mocks →"}
                 </Link>
               </section>
 
-              <section className="flex flex-col rounded-[14px] border border-gray-200 bg-white p-4 shadow-sm sm:p-5" id="practice">
-                <h2 className="flex items-center text-[14px] font-bold text-gray-900">
-                  Practice Tests{" "}
-                  <span className="ml-1 font-normal text-gray-500" lang="hi">
-                    / अभ्यास
-                  </span>
-                  <Link href="/practice" className="ml-auto text-[11px] font-semibold text-[#1d4ed8] hover:underline">
-                    All practice →
-                  </Link>
-                </h2>
-                <div className="mt-3 grid grid-cols-3 gap-2 border-b border-gray-100 pb-3 text-center">
+              <section className={`${CARD} flex flex-col p-4 sm:p-5`} id="practice">
+                <BlockTitle
+                  emoji="🎯"
+                  title={
+                    <>
+                      Practice Tests{" "}
+                      <span className={SUB} lang="hi">
+                        अभ्यास
+                      </span>
+                    </>
+                  }
+                  right={
+                    <Link href="/practice" className={`${LINK_GO} min-h-[44px]`}>
+                      All practice →
+                    </Link>
+                  }
+                />
+                <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                   <Mini big={String(papers.length)} label="papers" />
                   <Mini big={String(inPlay.reduce((n, p) => n + p.papersSat, 0))} label="attempted" />
                   <Mini big={String(inPlay.reduce((n, p) => n + p.attempts, 0))} label="attempts" />
                 </div>
-                <ul className="mt-3 flex-1 space-y-1 text-[12px]">
+                <ul className="mt-2 flex-1 text-[13px] xl:grid xl:grid-cols-2 xl:content-start xl:gap-x-6">
                   {visibleBatteries.map((b) => {
                     const n = papers.filter((p) => CATEGORIES.find((c) => c.id === p.category)?.battery === b.id).length;
                     const prog = progress.find((p) => p.battery === b.id);
                     return (
-                      <li key={b.id} className="flex items-center gap-2">
-                        <Link href={`/practice#battery-${b.id}`} className="min-w-0 flex-1 truncate text-gray-800 hover:underline">
+                      <li key={b.id} className="flex items-center gap-2 border-b border-brand-line">
+                        <Link href={`/practice#battery-${b.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center font-semibold text-brand-ink hover:text-brand-royal hover:underline md:min-h-[36px]">
                           Test {b.id} · {b.title.replace(" Test", "")}
                         </Link>
-                        <span className="tabular-nums text-gray-500">
+                        <span className="tabular-nums text-gray-600">
                           {prog?.papersSat ?? 0}/{n}
                         </span>
                       </li>
                     );
                   })}
                 </ul>
-                <Link href={focusNext ? `/test/${focusNext.paper.slug}` : "/practice"} className="mt-3 block rounded-lg bg-[#1d4ed8] px-3 py-2 text-center text-[12px] font-bold text-white hover:bg-[#1e40af]">
+                <Link href={focusNext ? `/test/${focusNext.paper.slug}` : "/practice"} className={`${BTN_NAVY} mt-3 w-full text-center`}>
                   {focusNext ? `Start ${focusNext.paper.displayName} →` : "Open practice →"}
                 </Link>
               </section>
             </div>
           </div>
 
-          {/* ------------------------------ Side column ------------------------------ */}
-          <aside className="space-y-4">
-            <section className="rounded-[14px] border border-gray-200 bg-white p-4 shadow-sm">
-              <h2 className="text-[14px] font-bold text-gray-900">
-                My progress <span className="font-normal text-gray-500">· Full Mock average T-Score</span>
-              </h2>
+          {/* ---- The three small cards: one under the other on a phone, side by side on a wide screen ---- */}
+          <aside className="grid gap-4 lg:grid-cols-3">
+            <section className={`${CARD} flex flex-col p-4`}>
+              <BlockTitle
+                emoji="📈"
+                title={
+                  <>
+                    My progress <span className={SUB}>Full Mock average T-Score</span>
+                  </>
+                }
+              />
               {trend.length === 0 ? (
-                <p className="mt-2 text-[12px] text-gray-500">
-                  The graph appears after your first Full Mock. Red line: pass (T-Score: {stages.pass}). Green line: target (T-Score: {stages.target}).
-                </p>
+                <div className="mt-3 flex flex-1 flex-col items-center justify-center rounded-xl bg-brand-mist px-4 py-5 text-center">
+                  <span className="text-[26px] leading-none" aria-hidden="true">
+                    🌱
+                  </span>
+                  <p className="mt-2 text-[12.5px] leading-relaxed text-gray-600">
+                    The graph appears after your first Full Mock. Red line: pass (T-Score: {stages.pass}). Green line: target (T-Score: {stages.target}).
+                  </p>
+                </div>
               ) : (
-                <TrendChart
-                  points={trend.map((r) => ({ label: r.mockName.replace(/full mock/i, "M").trim(), value: r.composite as number, at: new Date(r.submittedAt).getTime() }))}
-                  bar={stages.pass}
-                  target={stages.target}
-                  examAt={exam.examDate ? new Date(`${exam.examDate}T09:00:00+05:30`).getTime() : null}
-                />
+                <div className="mt-2 flex flex-1 items-center">
+                  <TrendChart
+                    points={trend.map((r) => ({ label: r.mockName.replace(/full mock/i, "M").trim(), value: r.composite as number, at: new Date(r.submittedAt).getTime() }))}
+                    bar={stages.pass}
+                    target={stages.target}
+                    examAt={exam.examDate ? new Date(`${exam.examDate}T09:00:00+05:30`).getTime() : null}
+                  />
+                </div>
               )}
             </section>
 
-            <section className="rounded-[14px] border border-gray-200 bg-white p-4 shadow-sm">
-              <h2 className="text-[14px] font-bold text-gray-900">
-                Road to T-Score: {stages.target}{" "}
-                <span className="font-normal text-gray-500" lang="hi">
-                  / लक्ष्य
-                </span>
-              </h2>
-              <ul className="mt-1 divide-y divide-gray-100">
+            {/* With no leaderboard after it, the road takes the free third column too. */}
+            <section className={`${CARD} p-4 lg:last:col-span-2`}>
+              <BlockTitle
+                emoji="🛣️"
+                title={
+                  <>
+                    Road to T-Score: {stages.target}{" "}
+                    <span className={SUB} lang="hi">
+                      लक्ष्य
+                    </span>
+                  </>
+                }
+              />
+              <ul className="mt-2 divide-y divide-brand-line">
                 {inPlay
                   .slice()
                   .sort((a, b) => (a.bestT ?? -1) - (b.bestT ?? -1))
@@ -601,18 +713,16 @@ export function DashboardView({ profile, now, today, notices, papers, hidden, pr
                     const gap = p.bestT === null ? null : Math.max(0, stages.target - p.bestT);
                     const pct = p.bestT === null ? 0 : Math.max(4, Math.min(100, ((p.bestT - 20) / (stages.target - 20)) * 100));
                     return (
-                      <li key={p.battery} className="py-2 text-[12px]">
+                      <li key={p.battery} className="pb-2 text-[13px] md:py-2">
                         <div className="flex items-center gap-2">
-                          <Link href={`#battery-${p.battery}`} className="flex-1 truncate font-semibold text-gray-900 hover:underline">
+                          <Link href={`#battery-${p.battery}`} className="flex min-h-[44px] min-w-0 flex-1 items-center font-semibold text-brand-ink hover:underline md:min-h-0">
                             Test {p.battery} · {p.title.replace(" Test", "")}
                           </Link>
-                          <span className={`shrink-0 font-bold tabular-nums ${gap === 0 ? "text-green-700" : p.bestT !== null && p.bestT < stages.pass ? "text-red-700" : gap === null ? "text-gray-400" : "text-amber-700"}`}>
+                          <span className={`shrink-0 font-bold tabular-nums ${gap === 0 ? "text-green-700" : p.bestT !== null && p.bestT < stages.pass ? "text-red-700" : gap === null ? "text-gray-500" : "text-amber-700"}`}>
                             {p.bestT === null || gap === null ? "not attempted" : gap === 0 ? "✓ done" : `+${gap.toFixed(0)} to go`}
                           </span>
                         </div>
-                        <div className="mt-1 h-1 rounded bg-[#eef1f6]">
-                          <div className={`h-full rounded ${gap === 0 ? "bg-green-600" : "bg-[#1d4ed8]"}`} style={{ width: `${pct}%` }} />
-                        </div>
+                        <Meter percent={pct} tone={gap === 0 ? "green" : "navy"} className="md:mt-1.5" />
                       </li>
                     );
                   })}
@@ -630,18 +740,25 @@ export function DashboardView({ profile, now, today, notices, papers, hidden, pr
 /** The newest mock's top five, with the student's own row marked. */
 export function LeaderBoard({ leaders, mockName, mockSlug, myId }: { leaders: LeaderRow[]; mockName: string; mockSlug: string; myId: string }) {
   return (
-    <section className="rounded-[14px] border border-gray-200 bg-white p-4 shadow-sm">
-      <h2 className="text-[14px] font-bold text-gray-900">
-        Leaderboard <span className="font-normal text-gray-500">· {mockName}</span>
-        <Link href={`/mock/${mockSlug}/result`} className="float-right text-[11px] font-semibold text-[#1d4ed8] hover:underline">
-          Full →
-        </Link>
-      </h2>
-      <ol className="mt-2 divide-y divide-gray-100">
+    <section className={`${CARD} p-4`}>
+      <BlockTitle
+        emoji="🏆"
+        title={
+          <>
+            Leaderboard <span className={`${SUB} max-w-[12rem] break-words`}>{mockName}</span>
+          </>
+        }
+        right={
+          <Link href={`/mock/${mockSlug}/result`} className={`${LINK_GO} min-h-[44px]`}>
+            Full →
+          </Link>
+        }
+      />
+      <ol className="mt-2 divide-y divide-brand-line">
         {leaders.map((row) => (
-          <li key={row.userId} className={`flex items-center gap-2 py-1.5 text-[12px] ${row.userId === myId ? "-mx-2 rounded-lg bg-blue-50 px-2 font-bold" : ""}`}>
-            <span className="w-5 text-gray-500">{row.rank}</span>
-            <span className="flex-1 truncate text-gray-900">
+          <li key={row.userId} className={`flex items-center gap-2.5 py-2 text-[13px] ${row.userId === myId ? "-mx-2 rounded-xl bg-[#e9effd] px-2 font-bold" : ""}`}>
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-mist text-[11.5px] font-bold text-gray-600 ring-1 ring-brand-line">{row.rank}</span>
+            <span className="min-w-0 flex-1 break-words text-brand-ink">
               {row.name}
               {row.userId === myId ? " (you)" : ""}
             </span>
@@ -669,15 +786,40 @@ function stageRow(t: number | null, s: Stages): Pick<PlanRow, "bestT" | "stage" 
   return { bestT: t, stage: 4, next: null, keepSharp: true };
 }
 
+/** The column's name, written inside the cell on a phone, where a plan row is a card and the table's heading row is hidden. */
+function CellLabel({ children }: { children: React.ReactNode }) {
+  return <span className="mb-1 hidden text-[10.5px] font-bold uppercase tracking-wide text-gray-500 max-md:block">{children}</span>;
+}
+
+/**
+ * A chip that can be longer than the tile it sits in, so it is a box that
+ * wraps as one piece (the shared Pill never wraps, and an inline pill
+ * that does breaks into two ragged halves).
+ */
+const CHIP_BOX = "inline-block rounded-lg px-2 py-1 text-[11.5px] font-bold leading-snug";
+
 function StageChip({ row, stages }: { row: Pick<PlanRow, "bestT" | "stage" | "next" | "keepSharp">; stages: Stages }) {
-  if (row.bestT === null) return <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-600">Not attempted yet · first goal T-Score {stages.pass}</span>;
-  if (row.keepSharp) return <span className="rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-bold text-green-700">✓ Target reached · T-Score {stages.target}+</span>;
-  const cls = row.stage === 1 ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700";
+  if (row.bestT === null)
+    return (
+      <span className={`${CHIP_BOX} bg-gray-100 text-gray-600`}>
+        Not attempted yet · first goal <span className="whitespace-nowrap">T-Score {stages.pass}</span>
+      </span>
+    );
+  if (row.keepSharp)
+    return (
+      <span className={`${CHIP_BOX} bg-emerald-50 text-emerald-700`}>
+        ✓ Target reached · <span className="whitespace-nowrap">T-Score {stages.target}+</span>
+      </span>
+    );
+  const cls = row.stage === 1 ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-800";
   const gap = Math.max(1, Math.ceil((row.next as number) - row.bestT));
   const goal = row.stage === 1 ? "pass" : row.stage === 2 ? "average" : "target";
   return (
-    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${cls}`}>
-      +{gap} more → T-Score {row.next} ({goal})
+    <span className={`${CHIP_BOX} ${cls}`}>
+      +{gap} more →{" "}
+      <span className="whitespace-nowrap">
+        T-Score {row.next} ({goal})
+      </span>
     </span>
   );
 }
@@ -687,15 +829,15 @@ function StageBar({ t, stages }: { t: number | null; stages: Stages }) {
   const fill = (lo: number, hi: number) => (t === null ? 0 : Math.max(0, Math.min(1, (t - lo) / (hi - lo))));
   const segs = [fill(30, stages.pass), fill(stages.pass, stages.average), fill(stages.average, stages.target)];
   return (
-    <div className="mt-2">
+    <div className="mt-2.5">
       <div className="flex gap-[3px]">
         {segs.map((f, i) => (
-          <span key={i} className="relative block h-[5px] flex-1 overflow-hidden rounded bg-[#eef1f6]">
-            <span className={`absolute left-0 top-0 h-full rounded ${f >= 1 ? "bg-green-600" : "bg-[#1d4ed8]"}`} style={{ width: `${f * 100}%` }} />
+          <span key={i} className="relative block h-1.5 flex-1 overflow-hidden rounded-full bg-[#e8edf7]">
+            <span className={`absolute left-0 top-0 h-full rounded-full ${f >= 1 ? "bg-emerald-500" : "bg-brand-royal"}`} style={{ width: `${f * 100}%` }} />
           </span>
         ))}
       </div>
-      <div className="mt-0.5 flex justify-between text-[9px] text-gray-500">
+      <div className="mt-1 flex justify-between text-[11px] text-gray-500 lg:text-[10.5px]">
         <span>{stages.pass} pass</span>
         <span>{stages.average} avg</span>
         <span>{stages.target} target</span>
@@ -704,14 +846,36 @@ function StageBar({ t, stages }: { t: number | null; stages: Stages }) {
   );
 }
 
-function HeroStat({ big, suffix = "", label }: { big: string; suffix?: string; label: string }) {
+const HERO_TONE = {
+  navy: { ink: "text-brand-royal", bar: "bg-brand-royal" },
+  green: { ink: "text-emerald-700", bar: "bg-emerald-500" },
+  teal: { ink: "text-teal-700", bar: "bg-teal-500" },
+  violet: { ink: "text-violet-700", bar: "bg-violet-500" },
+} as const;
+
+/**
+ * One number on the welcome block, drawn like the shared Stat tile: white,
+ * a coloured line on top, an emoji beside the number. It stays here
+ * because its label has two parts, what is counted and under it the score
+ * or the mock it refers to, each on a line of its own: as one run the
+ * words broke in the middle of "T-Score" on a phone.
+ */
+function HeroStat({ emoji, big, suffix = "", label, sub, tone }: { emoji: string; big: string; suffix?: string; label: string; sub?: string; tone: keyof typeof HERO_TONE }) {
+  const t = HERO_TONE[tone];
   return (
-    <div className="rounded-[12px] border border-white/15 bg-white/[0.08] px-3.5 py-3">
-      <div className="text-[24px] font-extrabold leading-none">
-        {big}
-        {suffix && <span className="text-[12px] font-bold text-[#93c5fd]">{suffix}</span>}
+    <div className="flex flex-col overflow-hidden rounded-xl bg-white text-center shadow-lg shadow-black/15">
+      <div className={`h-1 ${t.bar}`} aria-hidden="true" />
+      <div className="flex flex-1 flex-col justify-center px-2 py-2.5 sm:py-3">
+        <div className={`text-[22px] font-extrabold leading-none tabular-nums sm:text-[26px] ${t.ink}`}>
+          <span className="mr-1 text-[16px] sm:text-[18px]" aria-hidden="true">
+            {emoji}
+          </span>
+          {big}
+          {suffix && <span className="text-[12.5px] font-bold text-gray-500">{suffix}</span>}
+        </div>
+        <div className="mt-1.5 text-[10.5px] font-bold uppercase leading-tight tracking-wide text-gray-700">{label}</div>
+        {sub && <div className="mt-0.5 break-words text-[11.5px] font-semibold leading-tight text-gray-500">{sub}</div>}
       </div>
-      <div className="mt-1.5 text-[11px] text-[#c9d8ff]">{label}</div>
     </div>
   );
 }
@@ -720,14 +884,14 @@ function Gauge({ percent }: { percent: number }) {
   const r = 52;
   const c = 2 * Math.PI * r;
   return (
-    <div className="relative h-[140px] w-[140px]">
+    <div className="relative h-[112px] w-[112px] shrink-0 lg:h-[140px] lg:w-[140px]">
       <svg viewBox="0 0 120 120" className="h-full w-full" aria-label={`${percent} percent exam ready`} role="img">
         <circle cx="60" cy="60" r={r} fill="none" stroke="rgba(255,255,255,.14)" strokeWidth="10" />
-        <circle cx="60" cy="60" r={r} fill="none" stroke="#7dd3fc" strokeWidth="10" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - percent / 100)} transform="rotate(-90 60 60)" />
+        <circle cx="60" cy="60" r={r} fill="none" stroke="#7fb0ff" strokeWidth="10" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - percent / 100)} transform="rotate(-90 60 60)" />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <b className="text-[32px] font-extrabold leading-none">{percent}%</b>
-        <span className="mt-1 text-[9px] font-semibold tracking-[0.15em] text-[#93c5fd]">EXAM READY</span>
+        <b className="text-[26px] font-extrabold leading-none lg:text-[32px]">{percent}%</b>
+        <span className="mt-1 text-[8.5px] font-bold tracking-[0.1em] text-blue-200 lg:text-[9.5px] lg:tracking-[0.15em]">EXAM READY</span>
       </div>
     </div>
   );
@@ -756,8 +920,8 @@ function TrendChart({ points, bar, target, examAt }: { points: { label: string; 
   const n = points.length + (projected !== null ? 1 : 0);
   const x = (i: number) => (n === 1 ? (left + right) / 2 : left + (i / (n - 1)) * (right - left));
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 h-auto w-full" role="img" aria-label="Composite T-score by mock">
-      <line x1={left} y1={bottom} x2={right} y2={bottom} stroke="#e6e9ef" />
+    <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto h-auto w-full max-w-[440px]" role="img" aria-label="Composite T-score by mock">
+      <line x1={left} y1={bottom} x2={right} y2={bottom} stroke="#e4e9f3" />
       <line x1={left} y1={y(bar)} x2={right} y2={y(bar)} stroke="#f87171" strokeDasharray="3 3" />
       <text x={0} y={y(bar) + 4} fontSize="10" fill="#b91c1c">
         T {bar}
@@ -766,24 +930,26 @@ function TrendChart({ points, bar, target, examAt }: { points: { label: string; 
       <text x={0} y={y(target) + 4} fontSize="10" fill="#15803d">
         T {target}
       </text>
-      <polyline points={points.map((p, i) => `${x(i)},${y(p.value)}`).join(" ")} fill="none" stroke="#1d4ed8" strokeWidth="2.5" strokeLinejoin="round" />
+      <polyline points={points.map((p, i) => `${x(i)},${y(p.value)}`).join(" ")} fill="none" stroke="#2447c9" strokeWidth="2.5" strokeLinejoin="round" />
       {projected !== null && (
         <>
           <line x1={x(points.length - 1)} y1={y(last.value)} x2={x(points.length)} y2={y(projected)} stroke="#16a34a" strokeWidth="2" strokeDasharray="4 3" />
-          <text x={x(points.length)} y={H - 8} fontSize="10" fill="#15803d" textAnchor="middle">
+          {/* Anchored at its end: the label sits on the picture's right edge and was cut off when centred there. */}
+          <text x={x(points.length)} y={H - 8} fontSize="10" fill="#15803d" textAnchor="end">
             exam
           </text>
         </>
       )}
       {points.map((p, i) => (
         <g key={i}>
-          <circle cx={x(i)} cy={y(p.value)} r="4" fill={i === points.length - 1 ? "#1d4ed8" : "#fff"} stroke="#1d4ed8" strokeWidth="2" />
-          <text x={x(i)} y={H - 8} fontSize="10" fill="#8a94a6" textAnchor="middle">
+          <circle cx={x(i)} cy={y(p.value)} r="4" fill={i === points.length - 1 ? "#2447c9" : "#fff"} stroke="#2447c9" strokeWidth="2" />
+          <text x={x(i)} y={H - 8} fontSize="10" fill="#6b7280" textAnchor="middle">
             {p.label}
           </text>
         </g>
       ))}
-      <text x={x(points.length - 1)} y={y(last.value) - 8} fontSize="11" fontWeight="700" fill="#0b1220" textAnchor="end">
+      {/* A white edge round the figure keeps it readable where it lands on one of the dashed lines. */}
+      <text x={x(points.length - 1)} y={y(last.value) - 8} fontSize="11" fontWeight="700" fill="#071433" textAnchor="end" stroke="#fff" strokeWidth="3" paintOrder="stroke">
         {last.value.toFixed(1)}
       </text>
     </svg>
@@ -791,11 +957,11 @@ function TrendChart({ points, bar, target, examAt }: { points: { label: string; 
 }
 
 function Mini({ big, label, tone = "gray" }: { big: string; label: string; tone?: "gray" | "green" | "red" }) {
-  const color = tone === "green" ? "text-green-700" : tone === "red" ? "text-red-700" : "text-gray-900";
+  const color = tone === "green" ? "text-green-700" : tone === "red" ? "text-red-700" : "text-brand-ink";
   return (
-    <div className="rounded-[10px] bg-[#f8fafc] px-2 py-1.5">
-      <div className={`text-[17px] font-extrabold tabular-nums ${color}`}>{big}</div>
-      <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">{label}</div>
+    <div className="rounded-xl bg-brand-mist px-2 py-2">
+      <div className={`text-[19px] font-extrabold leading-tight tabular-nums ${color}`}>{big}</div>
+      <div className="text-[10.5px] font-bold uppercase tracking-wide text-gray-600">{label}</div>
     </div>
   );
 }

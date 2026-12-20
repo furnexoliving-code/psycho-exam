@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { phoneToEmail } from "@/lib/phone";
+import { BlockTitle, BTN_LINE, BTN_NAVY, CARD } from "@/components/student/ui";
 
 /**
  * Lets a student set their own password.
@@ -49,37 +50,39 @@ export function ChangePassword({ phone }: { phone: string }) {
     setMessage({ ok: true, text: "Password changed. Use the new one from your next sign-in." });
   };
 
+  // 16px text: a smaller field makes an iPhone zoom the whole page when it is tapped.
   const field =
-    "w-full rounded border border-gray-400 px-3 py-2 text-[14px] focus:border-rrb-banner focus:outline-none focus:ring-1 focus:ring-rrb-banner";
+    "min-h-[48px] w-full rounded-xl border border-gray-400 bg-white px-3.5 py-2.5 text-[16px] text-brand-ink focus:border-brand-royal focus:outline-none focus:ring-2 focus:ring-brand-royal/25";
+  const label = "mb-1.5 block text-[13px] font-bold text-brand-ink";
 
   return (
-    <section className="mt-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+    <section className={`mt-4 ${CARD} p-5 sm:p-6`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[15px] font-bold text-gray-900">Your password</h2>
-          <p className="text-[12px] text-gray-500">Change the password you sign in with.</p>
+        <div className="min-w-0">
+          <BlockTitle emoji="🔑" title="Your password" hindi="आपका पासवर्ड" />
+          <p className="mt-2 text-[13px] leading-relaxed text-gray-600">Change the password you sign in with.</p>
         </div>
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
-          className="rounded-lg border border-gray-400 bg-white px-4 py-2 text-[13px] font-semibold text-gray-800 hover:bg-gray-100"
+          className={BTN_LINE}
         >
           {open ? "Close" : "Change password"}
         </button>
       </div>
 
       {open && (
-        <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-3">
+        <form onSubmit={submit} className="mt-5 grid gap-4 border-t border-brand-line pt-5 sm:grid-cols-3">
           <label className="block">
-            <span className="mb-1 block text-[12px] font-semibold text-gray-700">Current password</span>
+            <span className={label}>Current password</span>
             <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required className={field} />
           </label>
           <label className="block">
-            <span className="mb-1 block text-[12px] font-semibold text-gray-700">New password</span>
+            <span className={label}>New password</span>
             <input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" minLength={6} required className={field} />
           </label>
           <label className="block">
-            <span className="mb-1 block text-[12px] font-semibold text-gray-700">New password again</span>
+            <span className={label}>New password again</span>
             <input type="password" value={again} onChange={(e) => setAgain(e.target.value)} autoComplete="new-password" minLength={6} required className={field} />
           </label>
 
@@ -87,13 +90,16 @@ export function ChangePassword({ phone }: { phone: string }) {
             <button
               type="submit"
               disabled={busy}
-              className="rounded-lg bg-indigo-800 px-5 py-2 text-[13px] font-semibold text-white hover:bg-indigo-900 disabled:opacity-60"
+              className={`${BTN_NAVY} disabled:opacity-60`}
             >
               {busy ? "Saving…" : "Save new password"}
             </button>
             {message && (
-              <p role={message.ok ? "status" : "alert"} className={`text-[13px] font-semibold ${message.ok ? "text-green-700" : "text-red-700"}`}>
-                {message.ok ? "✓ " : "✕ "}
+              <p
+                role={message.ok ? "status" : "alert"}
+                className={`flex items-start gap-2 rounded-xl px-3.5 py-2.5 text-[13.5px] font-semibold leading-snug ${message.ok ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 text-rose-800"}`}
+              >
+                <span aria-hidden="true">{message.ok ? "✅" : "⚠️"}</span>
                 {message.text}
               </p>
             )}

@@ -34,6 +34,7 @@ import { resolveResultView, type ResultView as ResultFlags, type WatchTable } fr
 import { formatTScore, type TScore } from "@/lib/wt/tscore";
 import { mapOf, sheetOf } from "@/lib/wt/figure-sample";
 import { ShareCard } from "@/components/ShareCard";
+import { BTN_GO, BTN_LINE, CARD, CHIP, CHIP_ON } from "@/components/student/ui";
 import { paceOf, secs, verdictOf } from "@/lib/wt/verdict";
 
 interface Score {
@@ -294,33 +295,36 @@ export function ResultView({
   if (state === "missing" || state === "error") {
     return (
       <Shell>
-        <h1 className="text-xl font-bold text-gray-900">
-          {state === "missing" ? "Nothing submitted yet" : "Could not load your result"}
-        </h1>
-        <p className="mt-2 text-[14px] text-gray-600">
-          {state === "missing"
-            ? "You have not submitted this paper yet. Sit it and submit, and the result appears here."
-            : "Something went wrong while marking the paper. Try again."}
-        </p>
-        {state === "missing" ? (
-          <Link
-            href={`/test/${paperId}`}
-            className="mt-6 inline-block rounded bg-wt-submit px-6 py-2 text-sm font-semibold text-white hover:opacity-90"
+        {/* The white card the other signed-in pages show when there is
+            nothing to list; the picture over the heading is decoration. */}
+        <div className={`${CARD} px-5 py-10`}>
+          <div
+            aria-hidden="true"
+            className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-mist text-[28px] ring-1 ring-brand-line"
           >
-            Go to the test
-          </Link>
-        ) : (
-          // A retry, not a route back into the paper: the answers are still
-          // here and the server still holds the sitting, so asking again is
-          // all it takes.
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="mt-6 inline-block rounded bg-wt-submit px-6 py-2 text-sm font-semibold text-white hover:opacity-90"
-          >
-            Try again
-          </button>
-        )}
+            {state === "missing" ? "📝" : "⚠️"}
+          </div>
+          <h1 className="mt-4 text-xl font-extrabold text-brand-ink">
+            {state === "missing" ? "Nothing submitted yet" : "Could not load your result"}
+          </h1>
+          <p className="mt-2 text-[14px] text-gray-600">
+            {state === "missing"
+              ? "You have not submitted this paper yet. Sit it and submit, and the result appears here."
+              : "Something went wrong while marking the paper. Try again."}
+          </p>
+          {state === "missing" ? (
+            <Link href={`/test/${paperId}`} className={`${BTN_GO} mt-6`}>
+              Go to the test
+            </Link>
+          ) : (
+            // A retry, not a route back into the paper: the answers are still
+            // here and the server still holds the sitting, so asking again is
+            // all it takes.
+            <button type="button" onClick={() => window.location.reload()} className={`${BTN_GO} mt-6`}>
+              Try again
+            </button>
+          )}
+        </div>
       </Shell>
     );
   }
@@ -353,12 +357,18 @@ export function ResultView({
   }
 
   return (
-    <div className="viz flex min-h-screen flex-col" style={{ background: "var(--plane)" }}>
+    <div className="viz flex min-h-screen flex-col bg-brand-mist">
       <div className="no-print">
         <PortalBanner showInstructions={false} showQuestionPaper={false} />
       </div>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-8">
+      {/* Under the hall's banner, which keeps its own look, the content
+          takes the typeface and the palette of the other signed-in pages.
+          Three of the analysis colours are pointed at the brand's tokens
+          here, one level below the element that carries "viz": on that
+          element itself the rule in globals.css would win. The colours of
+          the charts' marks are left as they were. */}
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 font-brand text-brand-ink [--hairline:theme(colors.brand.line)] [--plane:theme(colors.brand.mist)] [--text-primary:theme(colors.brand.ink)] sm:px-5 sm:py-8">
         <ShareCard
           id="share-card"
           name={candidate?.name ?? ""}
@@ -375,37 +385,39 @@ export function ResultView({
           previous={previous ? previous.marks : null}
           pace={cardPace}
         />
-        <div id="result-capture" className="rounded-2xl p-1" style={{ background: "var(--plane)" }}>
-        <header
-          className="flex flex-wrap items-center justify-between gap-4 rounded-2xl px-6 py-5 text-white shadow-lg"
-          style={{ background: "linear-gradient(120deg,#1565b0 0%,#1668b0 45%,#0f766e 100%)" }}
-        >
-          <div className="flex items-center gap-4">
+        <div id="result-capture" className="rounded-2xl" style={{ background: "var(--plane)" }}>
+        {/* The head wears the navy of the signed-in pages' band. On a phone
+            it is set tighter, so the first numbers come sooner. */}
+        <header className="kc-hero flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-4 text-white shadow-lift sm:gap-4 sm:px-6 sm:py-5">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
             {candidate?.photoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={candidate.photoUrl} alt="" className="h-14 w-14 shrink-0 rounded-full border-2 border-white/70 object-cover" draggable={false} />
             ) : (
               <span aria-hidden="true" className="text-[40px] leading-none">📊</span>
             )}
-            <div>
-              <h1 className="text-[26px] font-extrabold leading-tight">
+            <div className="min-w-0">
+              <h1 className="break-words text-[22px] font-extrabold leading-tight tracking-tight sm:text-[26px]">
                 {candidate?.name ? candidate.name : "Your Result"}
               </h1>
               <p className="mt-0.5 text-[13px] text-white/85">
                 {displayName}
-                {candidate?.name && <span className="ml-2 text-white/70">· {satOn}</span>}
+                {/* The dot and the date stay together when the line breaks. */}
+                {candidate?.name && <span className="ml-2 whitespace-nowrap text-white/70">· {satOn}</span>}
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <span className="rounded-full bg-white/15 px-4 py-1.5 text-[12px] font-semibold">
-              ✨ {score.correct} of {score.total} correct
+              <span aria-hidden="true">✨</span> {score.correct} of {score.total} correct
             </span>
             {verdict && (
               // One word on the result against the bar: the institute's own
-              // cut-off when set, else the hall's T-score of 42.
+              // cut-off when set, else the hall's T-score of 42. A pill on
+              // one line; when the longer note wraps on a phone the corners
+              // stay a card's rather than a half circle the text runs into.
               <span
-                className="rounded-full px-4 py-1.5 text-[12px] font-bold"
+                className="rounded-2xl px-4 py-1.5 text-[12px] font-bold"
                 style={{ background: verdict.ok ? "#d1fae5" : "#fee2e2", color: verdict.ok ? "#047857" : "#b91c1c" }}
                 title={verdict.note}
               >
@@ -413,7 +425,7 @@ export function ResultView({
               </span>
             )}
             {previous && (
-              <span className="rounded-full bg-white/15 px-4 py-1.5 text-[12px] font-semibold" title="Your last attempt of this paper">
+              <span className="rounded-2xl bg-white/15 px-4 py-1.5 text-[12px] font-semibold" title="Your last attempt of this paper">
                 Last time {previous.marks}/{previous.total} → now {score.correct}/{score.total}{" "}
                 <strong style={{ color: score.correct > previous.marks ? "#a7f3d0" : score.correct < previous.marks ? "#fecaca" : "#ffffff" }}>
                   ({score.correct > previous.marks ? "+" : ""}{score.correct - previous.marks})
@@ -425,62 +437,41 @@ export function ResultView({
         </header>
 
         {/* The way on, right under the scorecard rather than below a long
-            review; left out of the shared picture and the print. */}
-        <div className="no-capture no-print mt-3 flex flex-wrap gap-3">
+            review; left out of the shared picture and the print. On a
+            phone the buttons sit on a grid of two, each tall enough for a
+            thumb, instead of three ragged rows, with less side padding so
+            a half-width button keeps its words on one line; the one warm
+            button is the step that leads on. */}
+        <div className="no-capture no-print mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3">
           {nav?.nextSlug ? (
             // The next paper of this kind first: the way a student keeps
             // going. Sitting this one again is the second button.
-            <Link
-              href={`/test/${nav.nextSlug}`}
-              className="rounded-xl px-6 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"
-              style={{ background: "linear-gradient(120deg,#1565b0,#0f766e)" }}
-              title={nav.nextName ?? undefined}
-            >
-              ▶ Next paper
+            <Link href={`/test/${nav.nextSlug}`} className={`${BTN_GO} max-sm:px-3`} title={nav.nextName ?? undefined}>
+              <span aria-hidden="true">▶</span> Next paper
             </Link>
           ) : null}
           {reattempt && (
-            <Link
-              href={`/test/${paperId}`}
-              className={`rounded-xl px-6 py-2.5 text-sm font-bold ${nav?.nextSlug ? "" : "text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"}`}
-              style={nav?.nextSlug ? { background: "var(--surface-1)", color: "var(--text-primary)", border: "1px solid var(--hairline)" } : { background: "linear-gradient(120deg,#1565b0,#0f766e)" }}
-            >
-              🔁 Re-attempt
+            <Link href={`/test/${paperId}`} className={nav?.nextSlug ? `${BTN_LINE} max-sm:px-3` : `${BTN_GO} col-span-2`}>
+              <span aria-hidden="true">🔁</span> Re-attempt
             </Link>
           )}
           {nav && (
-            <Link
-              href={nav.seriesHref}
-              className="rounded-xl px-6 py-2.5 text-sm font-bold"
-              style={{ background: "var(--surface-1)", color: "var(--text-primary)", border: "1px solid var(--hairline)" }}
-            >
-              📄 All {nav.seriesName} papers
+            <Link href={nav.seriesHref} className={`${BTN_LINE} col-span-2 text-center`}>
+              <span aria-hidden="true">📄</span> All {nav.seriesName} papers
             </Link>
           )}
-          <Link
-            href="/practice"
-            className="rounded-xl px-6 py-2.5 text-sm font-bold"
-            style={{ background: "var(--surface-1)", color: "var(--text-secondary)", border: "1px solid var(--hairline)" }}
-          >
-            📚 Practice
+          <Link href="/practice" className={`${BTN_LINE} max-sm:px-3`}>
+            <span aria-hidden="true">📚</span> Practice
           </Link>
           {/* The candidate's own page, not the public front door — after a
               test, "home" means where their tests and results are. */}
-          <Link
-            href="/dashboard"
-            className="rounded-xl px-6 py-2.5 text-sm font-bold"
-            style={{
-              background: "var(--surface-1)",
-              color: "var(--text-secondary)",
-              border: "1px solid var(--hairline)",
-            }}
-          >
-            🏠 Home
+          <Link href="/dashboard" className={`${BTN_LINE} max-sm:px-3`}>
+            <span aria-hidden="true">🏠</span> Home
           </Link>
         </div>
 
         {/* The hero figure, with the expert's word beside it when there is one. */}
-        <div className={`mt-5 grid gap-4 ${comment && view.expertComment ? "lg:grid-cols-2" : ""}`}>
+        <div className={`mt-5 grid grid-cols-1 gap-4 ${comment && view.expertComment ? "lg:grid-cols-2" : ""}`}>
           <TScoreHero
             tScore={tScore}
             marks={score.correct}
@@ -496,7 +487,12 @@ export function ResultView({
           <CutOffBanner cutOff={cutOff} />
         </div>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        {/* Two tiles across on a phone, where one a row made a long column
+            of short numbers, and a last tile left alone takes its whole
+            row; three across on a tablet; on a wide screen however many
+            tiles the paper shows share one row, so five leave no hole
+            where a sixth would be. */}
+        <div className="mt-4 grid grid-cols-2 gap-2 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:grid-cols-3 sm:gap-3 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
           {tScore && (
             <Stat label="Score" value={String(score.correct)} foot={`of ${score.total}`} emoji="🏆" tone="amber" />
           )}
@@ -512,7 +508,11 @@ export function ResultView({
 
         <div className="mt-4 space-y-4">
           {view.topicBreakdown && <TopicBreakdown topics={topics} />}
-          <div className="grid gap-4 lg:grid-cols-2">
+          {/* One column on a phone, sized to the screen: left to size
+              itself, the column grew to the attempts table and pushed the
+              page sideways. On a wide screen the cards share the row, and
+              a card with no neighbour takes it whole. */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
             {view.timeAnalysis && (
               <TimeAnalysis
                 takenSec={takenSec}
@@ -558,12 +558,8 @@ export function ResultView({
                   type="button"
                   onClick={() => setFilter(f.id)}
                   aria-pressed={active}
-                  className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[13px] font-medium transition-colors"
-                  style={{
-                    background: active ? "var(--text-primary)" : "var(--surface-1)",
-                    color: active ? "#ffffff" : "var(--text-secondary)",
-                    border: "1px solid var(--hairline)",
-                  }}
+                  // The shared chip, made a thumb's height on a phone.
+                  className={`${active ? CHIP_ON : CHIP} max-sm:min-h-[44px]`}
                 >
                   {mark && (
                     <span
@@ -666,7 +662,7 @@ export function ResultView({
                 <li
                   key={q.id}
                   data-outcome={outcome}
-                  className="rounded-lg p-4"
+                  className="rounded-xl p-4 shadow-soft"
                   style={{
                     background: "var(--surface-1)",
                     border: "1px solid var(--hairline)",
@@ -675,7 +671,7 @@ export function ResultView({
                 >
                   {(study || sheet) && (
                     <div
-                      className="-mx-4 -mt-4 mb-4 rounded-t-lg px-4 py-3"
+                      className="-mx-4 -mt-4 mb-4 rounded-t-xl px-4 py-3"
                       style={{ background: "var(--plane)", borderBottom: "1px solid var(--hairline)" }}
                     >
                       {study && (
@@ -832,9 +828,9 @@ export function ResultView({
  */
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col bg-gray-50">
+    <div className="flex min-h-screen flex-col bg-brand-mist">
       <PortalBanner showInstructions={false} showQuestionPaper={false} />
-      <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-12 text-center">
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-12 text-center font-brand text-brand-ink sm:px-5">
         {children}
       </main>
     </div>

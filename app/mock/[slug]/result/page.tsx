@@ -1,6 +1,7 @@
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { StudentHeader } from "@/components/StudentHeader";
+import { BTN_GO, EmptyState, LINK_GO, PAGE, WRAP } from "@/components/student/ui";
 import { photoUrlOf } from "@/lib/photo";
 import { requireUser } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format-time";
@@ -51,19 +52,34 @@ export default async function MockResultPage({ params }: { params: Promise<{ slu
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-gray-50">
+    <div className={PAGE}>
       <div className="no-print">
         <StudentHeader name={who.full_name || "Candidate"} active="mocks" photoUrl={photoUrlOf(who)} />
       </div>
-      <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-6">
-        <Link href="/dashboard" className="text-[13px] font-semibold text-rrb-banner hover:underline">
+      <main className={`${WRAP} flex-1 pb-8 pt-2 sm:pt-3`}>
+        <Link href="/dashboard" className={`min-h-[44px] ${LINK_GO}`}>
           ← Dashboard
         </Link>
 
         {!result ? (
-          <div className="mt-4 rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center text-[14px] text-gray-500">
-            You have not finished this mock yet.{" "}
-            <Link href={`/mock/${slug}`} className="font-semibold text-rrb-banner underline">Open it</Link>
+          <div className="mt-1">
+            <EmptyState
+              emoji="⏳"
+              title="You have not finished this mock yet."
+              hindi="आपने यह मॉक अभी तक पूरा नहीं किया है।"
+              text={
+                <span className="font-semibold text-brand-navy">
+                  Whenever you are ready.{" "}
+                  <span className="font-medium text-gray-500" lang="hi">
+                    जब भी आप तैयार हों।
+                  </span>
+                </span>
+              }
+            >
+              <Link href={`/mock/${slug}`} className={BTN_GO}>
+                Open it
+              </Link>
+            </EmptyState>
           </div>
         ) : (
           <MockScorecard

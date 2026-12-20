@@ -2,6 +2,7 @@ import Link from "@/components/Link";
 import { HALL_ORDER, hallPosition } from "@/lib/wt/categories";
 import { formatDateTime, formatDayMonth } from "@/lib/format-time";
 import { StudentHeader } from "@/components/StudentHeader";
+import { BTN_GO, BTN_LINE, BTN_NAVY, BlockTitle, CARD, CHIP, CHIP_ON, EmptyState, LINK_GO, PAGE, PageBand, Pill, Stat, StatRow, WRAP } from "@/components/student/ui";
 import { scoreOutOf30, type MockResult, type MockSize, type MockStatus, type MockTest } from "@/lib/wt/mock";
 
 /**
@@ -36,13 +37,24 @@ export interface MocksInput {
   hasPackage?: boolean;
 }
 
-const GROUPS: { id: string; label: string; hindi: string; pick: (c: MockCard) => boolean }[] = [
+const GROUPS: { id: string; emoji: string; label: string; hindi: string; pick: (c: MockCard) => boolean }[] = [
   // Every mock sits in exactly one group.
-  { id: "open", label: "Open now", hindi: "अभी खुले", pick: (c) => c.status === "live" && c.latest === null },
-  { id: "upcoming", label: "Upcoming", hindi: "आने वाले", pick: (c) => c.status === "scheduled" },
-  { id: "done", label: "Completed by you", hindi: "आपने पूरे किए", pick: (c) => c.latest !== null },
-  { id: "closed", label: "Closed", hindi: "बंद", pick: (c) => c.status === "closed" && c.latest === null },
+  { id: "open", emoji: "🟢", label: "Open now", hindi: "अभी खुले", pick: (c) => c.status === "live" && c.latest === null },
+  { id: "upcoming", emoji: "⏳", label: "Upcoming", hindi: "आने वाले", pick: (c) => c.status === "scheduled" },
+  { id: "done", emoji: "✅", label: "Completed by you", hindi: "आपने पूरे किए", pick: (c) => c.latest !== null },
+  { id: "closed", emoji: "🔒", label: "Closed", hindi: "बंद", pick: (c) => c.status === "closed" && c.latest === null },
 ];
+
+/*
+ * Only the look of a row on a phone or a narrow tablet. Below lg a row is
+ * a small card: the button or the state sits beside the name, and
+ * everything else takes a line of its own under the name, so the score
+ * shows on a phone too and the name is never squeezed by what stands
+ * beside it. From lg up the row is one line with four columns that line
+ * up from row to row.
+ */
+const BESIDE = "max-lg:col-start-3 max-lg:row-start-1 max-lg:self-center";
+const UNDER = "max-lg:col-span-2 max-lg:col-start-2";
 
 export function MocksView({ profile, cards, passT, filter, hasPackage = true }: MocksInput) {
   const inProgress = cards.find((c) => c.inProgress) ?? null;
@@ -55,40 +67,34 @@ export function MocksView({ profile, cards, passT, filter, hasPackage = true }: 
   const topScore = bestOut30.length ? Math.max(...bestOut30) : null;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f3f5f9]">
+    <div className={PAGE}>
       <StudentHeader name={profile.full_name || "Candidate"} photoUrl={profile.photoUrl} active="mocks" />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-5">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-[22px] font-extrabold tracking-tight text-gray-900">
-              Full Mock Tests{" "}
-              <span className="text-[15px] font-normal text-gray-500" lang="hi">
-                / पूर्ण मॉक टेस्ट
-              </span>
-            </h1>
-            <p className="mt-1 text-[13px] text-gray-600">All five tests in the hall&apos;s order, one sitting, one scorecard out of 30. Every Full Mock in your package is open to sit.</p>
-          </div>
-          <div className="flex gap-2">
-            <Tile big={String(cards.length)} label="mocks" />
-            <Tile big={String(done)} label="completed" />
-            <Tile big={topScore === null ? "—" : topScore.toFixed(1)} label="best / 30" tone="blue" />
-          </div>
-        </div>
-
+      <PageBand emoji="🏁" title="Full Mock Tests" hindi="पूर्ण मॉक टेस्ट" text="All five tests in the hall's order, one sitting, one scorecard out of 30. Every Full Mock in your package is open to sit.">
+        <StatRow count={3}>
+          <Stat emoji="🗂️" value={String(cards.length)} label="mocks" />
+          <Stat emoji="✅" tone="green" value={String(done)} label="completed" />
+          <Stat emoji="🏆" tone="amber" value={topScore === null ? "—" : topScore.toFixed(1)} label="best / 30" />
+        </StatRow>
+      </PageBand>
+      <main className={`${WRAP} flex flex-1 flex-col gap-5 py-5 sm:py-6`}>
         {inProgress && (
-          <section className="mt-4 flex flex-wrap items-center gap-3 rounded-[14px] border border-blue-300 bg-blue-50 px-4 py-3">
-            <span className="rounded-full bg-[#1d4ed8] px-2.5 py-0.5 text-[11px] font-bold text-white">⏵ In progress</span>
-            <span className="text-[14px] font-bold text-gray-900">{inProgress.mock.name}</span>
-            <span className="text-[12px] text-gray-600">The clock is running. Pick up where you were.</span>
-            <Link href={`/mock/${inProgress.mock.slug}`} className="ml-auto rounded-lg bg-[#1d4ed8] px-4 py-2 text-[13px] font-bold text-white hover:bg-[#1e40af]">
+          <section className="flex flex-col gap-3 rounded-2xl border border-[#c9d8fb] bg-gradient-to-r from-[#e9effd] to-white px-4 py-4 shadow-soft sm:flex-row sm:items-center sm:px-5">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
+              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-brand-royal px-2.5 py-0.5 text-[11.5px] font-bold text-white">
+                <span aria-hidden="true">⏱️</span> In progress
+              </span>
+              <span className="text-[15px] font-extrabold text-brand-ink">{inProgress.mock.name}</span>
+              <span className="text-[13px] text-gray-600 max-sm:basis-full">The clock is running. Pick up where you were.</span>
+            </div>
+            <Link href={`/mock/${inProgress.mock.slug}`} className={BTN_GO}>
               Continue →
             </Link>
           </section>
         )}
 
-        {free && !free.inProgress && <FreeMockCard card={free} passT={passT} />}
+        {free && !free.inProgress && <FreeMockCard card={free} passT={passT} quiet={inProgress !== null} />}
 
-        <nav className="mt-4 flex flex-wrap gap-1.5" aria-label="Show">
+        <nav className="flex flex-wrap gap-2" aria-label="Show">
           <Chip href="/mocks" active={filter === "all"} label="All" count={listed.length} />
           {GROUPS.map((g) => (
             <Chip key={g.id} href={`/mocks?show=${g.id}`} active={filter === g.id} label={g.label} count={listed.filter(g.pick).length} />
@@ -96,37 +102,35 @@ export function MocksView({ profile, cards, passT, filter, hasPackage = true }: 
         </nav>
 
         {!hasPackage && (
-          <div className="mt-5 flex flex-wrap items-center gap-3 rounded-[14px] border border-amber-300 bg-amber-50 px-5 py-4">
-            <span className="text-[22px]" aria-hidden="true">
-              🔒
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[14px] font-bold text-amber-900">{free ? "The other Full Mocks are in the Full Mock package." : "Full Mocks are in the Full Mock package. Ask at the institute to add it."}</p>
-              <p className="text-[12px] text-amber-800" lang="hi">
-                {free ? "बाकी फुल मॉक टेस्ट फुल मॉक पैकेज में हैं।" : "फुल मॉक टेस्ट फुल मॉक पैकेज में हैं। संस्थान से पूछें।"}
-              </p>
+          <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 shadow-soft sm:flex-row sm:items-center sm:px-5">
+            <div className="flex min-w-0 flex-1 items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[20px] ring-1 ring-amber-200" aria-hidden="true">
+                🔒
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[14.5px] font-bold leading-snug text-amber-900">{free ? "The other Full Mocks are in the Full Mock package." : "Full Mocks are in the Full Mock package. Ask at the institute to add it."}</p>
+                <p className="mt-0.5 text-[13px] text-amber-800" lang="hi">
+                  {free ? "बाकी फुल मॉक टेस्ट फुल मॉक पैकेज में हैं।" : "फुल मॉक टेस्ट फुल मॉक पैकेज में हैं। संस्थान से पूछें।"}
+                </p>
+              </div>
             </div>
-            <Link href="/packages#full" className="rounded-lg bg-[#0d2a6b] px-4 py-2 text-[13px] font-bold text-white hover:bg-[#0a2158]">
+            <Link href="/packages#full" className={BTN_NAVY}>
               See packages →
             </Link>
           </div>
         )}
 
-        {cards.length === 0 && <p className="mt-6 rounded-[14px] border border-dashed border-gray-300 bg-white p-10 text-center text-[14px] text-gray-500">Full Mocks will appear here when the institute opens them.</p>}
+        {cards.length === 0 && <EmptyState emoji="🗓️" title="Full Mocks will appear here when the institute opens them." />}
 
         {groups.map((g) => (
-          <section key={g.id} className="mt-5">
-            <h2 className="flex items-baseline gap-2 border-b border-gray-200 pb-1.5 text-[12px] font-bold uppercase tracking-[0.12em] text-gray-500">
-              {g.label}{" "}
-              <span className="font-semibold normal-case tracking-normal" lang="hi">
-                · {g.hindi}
-              </span>
-              <span className="ml-auto rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-gray-600 ring-1 ring-gray-200">{g.cards.length}</span>
-            </h2>
+          <section key={g.id}>
+            <BlockTitle emoji={g.emoji} title={g.label} hindi={g.hindi} count={g.cards.length} />
             {g.cards.length === 0 ? (
-              <p className="mt-2 text-[13px] text-gray-500">Nothing here.</p>
+              <div className="mt-3">
+                <EmptyState emoji="📭" title="Nothing here." />
+              </div>
             ) : (
-              <ul className="mt-2 divide-y divide-gray-100 rounded-[14px] border border-gray-200 bg-white shadow-sm">
+              <ul className={`${CARD} mt-3 divide-y divide-brand-line`}>
                 {g.cards.map((c) => (
                   <MockRow key={c.mock.id} card={c} passT={passT} />
                 ))}
@@ -139,32 +143,46 @@ export function MocksView({ profile, cards, passT, filter, hasPackage = true }: 
   );
 }
 
+/** How a finished sitting ended, as a pill: qualified, not qualified, or not judged yet. */
+function Verdict({ qualified, className = "" }: { qualified: MockResult["qualified"]; className?: string }) {
+  return (
+    <Pill tone={qualified === true ? "green" : qualified === false ? "red" : "amber"} className={className}>
+      <span aria-hidden="true">{qualified === true ? "✅" : qualified === false ? "❌" : "🟡"}</span>
+      {qualified === true ? "Qualified" : qualified === false ? "Not qualified" : "Pending"}
+    </Pill>
+  );
+}
+
 /**
  * The free Full Mock, on a card of its own: the first thing a new account
  * does, so it is not one row among the others. Before the sitting a
- * Start button; after it the score and the scorecard.
+ * Start button; after it the score and the scorecard. `quiet` is only
+ * about the look: while another mock's clock is running, Continue is the
+ * one warm button on the page, so Start here steps back to navy.
  */
-function FreeMockCard({ card, passT }: { card: MockCard; passT: number }) {
+function FreeMockCard({ card, passT, quiet }: { card: MockCard; passT: number; quiet: boolean }) {
   const { mock, latest, used } = card;
   const out30 = latest ? scoreOutOf30(latest.tests) : null;
   const left = mock.maxAttempts === null ? null : Math.max(0, mock.maxAttempts - used);
   const canSit = left === null || left > 0;
   return (
-    <section className="relative mt-4 overflow-hidden rounded-[18px] border border-[#16a34a]/40 bg-gradient-to-r from-[#f0fdf4] via-white to-[#fefce8] p-5 shadow-[0_10px_30px_rgba(22,163,74,0.12)] sm:p-6">
-      <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#16a34a] via-[#4ade80] to-[#facc15]" aria-hidden="true" />
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[16px] bg-gradient-to-br from-[#16a34a] to-[#4ade80] text-[28px] shadow-md" aria-hidden="true">
+    <section className="relative overflow-hidden rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-amber-50 p-4 pt-5 shadow-lift sm:p-6">
+      <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-emerald-500 via-brand-gold to-brand-flame" aria-hidden="true" />
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-x-5 md:gap-y-1.5">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-400 text-[24px] shadow-md md:row-span-2 md:h-14 md:w-14 md:self-start md:text-[28px]" aria-hidden="true">
           🎁
         </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#15803d]">
+        <div className="min-w-0">
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">
             Free Full Mock · free for every account{" "}
             <span className="font-semibold normal-case tracking-normal" lang="hi">
               · हर अकाउंट के लिए मुफ्त
             </span>
           </p>
-          <h2 className="mt-0.5 text-[20px] font-extrabold leading-tight text-gray-900">{mock.name}</h2>
-          <p className="mt-1 text-[13px] text-gray-700">
+          <h2 className="mt-0.5 text-[20px] font-extrabold leading-tight tracking-tight text-brand-ink sm:text-[22px]">{mock.name}</h2>
+        </div>
+        <div className="col-span-2 min-w-0 md:col-span-1 md:col-start-2">
+          <p className="text-[13.5px] leading-relaxed text-gray-700">
             All {mock.paperIds.length} tests in the hall&apos;s order{card.size && card.size.questions > 0 ? ` — ${card.size.questions} questions, about ${card.size.minutes} minutes` : ""}, one sitting, a scorecard with every test&apos;s T-Score and a score out of 30.
             {left !== null && (
               <>
@@ -177,26 +195,26 @@ function FreeMockCard({ card, passT }: { card: MockCard; passT: number }) {
               </>
             )}
           </p>
-          <p className="text-[12px] text-gray-500" lang="hi">
+          <p className="mt-0.5 text-[13px] leading-relaxed text-gray-500" lang="hi">
             पाँचों टेस्ट हॉल के क्रम में, एक बैठक में; अंत में हर टेस्ट का T-Score और 30 में से अंक।
           </p>
         </div>
-        <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
+        <div className="col-span-2 flex flex-col items-stretch gap-2 md:col-span-1 md:col-start-3 md:row-span-2 md:row-start-1 md:items-end md:self-center">
           {latest ? (
             <>
-              <div className="text-center sm:text-right">
-                <span className="text-[26px] font-extrabold tabular-nums text-gray-900">{out30 === null ? "—" : out30.toFixed(1)}</span>
-                <span className="text-[11px] font-semibold text-gray-500"> / 30 · {formatDayMonth(latest.submittedAt)}</span>
-                <span className={`ml-2 rounded-full px-2 py-0.5 align-middle text-[10px] font-bold ${latest.qualified === true ? "bg-green-100 text-green-800" : latest.qualified === false ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"}`}>
-                  {latest.qualified === true ? "✓ Qualified" : latest.qualified === false ? "✕ Not qualified" : "? Pending"}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 md:justify-end">
+                <span className="whitespace-nowrap">
+                  <span className="text-[28px] font-extrabold leading-none tabular-nums text-brand-ink">{out30 === null ? "—" : out30.toFixed(1)}</span>
+                  <span className="text-[12px] font-semibold text-gray-500"> / 30 · {formatDayMonth(latest.submittedAt)}</span>
                 </span>
+                <Verdict qualified={latest.qualified} />
               </div>
               <div className="flex gap-2">
-                <Link href={`/mock/${mock.slug}/result`} className="rounded-lg bg-[#15803d] px-4 py-2 text-[13px] font-bold text-white hover:bg-[#166534]">
+                <Link href={`/mock/${mock.slug}/result`} className={`${BTN_NAVY} max-md:flex-1`}>
                   Scorecard →
                 </Link>
                 {canSit && (
-                  <Link href={`/mock/${mock.slug}`} className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-[13px] font-semibold text-gray-800 hover:bg-gray-50">
+                  <Link href={`/mock/${mock.slug}`} className={`${BTN_LINE} max-md:flex-1`}>
                     Reattempt
                   </Link>
                 )}
@@ -204,29 +222,29 @@ function FreeMockCard({ card, passT }: { card: MockCard; passT: number }) {
             </>
           ) : canSit ? (
             <>
-              <Link href={`/mock/${mock.slug}`} className="rounded-xl bg-[#15803d] px-6 py-3 text-center text-[15px] font-extrabold text-white shadow-lg shadow-green-700/25 hover:bg-[#166534]">
+              <Link href={`/mock/${mock.slug}`} className={`${quiet ? BTN_NAVY : BTN_GO} !min-h-[50px] !px-7 !text-[15.5px]`}>
                 Start the free Full Mock ▶
               </Link>
-              <span className="text-center text-[11px] text-gray-500 sm:text-right" lang="hi">
+              <span className="text-center text-[12.5px] text-gray-600 md:text-right" lang="hi">
                 अभी शुरू करें, कोई पैकेज नहीं चाहिए
               </span>
             </>
           ) : (
-            <span className="rounded-lg bg-gray-100 px-4 py-2 text-[12px] font-bold text-gray-600">Attempt used</span>
+            <span className="rounded-xl bg-gray-100 px-4 py-2.5 text-center text-[13px] font-bold text-gray-600">Attempt used</span>
           )}
         </div>
       </div>
       {latest && (
-        <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-gray-600">
+        <div className="mt-4 grid grid-cols-5 items-center gap-1.5 border-t border-emerald-100 pt-3 text-[12.5px] text-gray-600 md:flex md:flex-wrap">
           {HALL_ORDER.map((b) => {
             const t = latest.tests.find((x) => x.battery === b)?.tScore ?? null;
             return (
-              <span key={b} className={`rounded-full px-2 py-0.5 font-bold ${t === null ? "bg-gray-100 text-gray-500" : t >= passT ? "bg-green-100 text-green-800" : "bg-red-100 text-red-700"}`}>
+              <Pill key={b} tone={t === null ? "gray" : t >= passT ? "green" : "red"} className="justify-center max-md:!px-1">
                 T{hallPosition(b)} · {t === null ? "—" : t.toFixed(0)}
-              </span>
+              </Pill>
             );
           })}
-          <span className="ml-1">pass mark {passT}</span>
+          <span className="max-md:col-span-5 md:ml-1">pass mark {passT}</span>
         </div>
       )}
     </section>
@@ -240,99 +258,102 @@ function MockRow({ card, passT }: { card: MockCard; passT: number }) {
   const left = mock.maxAttempts === null ? null : Math.max(0, mock.maxAttempts - used);
   const when = status === "scheduled" && mock.opensAt ? `Opens ${formatDateTime(mock.opensAt)}` : status === "live" && mock.closesAt ? `Till ${formatDateTime(mock.closesAt)}` : status === "closed" ? "Over" : "Open now";
   return (
-    <li className="grid grid-cols-[44px_1fr_auto] items-center gap-3 px-4 py-3 sm:grid-cols-[44px_1fr_220px_auto]">
-      <span className="flex h-11 w-11 items-center justify-center rounded-[10px] bg-gradient-to-br from-[#eef2fb] to-[#dbe7ff] text-[11px] font-extrabold text-[#0d2a6b]">M{mock.sortOrder || ""}</span>
-      <div className="min-w-0">
-        <Link href={`/mock/${mock.slug}`} className="block truncate text-[14px] font-bold text-gray-900 hover:underline">
+    <li className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5 px-4 py-3.5 lg:grid-cols-[44px_minmax(0,1fr)_210px_216px] lg:items-center lg:gap-x-4 lg:px-5">
+      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#eef2fb] to-[#dbe7ff] text-[12px] font-extrabold text-brand-navy">M{mock.sortOrder || ""}</span>
+      <div className="min-w-0 max-lg:contents">
+        <Link href={`/mock/${mock.slug}`} className="block text-[15px] font-bold leading-snug text-brand-ink [overflow-wrap:anywhere] hover:text-brand-royal hover:underline max-lg:flex max-lg:min-h-[44px] max-lg:flex-wrap max-lg:items-center max-lg:gap-x-2">
           {mock.name}
-          {mock.isFree && <span className="ml-2 rounded bg-green-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-green-800">Free</span>}
+          {mock.isFree && (
+            <Pill tone="green" className="uppercase lg:ml-2 lg:align-middle">
+              <span aria-hidden="true">🎁</span> Free
+            </Pill>
+          )}
         </Link>
-        <div className="text-[11px] text-gray-500">
-          {mock.paperIds.length} tests
+        <div className={`text-[12.5px] leading-relaxed text-gray-600 max-lg:-mt-2 lg:mt-0.5 ${UNDER}`}>
+          <span className="max-lg:whitespace-nowrap">{mock.paperIds.length} tests</span>
           {size && size.questions > 0 && (
             <>
               {" "}
-              · <span className="font-semibold text-gray-700">{size.questions} Q · {size.minutes} min</span>
+              · <span className="font-semibold text-gray-800 max-lg:whitespace-nowrap">{size.questions} Q · {size.minutes} min</span>
             </>
           )}{" "}
-          · {when}
+          · <span className="max-lg:whitespace-nowrap">{when}</span>
           {left !== null && (
             <>
               {" "}
-              · {left} of {mock.maxAttempts} attempt{mock.maxAttempts === 1 ? "" : "s"} left
+              ·{" "}
+              <span className="max-lg:whitespace-nowrap">
+                {left} of {mock.maxAttempts} attempt{mock.maxAttempts === 1 ? "" : "s"} left
+              </span>
             </>
           )}
         </div>
       </div>
-      <div className="hidden text-[12px] sm:block">
+      {/* The score shows at every width; a row with no sitting yet says so from lg up only, where there is a column for it. */}
+      <div className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] ${latest ? UNDER : "max-lg:hidden"}`}>
         {latest ? (
           <>
-            <span className="text-[16px] font-extrabold tabular-nums text-gray-900">{out30 === null ? "—" : out30.toFixed(1)}</span>
-            <span className="text-[10px] font-semibold text-gray-500"> / 30 · {formatDayMonth(latest.submittedAt)}</span>
-            {best && best.id !== latest.id && bestOut !== null && <span className="block text-[11px] text-gray-500">best {bestOut.toFixed(1)}</span>}
-            <span className="ml-2 inline-flex gap-0.5 align-middle">
+            <span className="whitespace-nowrap">
+              <span className="text-[18px] font-extrabold tabular-nums text-brand-ink">{out30 === null ? "—" : out30.toFixed(1)}</span>
+              <span className="text-[11.5px] font-semibold text-gray-500"> / 30 · {formatDayMonth(latest.submittedAt)}</span>
+            </span>
+            {best && best.id !== latest.id && bestOut !== null && <span className="order-last basis-full text-[12px] text-gray-500">best {bestOut.toFixed(1)}</span>}
+            <span className="inline-flex gap-1">
               {HALL_ORDER.map((b) => {
                 const t = latest.tests.find((x) => x.battery === b)?.tScore ?? null;
-                return <span key={b} className={`h-2 w-2 rounded-full ${t === null ? "bg-gray-300" : t >= passT ? "bg-green-500" : "bg-red-500"}`} title={`Test ${hallPosition(b)}: ${t === null ? "—" : t.toFixed(0)}`} />;
+                return <span key={b} className={`h-2.5 w-2.5 rounded-full ${t === null ? "bg-gray-300" : t >= passT ? "bg-emerald-500" : "bg-rose-500"}`} title={`Test ${hallPosition(b)}: ${t === null ? "—" : t.toFixed(0)}`} />;
               })}
             </span>
           </>
         ) : (
-          <span className="text-gray-400">Not attempted yet</span>
+          <span className="text-gray-500">Not attempted yet</span>
         )}
       </div>
-      <div className="text-right">
+      <div className="max-lg:contents lg:flex lg:justify-end">
         {inProgress ? (
-          <Link href={`/mock/${mock.slug}`} className="rounded-lg bg-[#1d4ed8] px-3 py-1.5 text-[12px] font-bold text-white hover:bg-[#1e40af]">
+          <Link href={`/mock/${mock.slug}`} className={`${BTN_NAVY} ${BESIDE}`}>
             Continue
           </Link>
         ) : latest ? (
-          <span className="flex flex-col items-end gap-1">
-            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${latest.qualified === true ? "bg-green-50 text-green-700" : latest.qualified === false ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"}`}>
-              {latest.qualified === true ? "✓ Qualified" : latest.qualified === false ? "✕ Not qualified" : "? Pending"}
-            </span>
-            <span className="flex gap-2">
+          <span className="flex flex-col items-end gap-1.5 max-lg:contents">
+            <Verdict qualified={latest.qualified} className={BESIDE} />
+            <span className={`flex items-center gap-4 ${UNDER}`}>
               {status === "live" && (left === null || left > 0) && (
-                <Link href={`/mock/${mock.slug}`} className="text-[11px] font-semibold text-[#1d4ed8] hover:underline">
+                <Link href={`/mock/${mock.slug}`} className={`${LINK_GO} max-lg:min-h-[44px]`}>
                   Reattempt
                 </Link>
               )}
-              <Link href={`/mock/${mock.slug}/result`} className="text-[11px] font-semibold text-[#1d4ed8] hover:underline">
+              <Link href={`/mock/${mock.slug}/result`} className={`${LINK_GO} max-lg:min-h-[44px]`}>
                 Scorecard →
               </Link>
             </span>
           </span>
         ) : status === "live" && !inPackage ? (
-          <Link href="/packages#full" className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 hover:bg-amber-200">
-            🔒 In the Full Mock package
+          <Link href="/packages#full" className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-amber-50 px-3 text-[12.5px] font-bold text-amber-800 ring-1 ring-inset ring-amber-200 transition hover:bg-amber-100 max-lg:justify-self-start ${UNDER}`}>
+            <span aria-hidden="true">🔒</span> In the Full Mock package
           </Link>
         ) : status === "live" ? (
-          <Link href={`/mock/${mock.slug}`} className="rounded-lg bg-[#1d4ed8] px-3 py-1.5 text-[12px] font-bold text-white hover:bg-[#1e40af]">
+          <Link href={`/mock/${mock.slug}`} className={`${BTN_NAVY} ${BESIDE}`}>
             Start
           </Link>
         ) : status === "scheduled" ? (
-          <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">⏱ Upcoming</span>
+          <Pill tone="navy" className={BESIDE}>
+            <span aria-hidden="true">⏳</span> Upcoming
+          </Pill>
         ) : (
-          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-600">Closed</span>
+          <Pill tone="gray" className={BESIDE}>
+            <span aria-hidden="true">🔒</span> Closed
+          </Pill>
         )}
       </div>
     </li>
   );
 }
 
-function Tile({ big, label, tone = "gray" }: { big: string; label: string; tone?: "gray" | "blue" }) {
-  return (
-    <div className={`min-w-[84px] rounded-[12px] border px-3 py-2 text-center ${tone === "blue" ? "border-[#1d4ed8]/30 bg-[#eef2fb]" : "border-gray-200 bg-white"}`}>
-      <div className={`text-[18px] font-extrabold tabular-nums ${tone === "blue" ? "text-[#0d2a6b]" : "text-gray-900"}`}>{big}</div>
-      <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">{label}</div>
-    </div>
-  );
-}
-
 function Chip({ href, active, label, count }: { href: string; active: boolean; label: string; count: number }) {
   return (
-    <Link href={href} className={`rounded-full border px-2.5 py-1 text-[11px] font-bold ${active ? "border-[#1d4ed8] bg-[#1d4ed8] text-white" : "border-gray-300 bg-white text-gray-700 hover:border-[#1d4ed8]"}`}>
-      {label} <span className={active ? "text-white/80" : "text-gray-400"}>{count}</span>
+    <Link href={href} className={`${active ? CHIP_ON : CHIP} max-sm:min-h-[44px]`}>
+      {label} <span className={`rounded-full px-1.5 text-[11.5px] tabular-nums ${active ? "bg-white/20 text-white" : "bg-brand-mist text-gray-600"}`}>{count}</span>
     </Link>
   );
 }

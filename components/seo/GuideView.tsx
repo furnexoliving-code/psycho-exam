@@ -5,12 +5,13 @@ import { PublicShell } from "@/components/landing/PublicShell";
 import { HeroStats, PageHero } from "@/components/landing/PageHero";
 import { FreeMockCta } from "@/components/FreeMockCta";
 import { Icon } from "@/components/landing/icons";
-import { ArticleLayout, BAND_GOLD, BAND_LINE, DarkBand, FaqList, H2, HindiSummary, Intro, JumpNav, PlanTable, Sidebar, batteryIcon } from "@/components/seo/parts";
-import { BATTERY_PAGES, NEXT_EXAM_LABEL, batteryUrl, hallOf, kindUrl, kindsOfBattery, mockGives, type GuidePage } from "@/lib/seo/content";
+import { ArticleLayout, BAND_GOLD, BAND_LINE, DarkBand, FaqList, H2, HindiSummary, Intro, JumpNav, PlanTable, SeeAlso, Sidebar, batteryIcon, ownSettingKinds } from "@/components/seo/parts";
+import { BATTERY_PAGES, KIND_PAGES, NEXT_EXAM_LABEL, batteryUrl, hallOf, kindUrl, kindsOfBattery, mockGives, type GuidePage } from "@/lib/seo/content";
 import type { Package } from "@/lib/packages";
 
 /** The complete guide to the exam: the hub every test page links back to. */
 export function GuideView({ page, packages }: { page: GuidePage; packages: Package[] }) {
+  const own = ownSettingKinds();
   return (
     <PublicShell>
       <PageHero lift crumbs={[{ href: "/", label: "Home" }, { label: "RRB ALP Psycho Test" }]} eyebrow="Complete guide · पूरी जानकारी" title="RRB ALP Psycho Test (CBAT): the five tests, the T-Score 42 rule, and how to prepare" />
@@ -40,10 +41,10 @@ export function GuideView({ page, packages }: { page: GuidePage; packages: Packa
         </div>
 
         <H2 id="tests" sub="पाँच टेस्ट">
-          The five tests and their 20 kinds of question
+          The five tests and their {KIND_PAGES.length} kinds of question
         </H2>
         <p className="mt-3 text-[15.5px] leading-relaxed text-slate-600">
-          The hall gives one kind of question for each test, with that kind&apos;s own count and clock (for 1f, this portal&apos;s own setting). ★ marks the kind the railway&apos;s mock link for {NEXT_EXAM_LABEL} gives. Click a test or a kind for its pattern, a worked example, the method and tips.
+          The hall gives one kind of question for each test, with that kind&apos;s own count and clock{own ? ` (for ${own}, this portal's own setting)` : ""}. ★ marks the kind the railway&apos;s mock link for {NEXT_EXAM_LABEL} gives. Click a test or a kind for its pattern, a worked example, the method and tips.
         </p>
         <div className="mt-5 space-y-4">
           {BATTERY_PAGES.map((b) => (
@@ -131,12 +132,12 @@ export function GuideView({ page, packages }: { page: GuidePage; packages: Packa
           <Image src={plan} alt="The portal's dashboard with Today's plan: the weakest test first and the paper to open" className="rounded-xl" sizes="(min-width: 1024px) 720px, 100vw" />
         </div>
 
-        <DarkBand eyebrow="Practise on the real screen" title="Every kind of question, with the hall's count and clock, and your T-Score at once" text="Practice papers of all 20 kinds, up to 3 attempts each, review with the correct answers, and Full Mocks with all 5 tests in the hall's order.">
+        <DarkBand eyebrow="Practise on the real screen" title="Every kind of question, with the hall's count and clock, and your T-Score at once" text={`Practice papers of all ${KIND_PAGES.length} kinds, up to 3 attempts each, review with the correct answers, and Full Mocks with all 5 tests in the hall's order.`}>
           <Link href="/packages" className={BAND_GOLD}>
             Packages &amp; prices <Icon name="arrow" className="h-4 w-4" strokeWidth={2.4} />
           </Link>
           <Link href="/psycho-test" className={BAND_LINE}>
-            All 20 kinds of question
+            All {KIND_PAGES.length} kinds of question
           </Link>
         </DarkBand>
 
@@ -146,6 +147,10 @@ export function GuideView({ page, packages }: { page: GuidePage; packages: Packa
         <FaqList items={page.faq} />
 
         <HindiSummary text={page.summaryHi} />
+
+        <SeeAlso>
+          See also: <Link href="/rrb-alp-cbt-2-mock-test">RRB ALP CBT-2</Link>, the second-stage CBT that comes before the psycho test.
+        </SeeAlso>
       </ArticleLayout>
     </PublicShell>
   );

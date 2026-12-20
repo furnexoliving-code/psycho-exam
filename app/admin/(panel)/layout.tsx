@@ -29,6 +29,7 @@ const NAV: { title: string; items: { href: string; label: string; icon: string; 
     items: [
       { href: "/admin/papers", label: "Test Papers", icon: "📝", section: "papers" },
       { href: "/admin/mocks", label: "Full Mocks", icon: "🏁", section: "papers" },
+      { href: "/admin/cbt", label: "CBT Tests", icon: "📘", section: "papers" },
       { href: "/admin/reports", label: "Question reports", icon: "🚩", section: "papers" },
       { href: "/admin/blog", label: "Blog", icon: "✍️", section: "admin" },
       { href: "/admin/pictures", label: "Pictures", icon: "🖼️", section: "admin" },

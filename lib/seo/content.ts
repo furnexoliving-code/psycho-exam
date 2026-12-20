@@ -7,14 +7,14 @@ import { NEXT_EXAM_CODES, NEXT_EXAM_LABEL, sectionByCode, type Section } from "@
 /**
  * The public pages' words, kept as JSON under content/seo so the text can
  * be edited without touching code: the guide to the exam, one page per
- * test (battery) and one page per kind of question (the 20 the hall can
+ * test (battery) and one page per kind of question (the 22 the hall can
  * give). Counts and clocks are not in the JSON: they come from the hall
  * pattern in lib/wt/sections.ts, the one place that knows them.
  */
 export const SITE = "https://kautilyaonline.com";
 /** When the words were last revised: the sitemap and the article schema carry it. */
 export const CONTENT_PUBLISHED = "2026-10-08";
-export const CONTENT_UPDATED = "2026-10-22";
+export const CONTENT_UPDATED = "2026-12-20";
 
 export interface Faq {
   q: string;
