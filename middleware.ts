@@ -1,6 +1,31 @@
 import { createServerClient } from "@supabase/ssr";
+import type { Session } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { LAUNCH } from "@/lib/launch";
+
+/**
+ * How long the session read may take. A session still valid is read from
+ * its cookie and costs nothing. One that has expired is renewed with
+ * Supabase's sign-in server, and when that server is slow or silent the
+ * library keeps trying for half a minute — longer than the platform lets
+ * a middleware run — so every page a signed-in browser asked for, the
+ * public ones included, answered "504: this request timed out". Past
+ * this limit the request goes on without knowing who is asking.
+ */
+const SESSION_MS = 3000;
+
+/** The session, or "unknown" when Supabase has not said within the limit, or the read failed outright. */
+async function sessionWithin(read: () => Promise<Session | null>, ms: number): Promise<Session | null | "unknown"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<"unknown">((resolve) => {
+    timer = setTimeout(() => resolve("unknown"), ms);
+  });
+  try {
+    return await Promise.race([read().catch(() => "unknown" as const), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * Refreshes the Supabase session on every page request and guards the
@@ -49,12 +74,20 @@ export async function middleware(request: NextRequest) {
   // getUser would verify it with the auth server on EVERY request — and every
   // page then verifies it again for real inside requireUser. This redirect is
   // a courtesy; the page's own check is the gate, so the cheaper read is fine.
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-  const user = session?.user ?? null;
+  const session = await sessionWithin(async () => (await supabase.auth.getSession()).data.session, SESSION_MS);
 
   const path = request.nextUrl.pathname;
+
+  // Supabase has not said who this is. Nothing is decided here then: a
+  // public page needs no account, and a private one checks the account
+  // itself and says what it finds. No redirect to the login either — it
+  // would throw out a student whose session is good, on a day the login
+  // could not answer them.
+  if (session === "unknown") {
+    console.error(`middleware: no answer from the sign-in server within ${SESSION_MS} ms on ${path}; the request goes on unchecked`);
+    return response;
+  }
+  const user = session?.user ?? null;
 
   // The front page is the public one; a signed-in student goes straight to
   // their dashboard instead.
