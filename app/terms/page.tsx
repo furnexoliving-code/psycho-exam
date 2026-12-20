@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PolicyPage } from "@/components/landing/PolicyPage";
 
-export const metadata: Metadata = { title: "Terms of Use | Kautilya Classes Railway Psycho Test Portal", robots: { index: true, follow: true } };
+export const metadata: Metadata = { title: "Terms of Use | Kautilya Classes Railway Psycho Test Portal", robots: { index: true, follow: true }, alternates: { canonical: "https://kautilyaonline.com/terms" } };
 
 export default function TermsPage() {
   return (

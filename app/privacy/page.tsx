@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PolicyPage } from "@/components/landing/PolicyPage";
 
-export const metadata: Metadata = { title: "Privacy Policy | Kautilya Classes Railway Psycho Test Portal", robots: { index: true, follow: true } };
+export const metadata: Metadata = { title: "Privacy Policy | Kautilya Classes Railway Psycho Test Portal", robots: { index: true, follow: true }, alternates: { canonical: "https://kautilyaonline.com/privacy" } };
 
 export default function PrivacyPage() {
   return (

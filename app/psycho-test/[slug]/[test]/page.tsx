@@ -7,6 +7,12 @@ import { JsonLd, articleLd, breadcrumbLd, faqLd } from "@/lib/seo/jsonld";
 
 export const revalidate = 3600;
 
+// Every address under here is known when the site is built, so any other
+// one is refused outright with a 404. Left to be tried on request, a wrong
+// address came back as a "not found" page with status 200, which search
+// engines read as a page.
+export const dynamicParams = false;
+
 export function generateStaticParams() {
   return KIND_PAGES.map((k) => ({ slug: batteryPageOf(k.battery).slug, test: k.slug }));
 }
