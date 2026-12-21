@@ -5,8 +5,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * One-time codes by SMS, for making an account and for a forgotten
  * password. Signing in never sends one.
  *
- * Off until the SMS service's key and template are set in the server's
- * environment: without them sign-up works as it always has, and the
+ * Off until the SMS service's key and the DLT template's ID are set in
+ * the server's environment: without them sign-up works as it always has, and the
  * forgotten-password link goes to the team on WhatsApp.
  *
  * Every code is money, so the limits live in the database
@@ -24,8 +24,11 @@ const IP_HOUR = 15;
 /** The portal's codes in a day, whatever happens: the ceiling on the bill. */
 const DAY_CAP = Math.max(1, Number(process.env.OTP_DAILY_CAP) || 2000);
 
+/** The words of the SMS: they must match the template passed on the DLT portal, letter for letter. {otp} is the code. */
+const TEXT = process.env.SMS_OTP_TEXT || "Your OTP for KAUTILYA CLASSES is {otp}. It is valid for 5 minutes. Do not share it with anyone. - KAUTILYA CLASSES";
+
 export function otpOn(): boolean {
-  return Boolean(process.env.MSG91_AUTH_KEY && process.env.MSG91_OTP_TEMPLATE_ID);
+  return Boolean(process.env.PARKEN_API_KEY && process.env.SMS_OTP_TEMPLATE_ID && TEXT.includes("{otp}"));
 }
 
 /** The code is kept only as this: useless without the server's secret. */
@@ -34,22 +37,32 @@ function hashOf(phone: string, purpose: OtpPurpose, code: string): string {
   return createHmac("sha256", secret).update(`${purpose}:${phone}:${code}`).digest("hex");
 }
 
+/**
+ * Parken's HTTP API (sms.par-ken.com): one GET, the account's key in
+ * the query. It answers a three-digit number for a refusal (101 invalid
+ * user, 102 invalid sender ID, ...) and something else when it has
+ * taken the message.
+ */
 async function sendSms(phone: string, code: string): Promise<boolean> {
-  const url = new URL("https://control.msg91.com/api/v5/otp");
-  url.searchParams.set("template_id", process.env.MSG91_OTP_TEMPLATE_ID as string);
-  url.searchParams.set("mobile", `91${phone}`);
-  url.searchParams.set("otp", code);
+  const url = new URL("https://sms.par-ken.com/api/smsapi");
+  url.searchParams.set("key", process.env.PARKEN_API_KEY as string);
+  // 4 is the service's "Trans OTP" route.
+  url.searchParams.set("route", process.env.SMS_ROUTE || "4");
+  url.searchParams.set("type", "1");
+  url.searchParams.set("sender", process.env.SMS_SENDER_ID || "kautly");
+  url.searchParams.set("number", phone);
+  url.searchParams.set("sms", TEXT.replace("{otp}", code));
+  url.searchParams.set("templateid", process.env.SMS_OTP_TEMPLATE_ID as string);
   try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { authkey: process.env.MSG91_AUTH_KEY as string, "content-type": "application/json" },
-      body: "{}",
-      cache: "no-store",
-      signal: AbortSignal.timeout(8000),
-    });
-    const body = (await res.json().catch(() => null)) as { type?: string } | null;
-    return res.ok && body?.type === "success";
+    const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    const body = (await res.text()).trim();
+    const refused = !res.ok || body === "" || /^\d{3}$/.test(body) || /\b(err|error|invalid|insufficient|fail)/i.test(body);
+    // The answer is kept in the log (never the key, never the code) so a
+    // refusal can be looked up in the service's list of error codes.
+    if (refused) console.error("otp sms refused:", res.status, body.replace(code, "******").slice(0, 200));
+    return !refused;
   } catch {
+    console.error("otp sms: no answer from the SMS service");
     return false;
   }
 }
