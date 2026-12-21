@@ -20,7 +20,7 @@ const LABEL = "mb-1.5 block text-[13.5px] font-bold text-slate-800";
  * check happens on the server, which counts wrong passwords and stamps the
  * device.
  */
-export function AuthForm({ next }: { next: string }) {
+export function AuthForm({ next, otp = false }: { next: string; otp?: boolean }) {
   const router = useRouter();
   const [state, formAction, pending] = useActionState<SignInResult | null, FormData>(signIn, null);
 
@@ -61,14 +61,25 @@ export function AuthForm({ next }: { next: string }) {
           required
           className={FIELD}
         />
-        <span className="mt-2 block text-right text-[12.5px] text-slate-600">
-          <a href={FORGOT_LINK} target="_blank" rel="noopener" className="font-semibold text-brand-navy underline underline-offset-2">
-            Forgot password? Message our team on WhatsApp
-          </a>
-          <span className="mt-0.5 block text-[11.5px] text-slate-500" lang="hi">
-            पासवर्ड भूल गए? WhatsApp पर टीम को लिखें, नया पासवर्ड मिल जाएगा।
+        {otp ? (
+          <span className="mt-2 block text-right text-[12.5px] text-slate-600">
+            <a href="/forgot" className="font-semibold text-brand-navy underline underline-offset-2">
+              Forgot password? Reset it with an OTP
+            </a>
+            <span className="mt-0.5 block text-[11.5px] text-slate-500" lang="hi">
+              पासवर्ड भूल गए? मोबाइल पर OTP से नया पासवर्ड बनाएँ।
+            </span>
           </span>
-        </span>
+        ) : (
+          <span className="mt-2 block text-right text-[12.5px] text-slate-600">
+            <a href={FORGOT_LINK} target="_blank" rel="noopener" className="font-semibold text-brand-navy underline underline-offset-2">
+              Forgot password? Message our team on WhatsApp
+            </a>
+            <span className="mt-0.5 block text-[11.5px] text-slate-500" lang="hi">
+              पासवर्ड भूल गए? WhatsApp पर टीम को लिखें, नया पासवर्ड मिल जाएगा।
+            </span>
+          </span>
+        )}
       </label>
 
       {state && !state.ok && (

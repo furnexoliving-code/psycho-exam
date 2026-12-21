@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signUp, type SignUpResult } from "./actions";
 
@@ -10,6 +10,14 @@ const label = "mb-1.5 block text-[13.5px] font-bold text-slate-800";
 export function SignUpForm({ next }: { next: string }) {
   const router = useRouter();
   const [state, formAction, pending] = useActionState<SignUpResult | null, FormData>(signUp, null);
+  // Held here, not in the fields alone: the form is sent twice when a
+  // code is asked for, and what was typed must still be there.
+  const [v, setV] = useState({ full_name: "", phone: "", password: "", confirm: "" });
+  const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) => setV((old) => ({ ...old, [k]: e.target.value }));
+  const [askOtp, setAskOtp] = useState(false);
+  useEffect(() => {
+    if (state && !state.ok && state.otp !== undefined) setAskOtp(state.otp);
+  }, [state]);
 
   useEffect(() => {
     if (state?.ok) {
@@ -27,14 +35,14 @@ export function SignUpForm({ next }: { next: string }) {
         <span className={label}>
           Full name <span className="text-red-600">*</span>
         </span>
-        <input name="full_name" type="text" autoComplete="name" autoFocus required maxLength={60} placeholder="As on your ID" className={field} />
+        <input name="full_name" value={v.full_name} onChange={set("full_name")} type="text" autoComplete="name" autoFocus required maxLength={60} placeholder="As on your ID" className={field} />
       </label>
 
       <label className="block">
         <span className={label}>
           Mobile number <span className="text-red-600">*</span>
         </span>
-        <input name="phone" type="tel" inputMode="numeric" autoComplete="tel" required maxLength={15} placeholder="10-digit mobile number" className={field} />
+        <input name="phone" value={v.phone} onChange={set("phone")} readOnly={askOtp} type="tel" inputMode="numeric" autoComplete="tel" required maxLength={15} placeholder="10-digit mobile number" className={field} />
         <span className="mt-1.5 block text-[12px] text-slate-500">This becomes your login ID. यही आपकी लॉगिन ID होगी।</span>
       </label>
 
@@ -43,17 +51,37 @@ export function SignUpForm({ next }: { next: string }) {
           <span className={label}>
             Password <span className="text-red-600">*</span>
           </span>
-          <input name="password" type="password" autoComplete="new-password" required minLength={6} className={field} />
+          <input name="password" value={v.password} onChange={set("password")} type="password" autoComplete="new-password" required minLength={6} className={field} />
         </label>
         <label className="block">
           <span className={label}>
             Confirm password <span className="text-red-600">*</span>
           </span>
-          <input name="confirm" type="password" autoComplete="new-password" required minLength={6} className={field} />
+          <input name="confirm" value={v.confirm} onChange={set("confirm")} type="password" autoComplete="new-password" required minLength={6} className={field} />
         </label>
       </div>
 
-      {state && !state.ok && (
+      {askOtp && (
+        <div className="rounded-xl border border-brand-royal/30 bg-brand-mist p-4">
+          <label className="block">
+            <span className={label}>
+              OTP sent to {v.phone} <span className="text-red-600">*</span>
+            </span>
+            <input name="otp" type="text" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={6} pattern="[0-9]{6}" placeholder="6-digit OTP" className={`${field} tracking-[0.3em]`} />
+            <span className="mt-1.5 block text-[12px] text-slate-500">Valid for 5 minutes. SMS में आया 6 अंकों का OTP लिखें।</span>
+          </label>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
+            <button type="submit" name="resend" value="1" disabled={pending} className="font-semibold text-brand-navy underline underline-offset-2 disabled:opacity-60">
+              Send the OTP again
+            </button>
+            <button type="button" onClick={() => setAskOtp(false)} className="font-semibold text-slate-600 underline underline-offset-2">
+              Change the number
+            </button>
+          </div>
+        </div>
+      )}
+
+      {state && !state.ok && state.error && (
         <p role="alert" className="rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-[13.5px] text-red-700">
           {state.error}
         </p>
@@ -64,7 +92,7 @@ export function SignUpForm({ next }: { next: string }) {
         disabled={pending || state?.ok === true}
         className="w-full rounded-xl bg-brand-navy px-4 py-3.5 text-[15.5px] font-bold text-white shadow-soft transition hover:bg-brand-deep active:translate-y-px disabled:opacity-60"
       >
-        {pending || state?.ok ? "Creating your account…" : "Create account · free"}
+        {pending || state?.ok ? "Please wait…" : askOtp ? "Verify OTP and create account" : "Create account · free"}
       </button>
       <p className="text-center text-[12px] text-slate-500">
         By creating an account you agree to the <a href="/terms" className="font-semibold underline underline-offset-2">Terms</a> and <a href="/privacy" className="font-semibold underline underline-offset-2">Privacy Policy</a>.

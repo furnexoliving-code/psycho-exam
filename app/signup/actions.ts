@@ -7,17 +7,23 @@ import { isValidPhone, normalisePhone, phoneToEmail } from "@/lib/phone";
 import { DEVICE_COOKIE } from "@/lib/login-guard";
 import { logAction } from "@/lib/audit";
 import { LAUNCH } from "@/lib/launch";
+import { checkOtp, otpOn, sendOtp } from "@/lib/otp";
 
-export type SignUpResult = { ok: true } | { ok: false; error: string };
+/**
+ * otp: the form now asks for the code. sent: a code has just gone out
+ * (there is then no error to show).
+ */
+export type SignUpResult = { ok: true } | { ok: false; error: string; otp?: boolean; sent?: boolean };
 
 const NAME_RE = /^[\p{L}\p{M} .'-]+$/u;
 /** Sign-ups allowed from one address in an hour: enough for a family, not for a script. */
 const PER_HOUR = 5;
 
 /**
- * A student makes their own account: name, mobile number, password. No
- * OTP: the number is the login ID, nothing is sent to it, and a wrong
- * number only locks its owner out of a free account. The account starts
+ * A student makes their own account: name, mobile number, password.
+ * With the SMS service set up, the number is proved first: the form is
+ * sent once to get a code by SMS, and again with the code. Without it,
+ * nothing is sent and the account is made at once. The account starts
  * with no package; the free mock is open, and a package is bought or
  * added by the institute.
  *
@@ -55,6 +61,24 @@ export async function signUp(_prev: SignUpResult | null, formData: FormData): Pr
     // Without the column the check is skipped; the account is still made.
   }
 
+  // The number is proved before the account is made: first a code is
+  // sent, then the same form comes back with it.
+  if (otpOn()) {
+    const typed = String(formData.get("otp") ?? "").trim();
+    if (!typed || formData.get("resend")) {
+      const { data: taken } = await admin.from("profiles").select("id").eq("phone", phone).limit(1);
+      if (taken && taken.length > 0) {
+        return { ok: false, error: "This mobile number already has an account. Sign in instead, or use Forgot password." };
+      }
+      const sent = await sendOtp(phone, "signup", ip === "unknown" ? "" : ip);
+      // A code sent a moment ago is still good: the form goes on to ask for it.
+      if (!sent.ok) return { ok: false, error: sent.error, otp: /moment ago/.test(sent.error) };
+      return { ok: false, error: "", otp: true, sent: true };
+    }
+    const checked = await checkOtp(phone, "signup", typed);
+    if (!checked.ok) return { ok: false, error: checked.error, otp: true };
+  }
+
   const { data: created, error } = await admin.auth.admin.createUser({
     email: phoneToEmail(phone),
     password,
@@ -64,7 +88,7 @@ export async function signUp(_prev: SignUpResult | null, formData: FormData): Pr
   });
   if (error || !created.user) {
     if (error && /already/i.test(error.message)) {
-      return { ok: false, error: "This mobile number already has an account. Sign in instead, or ask at the institute for a new password." };
+      return { ok: false, error: "This mobile number already has an account. Sign in instead, or ask at the institute for a new password.", otp: false };
     }
     return { ok: false, error: "Could not create the account. Try again in a moment." };
   }

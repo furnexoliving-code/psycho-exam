@@ -20,7 +20,7 @@ export default function robots(): MetadataRoute.Robots {
         "/privacy",
         "/refund-policy",
       ],
-      disallow: ["/admin", "/staff", "/dashboard", "/test", "/tests", "/mock", "/mocks", "/practice", "/cbt", "/results", "/profile", "/api", "/auth"],
+      disallow: ["/admin", "/staff", "/dashboard", "/test", "/tests", "/mock", "/mocks", "/practice", "/cbt", "/results", "/profile", "/api", "/auth", "/forgot"],
     },
     sitemap: "https://kautilyaonline.com/sitemap.xml",
   };

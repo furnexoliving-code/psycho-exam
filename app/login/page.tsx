@@ -3,6 +3,7 @@ import Link from "@/components/Link";
 import { redirect } from "next/navigation";
 import { getProfile, isConfigured } from "@/lib/auth";
 import { AuthForm } from "./AuthForm";
+import { otpOn } from "@/lib/otp";
 import { SetupNotice } from "./SetupNotice";
 import { AuthCard, AuthFrame } from "@/components/landing/AuthFrame";
 import { CONTACT } from "@/lib/contact";
@@ -74,7 +75,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </p>
         )}
 
-        <div className="mt-6">{isConfigured() ? <AuthForm next={target} /> : <SetupNotice />}</div>
+        <div className="mt-6">{isConfigured() ? <AuthForm next={target} otp={otpOn()} /> : <SetupNotice />}</div>
       </AuthCard>
 
       {LAUNCH.signup ? (
