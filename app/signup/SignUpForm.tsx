@@ -3,11 +3,12 @@
 import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signUp, type SignUpResult } from "./actions";
+import type { OtpChannel } from "@/lib/otp";
 
 const field = "w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-[15.5px] text-slate-900 placeholder:text-slate-400 focus:border-brand-royal focus:outline-none focus:ring-2 focus:ring-brand-royal/25";
 const label = "mb-1.5 block text-[13.5px] font-bold text-slate-800";
 
-export function SignUpForm({ next }: { next: string }) {
+export function SignUpForm({ next, channels = [] }: { next: string; channels?: OtpChannel[] }) {
   const router = useRouter();
   const [state, formAction, pending] = useActionState<SignUpResult | null, FormData>(signUp, null);
   // Held here, not in the fields alone: the form is sent twice when a
@@ -30,6 +31,8 @@ export function SignUpForm({ next }: { next: string }) {
     <form action={formAction} className="space-y-4">
       {/* Never shown; a script that fills every field is refused. */}
       <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
+      {/* Enter in a field presses a form's first button: with a code asked for, that must be this one, not "send again". */}
+      {askOtp && <button type="submit" tabIndex={-1} aria-hidden="true" className="hidden" />}
 
       <label className="block">
         <span className={label}>
@@ -65,15 +68,17 @@ export function SignUpForm({ next }: { next: string }) {
         <div className="rounded-xl border border-brand-royal/30 bg-brand-mist p-4">
           <label className="block">
             <span className={label}>
-              OTP sent to {v.phone} <span className="text-red-600">*</span>
+              OTP sent {state && !state.ok && state.via === "whatsapp" ? "on WhatsApp" : "by SMS"} to {v.phone} <span className="text-red-600">*</span>
             </span>
             <input name="otp" type="text" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={6} pattern="[0-9]{6}" placeholder="6-digit OTP" className={`${field} tracking-[0.3em]`} />
-            <span className="mt-1.5 block text-[12px] text-slate-500">Valid for 5 minutes. SMS में आया 6 अंकों का OTP लिखें।</span>
+            <span className="mt-1.5 block text-[12px] text-slate-500">Valid for 5 minutes. मैसेज में आया 6 अंकों का OTP लिखें।</span>
           </label>
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
-            <button type="submit" name="resend" value="1" disabled={pending} className="font-semibold text-brand-navy underline underline-offset-2 disabled:opacity-60">
-              Send the OTP again
-            </button>
+            {channels.map((c) => (
+              <button key={c} type="submit" name="resend" value={c} disabled={pending} className="font-semibold text-brand-navy underline underline-offset-2 disabled:opacity-60">
+                {c === "whatsapp" ? "Send again on WhatsApp" : "Send again by SMS"}
+              </button>
+            ))}
             <button type="button" onClick={() => setAskOtp(false)} className="font-semibold text-slate-600 underline underline-offset-2">
               Change the number
             </button>
@@ -87,13 +92,23 @@ export function SignUpForm({ next }: { next: string }) {
         </p>
       )}
 
-      <button
+      {!askOtp && channels.length > 1 ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {channels.map((c) => (
+            <button key={c} type="submit" name="channel" value={c} disabled={pending} className={c === "whatsapp" ? "w-full rounded-xl bg-emerald-600 px-4 py-3.5 text-[15px] font-bold text-white shadow-soft transition hover:bg-emerald-700 active:translate-y-px disabled:opacity-60" : "w-full rounded-xl bg-brand-navy px-4 py-3.5 text-[15px] font-bold text-white shadow-soft transition hover:bg-brand-deep active:translate-y-px disabled:opacity-60"}>
+              {pending ? "Please wait…" : c === "whatsapp" ? "Get OTP on WhatsApp" : "Get OTP by SMS"}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <button
         type="submit"
         disabled={pending || state?.ok === true}
         className="w-full rounded-xl bg-brand-navy px-4 py-3.5 text-[15.5px] font-bold text-white shadow-soft transition hover:bg-brand-deep active:translate-y-px disabled:opacity-60"
       >
         {pending || state?.ok ? "Please wait…" : askOtp ? "Verify OTP and create account" : "Create account · free"}
       </button>
+      )}
       <p className="text-center text-[12px] text-slate-500">
         By creating an account you agree to the <a href="/terms" className="font-semibold underline underline-offset-2">Terms</a> and <a href="/privacy" className="font-semibold underline underline-offset-2">Privacy Policy</a>.
       </p>

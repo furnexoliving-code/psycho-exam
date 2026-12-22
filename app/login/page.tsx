@@ -3,7 +3,7 @@ import Link from "@/components/Link";
 import { redirect } from "next/navigation";
 import { getProfile, isConfigured } from "@/lib/auth";
 import { AuthForm } from "./AuthForm";
-import { otpOn } from "@/lib/otp";
+import { otpChannels } from "@/lib/otp";
 import { SetupNotice } from "./SetupNotice";
 import { AuthCard, AuthFrame } from "@/components/landing/AuthFrame";
 import { CONTACT } from "@/lib/contact";
@@ -40,6 +40,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
   // Already signed in: there is nothing to do here.
   if (isConfigured() && (await getProfile())) redirect(target);
+  const otp = isConfigured() ? (await otpChannels()).length > 0 : false;
 
   return (
     <AuthFrame
@@ -75,7 +76,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </p>
         )}
 
-        <div className="mt-6">{isConfigured() ? <AuthForm next={target} otp={otpOn()} /> : <SetupNotice />}</div>
+        <div className="mt-6">{isConfigured() ? <AuthForm next={target} otp={otp} /> : <SetupNotice />}</div>
       </AuthCard>
 
       {LAUNCH.signup ? (

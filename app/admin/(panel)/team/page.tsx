@@ -2,11 +2,12 @@ import { requireAdmin } from "@/lib/auth";
 import { formatDate, formatDateTime } from "@/lib/format-time";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recentActions } from "@/lib/audit";
-import { examSettings } from "@/lib/settings";
+import { examSettings, otpSettings } from "@/lib/settings";
+import { otpReady } from "@/lib/otp";
 import { paymentsMode, razorpayKeyStatus, WEBHOOK_URL } from "@/lib/payments";
 import { PaymentsSettings } from "@/components/admin/PaymentsSettings";
 import { listNotices } from "@/lib/notices";
-import { addNotice, removeNotice, updateExamSettings } from "./actions";
+import { addNotice, removeNotice, updateExamSettings, updateOtpSettings } from "./actions";
 import { RowForm } from "@/components/admin/RowForm";
 import { SaveForm } from "@/components/admin/SaveForm";
 import { createStaff, removeStaff } from "../students/actions";
@@ -26,6 +27,8 @@ export default async function TeamPage() {
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("status", "paid"),
   ]);
   const notices = await listNotices();
+  const otpKeys = otpReady();
+  const otpOnNow = await otpSettings();
   const [{ data: helpers }, log] = await Promise.all([
     supabase
       .from("profiles")
@@ -72,6 +75,30 @@ export default async function TeamPage() {
               <span className="mb-1 block text-[12px] font-semibold text-gray-700">Target T-score, every battery</span>
               <input name="target_t" type="number" min={42} max={90} defaultValue={exam.targetT} className="w-full rounded border border-gray-400 px-3 py-2 text-[13px]" />
             </label>
+          </div>
+        </SaveForm>
+      </section>
+
+      <section className="mt-4 rounded border border-gray-300 bg-white p-5">
+        <h2 className="text-[15px] font-bold text-gray-900">OTP: SMS and WhatsApp</h2>
+        <p className="mt-1 text-[12px] text-gray-600">
+          A 6-digit OTP is asked for when a student makes an account and on Forgot password; signing in never asks for one. Keep both on and a student
+          picks either; if the one picked cannot send, the other is tried by itself. Turn one off when its service is in trouble. With both off, no OTP
+          is asked for: sign-up works without one and Forgot password goes to the team on WhatsApp. A change reaches every page within a minute.
+        </p>
+        <SaveForm action={updateOtpSettings} submitLabel="Save OTP settings" className="mt-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(["sms", "whatsapp"] as const).map((c) => (
+              <label key={c} className="flex items-start gap-3 rounded border border-gray-300 p-3">
+                <input type="checkbox" name={c} defaultChecked={otpOnNow[c]} className="mt-0.5 h-4 w-4" />
+                <span>
+                  <span className="block text-[13px] font-bold text-gray-900">{c === "sms" ? "OTP by SMS" : "OTP on WhatsApp"}</span>
+                  <span className={`mt-0.5 block text-[12px] font-semibold ${otpKeys[c] ? (otpOnNow[c] ? "text-emerald-700" : "text-gray-600") : "text-amber-700"}`}>
+                    {otpKeys[c] ? (otpOnNow[c] ? "Set up and switched on" : "Set up, switched off here") : "Not set up on the server yet: stays off whatever is ticked"}
+                  </span>
+                </span>
+              </label>
+            ))}
           </div>
         </SaveForm>
       </section>

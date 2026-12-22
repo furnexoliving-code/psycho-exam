@@ -7,13 +7,13 @@ import { isValidPhone, normalisePhone, phoneToEmail } from "@/lib/phone";
 import { DEVICE_COOKIE } from "@/lib/login-guard";
 import { logAction } from "@/lib/audit";
 import { LAUNCH } from "@/lib/launch";
-import { checkOtp, otpOn, sendOtp } from "@/lib/otp";
+import { checkOtp, otpChannels, sendOtp, type OtpChannel } from "@/lib/otp";
 
 /**
  * otp: the form now asks for the code. sent: a code has just gone out
  * (there is then no error to show).
  */
-export type SignUpResult = { ok: true } | { ok: false; error: string; otp?: boolean; sent?: boolean };
+export type SignUpResult = { ok: true } | { ok: false; error: string; otp?: boolean; sent?: boolean; via?: OtpChannel };
 
 const NAME_RE = /^[\p{L}\p{M} .'-]+$/u;
 /** Sign-ups allowed from one address in an hour: enough for a family, not for a script. */
@@ -63,17 +63,17 @@ export async function signUp(_prev: SignUpResult | null, formData: FormData): Pr
 
   // The number is proved before the account is made: first a code is
   // sent, then the same form comes back with it.
-  if (otpOn()) {
+  if ((await otpChannels()).length > 0) {
     const typed = String(formData.get("otp") ?? "").trim();
     if (!typed || formData.get("resend")) {
       const { data: taken } = await admin.from("profiles").select("id").eq("phone", phone).limit(1);
       if (taken && taken.length > 0) {
         return { ok: false, error: "This mobile number already has an account. Sign in instead, or use Forgot password." };
       }
-      const sent = await sendOtp(phone, "signup", ip === "unknown" ? "" : ip);
+      const sent = await sendOtp(phone, "signup", ip === "unknown" ? "" : ip, String(formData.get("channel") ?? formData.get("resend") ?? ""));
       // A code sent a moment ago is still good: the form goes on to ask for it.
       if (!sent.ok) return { ok: false, error: sent.error, otp: /moment ago/.test(sent.error) };
-      return { ok: false, error: "", otp: true, sent: true };
+      return { ok: false, error: "", otp: true, sent: true, via: sent.via };
     }
     const checked = await checkOtp(phone, "signup", typed);
     if (!checked.ok) return { ok: false, error: checked.error, otp: true };

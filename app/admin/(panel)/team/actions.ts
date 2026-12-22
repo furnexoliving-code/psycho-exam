@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { attempt, type SaveState } from "@/lib/admin-result";
 import { requireAdmin } from "@/lib/auth";
 import { logAction } from "@/lib/audit";
-import { saveExamSettings } from "@/lib/settings";
+import { saveExamSettings, saveOtpSettings } from "@/lib/settings";
 import { isPaymentsMode, razorpayKeyKind, razorpayKeyStatus, savePaymentsMode } from "@/lib/payments";
 import { listNotices, MAX_NOTICES, saveNotices } from "@/lib/notices";
 
@@ -21,6 +21,20 @@ export async function updateExamSettings(_prev: SaveState | null, formData: Form
     revalidatePath("/dashboard");
     await logAction("Exam settings changed", `exam ${date || "not set"}, target T ${target}`);
     return `exam ${date || "not set"}, target T ${target}`;
+  });
+}
+
+/** Which ways a one-time code may go out. Both off: no code is asked for at all. */
+export async function updateOtpSettings(_prev: SaveState | null, formData: FormData): Promise<SaveState> {
+  return attempt("OTP settings", async () => {
+    await requireAdmin("/admin/team");
+    const sms = formData.get("sms") === "on";
+    const whatsapp = formData.get("whatsapp") === "on";
+    await saveOtpSettings({ sms, whatsapp });
+    revalidatePath("/admin/team");
+    const said = `SMS ${sms ? "on" : "off"}, WhatsApp ${whatsapp ? "on" : "off"}`;
+    await logAction("OTP settings changed", said);
+    return said;
   });
 }
 

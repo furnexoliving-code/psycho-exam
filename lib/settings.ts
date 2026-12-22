@@ -63,3 +63,40 @@ export function daysUntil(day: string, todayIndia: string): number {
   const b = Date.UTC(Number(todayIndia.slice(0, 4)), Number(todayIndia.slice(5, 7)) - 1, Number(todayIndia.slice(8, 10)));
   return Math.round((a - b) / 86400000);
 }
+
+/**
+ * Which ways a one-time code may go out: SMS, WhatsApp, both or
+ * neither. Both are on until the admin says otherwise; a way with no key
+ * on the server stays shut whatever is set here (lib/otp.ts).
+ */
+export interface OtpSettings {
+  sms: boolean;
+  whatsapp: boolean;
+}
+
+export async function otpSettings(): Promise<OtpSettings> {
+  return unstable_cache(
+    async () => {
+      const all = { sms: true, whatsapp: true };
+      try {
+        const { data, error } = await createAdminClient().from("portal_settings").select("value").eq("key", "otp").maybeSingle();
+        if (error || !data) return all;
+        const v = (data.value ?? {}) as Partial<OtpSettings>;
+        return { sms: v.sms !== false, whatsapp: v.whatsapp !== false };
+      } catch {
+        return all;
+      }
+    },
+    ["otp-settings"],
+    // A minute: a way switched off in the panel stops within it everywhere.
+    { tags: [TAG], revalidate: 60 },
+  )();
+}
+
+export async function saveOtpSettings(next: OtpSettings): Promise<void> {
+  const { error } = await createAdminClient()
+    .from("portal_settings")
+    .upsert({ key: "otp", value: { sms: next.sms, whatsapp: next.whatsapp }, updated_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+  revalidateTag(TAG);
+}
