@@ -1,0 +1,202 @@
+import { revalidateTag, unstable_cache } from "next/cache";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { SeriesAudience, SeriesKind, SeriesSection, SeriesStatus, TestKind, TestSeries } from "./types";
+
+/**
+ * The series, their sections and what the packages open, read with the
+ * server's key (no browser reads these tables). Every reader answers null
+ * on a database supabase/series.sql has not been run on, so the code may
+ * ship before the SQL: the portal then goes on as before.
+ */
+export const SERIES_TAG = "series";
+export const SERIES_SETUP = "Run supabase/series.sql in the Supabase SQL editor first";
+
+/** Call after anything in the series tables changes. */
+export function seriesChanged(): void {
+  revalidateTag(SERIES_TAG);
+}
+
+/** The database's word for a table or function it does not have (yet). */
+function notSetUp(error: { code?: string; message?: string }): boolean {
+  return ["42P01", "42883", "PGRST202", "PGRST205"].includes(error.code ?? "") || /does not exist|schema cache|could not find/i.test(error.message ?? "");
+}
+
+interface SectionRow {
+  id: string;
+  series_id: string;
+  slug: string;
+  name: string;
+  name_hi: string | null;
+  holds: TestKind;
+  is_free: boolean | null;
+  sort: number;
+  archived_at: string | null;
+  created_at: string;
+}
+
+interface SeriesRow {
+  id: string;
+  slug: string;
+  name: string;
+  name_hi: string | null;
+  heading: string | null;
+  kind: SeriesKind;
+  status: SeriesStatus;
+  audience: SeriesAudience;
+  note: string | null;
+  note_hi: string | null;
+  sort: number;
+  archived_at: string | null;
+  series_sections: SectionRow[] | null;
+}
+
+const SECTION_COLUMNS = "id, series_id, slug, name, name_hi, holds, is_free, sort, archived_at, created_at";
+const SERIES_COLUMNS = `id, slug, name, name_hi, heading, kind, status, audience, note, note_hi, sort, archived_at, series_sections(${SECTION_COLUMNS})`;
+
+function toSection(r: SectionRow): SeriesSection {
+  return { id: r.id, seriesId: r.series_id, slug: r.slug, name: r.name, nameHi: r.name_hi ?? "", holds: r.holds, isFree: r.is_free === true, sort: Number(r.sort ?? 0), archived: r.archived_at !== null };
+}
+
+function toSeries(r: SeriesRow): TestSeries {
+  const sections = [...(r.series_sections ?? [])].sort((a, b) => Number(a.sort ?? 0) - Number(b.sort ?? 0) || a.created_at.localeCompare(b.created_at)).map(toSection);
+  return {
+    id: r.id,
+    slug: r.slug,
+    name: r.name,
+    nameHi: r.name_hi ?? "",
+    heading: r.heading ?? "",
+    kind: r.kind,
+    status: r.status,
+    audience: r.audience,
+    note: r.note ?? "",
+    noteHi: r.note_hi ?? "",
+    sort: Number(r.sort ?? 0),
+    archived: r.archived_at !== null,
+    sections,
+  };
+}
+
+/** Every series with its sections, in order, read now: for the panel. Null before the SQL has been run. */
+export async function loadSeriesTree(): Promise<TestSeries[] | null> {
+  const { data, error } = await createAdminClient().from("test_series").select(SERIES_COLUMNS).order("sort").order("created_at");
+  if (error) {
+    if (notSetUp(error)) return null;
+    throw new Error(`Could not read the series: ${error.message}`);
+  }
+  return (data as unknown as SeriesRow[]).map(toSeries);
+}
+
+/**
+ * The same, from the shared cache: for the pages students open. A failed
+ * read is thrown, not cached: "no series" kept for five minutes would
+ * close every test.
+ */
+export async function seriesTree(): Promise<TestSeries[] | null> {
+  try {
+    return await unstable_cache(
+      async () => {
+        const tree = await loadSeriesTree();
+        if (tree === null) throw new Error(SERIES_SETUP);
+        return tree;
+      },
+      ["series-tree"],
+      { tags: [SERIES_TAG], revalidate: 300 },
+    )();
+  } catch (e) {
+    if (e instanceof Error && e.message === SERIES_SETUP) return null;
+    throw e;
+  }
+}
+
+async function readPackageSections(): Promise<Record<string, string[]> | null> {
+  const supabase = createAdminClient();
+  const map: Record<string, string[]> = {};
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.from("package_sections").select("package_id, section_id").order("package_id").order("section_id").range(from, from + 999);
+    if (error) {
+      if (notSetUp(error)) return null;
+      throw new Error(`Could not read what the packages open: ${error.message}`);
+    }
+    for (const r of data as { package_id: string; section_id: string }[]) (map[r.package_id] ??= []).push(r.section_id);
+    if (data.length < 1000) return map;
+  }
+}
+
+/** The sections each package opens, read now: for the panel. */
+export function loadPackageSections(): Promise<Record<string, string[]> | null> {
+  return readPackageSections();
+}
+
+/** The same, from the shared cache. */
+export async function packageSections(): Promise<Record<string, string[]> | null> {
+  try {
+    return await unstable_cache(
+      async () => {
+        const map = await readPackageSections();
+        if (map === null) throw new Error(SERIES_SETUP);
+        return map;
+      },
+      ["package-sections"],
+      { tags: [SERIES_TAG], revalidate: 300 },
+    )();
+  } catch (e) {
+    if (e instanceof Error && e.message === SERIES_SETUP) return null;
+    throw e;
+  }
+}
+
+export interface SectionCount {
+  tests: number;
+  free: number;
+  /** Placed, with a day to open that has not come. */
+  later: number;
+}
+
+/** How many tests each section holds, by section id; a section with none is not in it. */
+export async function sectionCounts(): Promise<Record<string, SectionCount> | null> {
+  const { data, error } = await createAdminClient().rpc("series_section_counts");
+  if (error) {
+    if (notSetUp(error)) return null;
+    throw new Error(`Could not count the tests: ${error.message}`);
+  }
+  const counts: Record<string, SectionCount> = {};
+  for (const r of (data ?? []) as { section_id: string; tests: number; free: number; later: number }[]) {
+    counts[r.section_id] = { tests: Number(r.tests), free: Number(r.free), later: Number(r.later) };
+  }
+  return counts;
+}
+
+/** Where the old way of opening tests and the series tables disagree: every figure of `differs` should be 0. */
+export interface SeriesCheck {
+  totals: { series: number; sections: number; papers: number; mocks: number; cbt: number; packages: number; activeEnrollments: number };
+  differs: { label: string; count: number }[];
+  clean: boolean;
+}
+
+const DIFFERENCES: [key: string, label: string][] = [
+  ["papers_missing", "Practice papers the old pages offer that sit in no practice section"],
+  ["papers_extra", "Papers kept for Full Mocks only that sit in a practice section"],
+  ["papers_free", "Practice papers marked free (the old pages have no free papers)"],
+  ["mocks_missing", "Full Mocks that sit in no Full Mock section"],
+  ["mocks_free_differ", "Full Mocks whose free mark differs"],
+  ["cbt_missing", "CBT tests that sit in no section"],
+  ["cbt_free_differ", "CBT tests whose free mark differs"],
+  ["packages_differ", "Packages that would open something else"],
+  ["students_differ", "Students whose access would change"],
+];
+
+export async function seriesCheck(): Promise<SeriesCheck | null> {
+  const { data, error } = await createAdminClient().rpc("series_check");
+  if (error) {
+    if (notSetUp(error)) return null;
+    throw new Error(`Could not run the check: ${error.message}`);
+  }
+  const c = (data ?? {}) as Record<string, number>;
+  const n = (key: string) => Number(c[key] ?? 0);
+  const differs = DIFFERENCES.map(([key, label]) => ({ label, count: n(key) }));
+  return {
+    totals: { series: n("series"), sections: n("sections"), papers: n("placed_papers"), mocks: n("placed_mocks"), cbt: n("placed_cbt"), packages: n("packages"), activeEnrollments: n("active_enrollments") },
+    differs,
+    clean: differs.every((d) => d.count === 0),
+  };
+}
