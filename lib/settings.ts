@@ -100,3 +100,44 @@ export async function saveOtpSettings(next: OtpSettings): Promise<void> {
   if (error) throw new Error(error.message);
   revalidateTag(TAG);
 }
+
+/**
+ * Whether the student pages read the test series (the panel's Test Series
+ * pages) or work the old way, by the kind of package alone. Off until the
+ * admin switches it on from the Test Series page, and it can be switched
+ * back: nothing is lost either way.
+ */
+export interface SeriesSettings {
+  students: boolean;
+}
+
+/** The last answer the database gave, kept for a moment it cannot be asked. */
+let lastSeries: SeriesSettings | null = null;
+
+export async function seriesSettings(): Promise<SeriesSettings> {
+  try {
+    lastSeries = await unstable_cache(
+      async () => {
+        const { data, error } = await createAdminClient().from("portal_settings").select("value").eq("key", "series").maybeSingle();
+        // Not cached: a moment's failure must not decide the pages for a minute.
+        if (error) throw new Error(error.message);
+        return { students: ((data?.value ?? {}) as Partial<SeriesSettings>).students === true };
+      },
+      ["series-settings"],
+      // A minute: the switch reaches every student page within it.
+      { tags: [TAG], revalidate: 60 },
+    )();
+    return lastSeries;
+  } catch {
+    // The old way, unless this server already knows the switch is on.
+    return lastSeries ?? { students: false };
+  }
+}
+
+export async function saveSeriesSettings(next: SeriesSettings): Promise<void> {
+  const { error } = await createAdminClient()
+    .from("portal_settings")
+    .upsert({ key: "series", value: { students: next.students }, updated_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+  revalidateTag(TAG);
+}

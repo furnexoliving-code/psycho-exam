@@ -8,6 +8,7 @@ import { DEVICE_COOKIE } from "@/lib/login-guard";
 import { logAction } from "@/lib/audit";
 import { LAUNCH } from "@/lib/launch";
 import { checkOtp, otpChannels, sendOtp, type OtpChannel } from "@/lib/otp";
+import { cleanPrep, prepChoices } from "@/lib/series/student";
 
 /**
  * otp: the form now asks for the code. sent: a code has just gone out
@@ -48,6 +49,13 @@ export async function signUp(_prev: SignUpResult | null, formData: FormData): Pr
   if (password.length < 6) return { ok: false, error: "The password must be at least 6 characters." };
   if (password !== confirm) return { ok: false, error: "The two passwords do not match." };
   const phone = normalisePhone(phoneRaw);
+
+  // "Which exam are you preparing for?": asked only when there is more than
+  // one test series, and only an answer the form could have given is kept.
+  const choices = formData.get("prep_asked") ? await prepChoices().catch(() => []) : [];
+  const picked = formData.getAll("prep").map(String);
+  if (choices.length > 0 && picked.length === 0) return { ok: false, error: "Choose the exam you are preparing for. किस परीक्षा की तैयारी है, वह चुनें।" };
+  const prep = cleanPrep(choices, picked, String(formData.get("trade") ?? ""));
 
   const admin = createAdminClient();
 
@@ -104,6 +112,10 @@ export async function signUp(_prev: SignUpResult | null, formData: FormData): Pr
       .then(async (r) => {
         // An older database without signup_source / signup_ip: keep the rest.
         if (r.error) await admin.from("profiles").update({ full_name: fullName, phone, is_active: true }).eq("id", created.user.id);
+        // What they are preparing for, on its own: a failure here must not cost the account.
+        if (prep.exams.length > 0) {
+          await Promise.resolve(admin.from("profiles").update({ prep_exams: prep.exams, trade: prep.trade }).eq("id", created.user.id)).catch(() => undefined);
+        }
       }),
     supabase.auth.signInWithPassword({ email: phoneToEmail(phone), password }),
   ]);

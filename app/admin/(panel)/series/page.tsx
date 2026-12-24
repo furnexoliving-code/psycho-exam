@@ -1,6 +1,9 @@
 import { requireAdmin } from "@/lib/auth";
 import { listAllPackages, onSale } from "@/lib/packages";
 import { SERIES_VERSION, loadSeriesTree, sectionCounts, seriesCheck, seriesVersion } from "@/lib/series/store";
+import { PREVIEW_COOKIE } from "@/lib/series/student";
+import { seriesSettings } from "@/lib/settings";
+import { cookies } from "next/headers";
 import { SeriesListView } from "@/components/admin/series/SeriesListView";
 import { SetupNotice } from "@/components/admin/series/ui";
 
@@ -9,7 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function SeriesAdminPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
   const search = await searchParams;
   await requireAdmin("/admin/series");
-  const [tree, counts, check, packages, version] = await Promise.all([loadSeriesTree(), sectionCounts(), seriesCheck(), listAllPackages(), seriesVersion()]);
+  const [tree, counts, check, packages, version, pages, jar] = await Promise.all([loadSeriesTree(), sectionCounts(), seriesCheck(), listAllPackages(), seriesVersion(), seriesSettings(), cookies()]);
 
   if (!tree || !counts) {
     return (
@@ -28,6 +31,7 @@ export default async function SeriesAdminPage({ searchParams }: { searchParams: 
         packages: packages.map((p) => ({ seriesSlug: p.exam, onSale: onSale(p) })),
         check,
         canEdit: (version ?? 0) >= SERIES_VERSION,
+        pages: { live: pages.students, preview: jar.get(PREVIEW_COOKIE)?.value === "1" },
         saved: search.saved,
         error: search.error,
       }}

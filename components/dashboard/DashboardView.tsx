@@ -41,6 +41,8 @@ export interface DashboardInput {
   leadersSlot?: React.ReactNode;
   /** What the student's packages open; both true for a Kautilya student. */
   access?: { sectional: boolean; full: boolean };
+  /** Where the pages read the test series: a CBT series is live for this student, so its card shows. */
+  cbt?: boolean;
 }
 
 const BATTERY_ICON: Record<number, string> = { 1: "🧠", 2: "🧭", 3: "🧊", 4: "👁️", 5: "🔍" };
@@ -67,7 +69,7 @@ const PLAN_GO_LINE = "max-md:border max-md:border-brand-line max-md:bg-white max
 const PLAN_NOTE = "text-gray-500 max-md:block max-md:rounded-xl max-md:bg-brand-mist max-md:px-3 max-md:py-3 max-md:text-center";
 const PLAN_TRACK = "mr-1.5 inline-block h-1.5 w-[70px] overflow-hidden rounded-full bg-[#e8edf7] align-middle";
 
-export function DashboardView({ profile, now, today, notices, papers, hidden, progress, mocks, mockResults, inMock, exam, mocksToday, allowances, leaders = [], leadersSlot, access = { sectional: true, full: true } }: DashboardInput) {
+export function DashboardView({ profile, now, today, notices, papers, hidden, progress, mocks, mockResults, inMock, exam, mocksToday, allowances, leaders = [], leadersSlot, access = { sectional: true, full: true }, cbt = false }: DashboardInput) {
   const stages = { pass: exam.passT, average: STAGES.average, target: exam.targetT };
   const daysLeft = exam.examDate ? daysUntil(exam.examDate, today) : null;
 
@@ -315,7 +317,7 @@ export function DashboardView({ profile, now, today, notices, papers, hidden, pr
         </section>
 
         {/* The door to the CBT-2 practice section, once the section is switched on. */}
-        {LAUNCH.cbt && <CbtCard />}
+        {(LAUNCH.cbt || cbt) && <CbtCard />}
 
         {/* ---------------------------- Today's plan ---------------------------- */}
         <section className={`${CARD} mt-4 p-4 sm:p-5`} id="plan">

@@ -5,6 +5,7 @@ import { STUDENTS_MIN } from "@/lib/cbt/rules";
 import { attemptsOf, holdsPackage, listPublishedTests, stillRunning, studentCounts, type CbtAttemptSummary } from "@/lib/cbt/store";
 import type { CbtListItem, CbtTest } from "@/lib/cbt/types";
 import { accessFor } from "@/lib/packages";
+import { cbtIn, studentScope } from "@/lib/series/student";
 import { photoUrlOf } from "@/lib/photo";
 
 export const metadata: Metadata = {
@@ -22,8 +23,15 @@ export default async function CbtListPage() {
 
   // The tests come from the shared cache. With none published there is
   // nothing to ask the database about, and the view says so.
-  const tests = await listPublishedTests();
-  if (tests.length === 0) return <CbtListView student={student} items={[]} />;
+  const published = await listPublishedTests();
+  // Where the student pages read the test series: the tests placed in the
+  // CBT series this student may enter, named and ordered as there.
+  const scope = await studentScope(profile);
+  const inSeries = scope?.cbt ? await cbtIn(scope, scope.cbt, published) : null;
+  const heading = scope?.cbt ? { title: scope.cbt.name, hindi: scope.cbt.nameHi } : undefined;
+  const tests = scope ? (inSeries?.rows ?? []).map((r) => r.test) : published;
+  if (tests.length === 0) return <CbtListView student={student} items={[]} heading={heading} soon={inSeries?.soon} />;
+  const doors = new Map((inSeries?.rows ?? []).map((r) => [r.test.id, r]));
 
   // Side by side: this student's attempts (one read), the count of students
   // on each test (cached), and, only when a paid test is listed, what the
@@ -31,19 +39,20 @@ export default async function CbtListPage() {
   const [attempts, counts, access] = await Promise.all([
     attemptsOf(profile.id),
     studentCounts(),
-    tests.some((t) => t.access === "paid") ? accessFor(profile.id, profile.role) : null,
+    !scope && tests.some((t) => t.access === "paid") ? accessFor(profile.id, profile.role) : null,
   ]);
   const paidOpen = access !== null && holdsPackage(access);
 
-  const items = tests.map((test) =>
-    cardOf(
+  const items = tests.map((test) => {
+    const card = cardOf(
       test,
       attempts.filter((a) => a.testId === test.id),
-      test.access === "paid" && !paidOpen,
+      scope ? doors.get(test.id)?.door === "locked" : test.access === "paid" && !paidOpen,
       counts[test.id] ?? 0,
-    ),
-  );
-  return <CbtListView student={student} items={items} />;
+    );
+    return scope ? { ...card, offer: inSeries?.offers.get(test.id) ?? null, fresh: doors.get(test.id)?.isNew ?? false } : card;
+  });
+  return <CbtListView student={student} items={items} heading={heading} soon={inSeries?.soon} />;
 }
 
 /** One test's card: the test, and this student's attempts at it (newest first) summed up. */

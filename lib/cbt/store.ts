@@ -2,6 +2,7 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import type { Profile } from "@/lib/auth";
 import { accessFor, type Access } from "@/lib/packages";
+import { gateOf, studentScope } from "@/lib/series/student";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ATTEMPT_COLUMNS, TEST_COLUMNS, toAttempt, toTest, type AttemptRow, type TestRow } from "./rows";
 import { CBT_TAG, GRACE_SEC, MAX_ATTEMPTS, RANK_MIN } from "./rules";
@@ -435,7 +436,11 @@ export function holdsPackage(access: Access): boolean {
  * signed-in student and costs no read; a paid one is open to a student
  * holding any package, which is one read of what they hold.
  */
-export async function mayOpen(test: Pick<CbtTest, "access">, profile: Pick<Profile, "id" | "role">): Promise<boolean> {
+export async function mayOpen(test: Pick<CbtTest, "access" | "id">, profile: Pick<Profile, "id" | "role">): Promise<boolean> {
+  // Where the student pages read the test series, a test opens by where it
+  // is placed: free there, or in a section a package of theirs opens.
+  const scope = await studentScope(profile);
+  if (scope) return (await gateOf(scope, "cbt", test.id)).open;
   if (test.access !== "paid") return true;
   return holdsPackage(await accessFor(profile.id, profile.role));
 }

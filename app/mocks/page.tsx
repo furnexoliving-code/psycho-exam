@@ -5,6 +5,8 @@ import { photoUrlOf } from "@/lib/photo";
 import { examSettings } from "@/lib/settings";
 import { currentMockStep, listPublishedMocks, mockResultsFor, mockSizes, mockStatus, scoreOutOf30 } from "@/lib/wt/mock";
 import { accessFor, canSitMock } from "@/lib/packages";
+import { mayTake } from "@/lib/series/rules";
+import { mocksIn, studentScope } from "@/lib/series/student";
 
 export default async function MocksPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   if (!isConfigured()) redirect("/dashboard");
@@ -13,13 +15,20 @@ export default async function MocksPage({ searchParams }: { searchParams: Promis
   const { show } = await searchParams;
   const filter = ["open", "upcoming", "done", "closed"].includes(show ?? "") ? (show as string) : "all";
 
-  const [mocks, results, inMock, exam, access] = await Promise.all([
+  // Where the student pages read the test series, the Full Mocks are the
+  // ones placed in this student's series, under their names and in their
+  // order there; otherwise the old way: every published mock, by the package.
+  const scope = await studentScope(profile);
+  const [published, results, inMock, exam, access] = await Promise.all([
     listPublishedMocks(),
     mockResultsFor(profile.id, 500),
     currentMockStep(profile.id),
     examSettings(),
-    accessFor(profile.id, profile.role),
+    scope ? null : accessFor(profile.id, profile.role),
   ]);
+  const inSeries = scope?.current ? await mocksIn(scope, scope.current, published) : null;
+  const doors = new Map((inSeries?.rows ?? []).map((r) => [r.test.id, r]));
+  const mocks = scope ? (inSeries?.rows ?? []).map((r) => r.test) : published;
   // Each mock's questions and minutes, for its line in the list.
   const sizes = await mockSizes(mocks);
 
@@ -36,10 +45,21 @@ export default async function MocksPage({ searchParams }: { searchParams: Promis
       latest: mine[0] ?? null,
       best,
       inProgress: inMock?.mock.id === mock.id,
-      inPackage: canSitMock(access, mock),
+      inPackage: scope ? mayTake(doors.get(mock.id)?.door ?? "hidden") : canSitMock(access!, mock),
       size: sizes.get(mock.id) ?? null,
+      ...(scope ? { offer: inSeries?.offers.get(mock.id) ?? null, fresh: doors.get(mock.id)?.isNew ?? false } : {}),
     };
   });
 
-  return <MocksView profile={{ full_name: profile.full_name, photoUrl: photoUrlOf(profile) }} cards={cards} passT={exam.passT} filter={filter} hasPackage={access.all || access.full.has("alp")} />;
+  return (
+    <MocksView
+      profile={{ full_name: profile.full_name, photoUrl: photoUrlOf(profile) }}
+      cards={cards}
+      passT={exam.passT}
+      filter={filter}
+      hasPackage={scope ? inSeries?.holds ?? false : access!.all || access!.full.has("alp")}
+      pack={scope ? inSeries?.offer ?? null : undefined}
+      soon={inSeries?.soon}
+    />
+  );
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AdminNotice } from "@/components/admin/AdminNotice";
-import { createSeriesAction, seriesCardAction } from "@/app/admin/(panel)/series/actions";
+import { createSeriesAction, seriesCardAction, studentPagesAction } from "@/app/admin/(panel)/series/actions";
 import type { SectionCount, SeriesCheck } from "@/lib/series/store";
 import { HOLDS_LABEL, type TestSeries } from "@/lib/series/types";
 import { ActForm, AskButton } from "./RowsForm";
@@ -16,6 +16,8 @@ export interface SeriesListData {
   check: SeriesCheck | null;
   /** False on a database that has the tables but not the newest functions. */
   canEdit: boolean;
+  /** How the student pages stand: reading the series (live), and whether this admin's own preview is on. */
+  pages: { live: boolean; preview: boolean };
   saved?: string;
   error?: string;
 }
@@ -61,6 +63,8 @@ export function SeriesListView({ d }: { d: SeriesListData }) {
         <Tile label="Full Mocks placed" value={t?.mocks ?? 0} />
         <Tile label="CBT tests placed" value={t?.cbt ?? 0} />
       </div>
+
+      <StudentPagesCard d={d} />
 
       {d.canEdit && (
         <details className={`${card} mt-4 open:pb-4`}>
@@ -155,8 +159,76 @@ export function SeriesListView({ d }: { d: SeriesListData }) {
         </details>
       )}
 
-      {d.check && <CheckCard check={d.check} />}
+      {d.check && !d.pages.live && <CheckCard check={d.check} />}
     </>
+  );
+}
+
+/**
+ * The one switch of this page: whether the student pages read the series
+ * set here, or still work the old way. With the admin's own preview first.
+ */
+function StudentPagesCard({ d }: { d: SeriesListData }) {
+  const { live, preview } = d.pages;
+  const differs = (d.check?.differs ?? []).filter((x) => x.count > 0);
+  const changes = differs.reduce((n, x) => n + x.count, 0);
+  return (
+    <section className={`${card} mt-4 overflow-hidden`} aria-labelledby="student-pages">
+      <div className={`h-1 ${live ? "bg-green-500" : "bg-[#ff9933]"}`} aria-hidden="true" />
+      <div className="flex flex-wrap items-start gap-x-5 gap-y-3 px-4 py-3.5">
+        <div className="min-w-0 flex-1 basis-80">
+          <h2 id="student-pages" className="flex flex-wrap items-center gap-2 text-[15px] font-extrabold tracking-tight text-gray-900">
+            <span aria-hidden="true">🎓</span> Student pages
+            <Chip tone={live ? "green" : "amber"}>{live ? "Reading the series" : "Old way"}</Chip>
+            {preview && !live && <Chip tone="navy">Preview on for you</Chip>}
+          </h2>
+          {live ? (
+            <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-gray-600">
+              Students see the test series as set here: each live series with its own names, order, opening days and free tests, and a lock that names the package that opens it. A change made here reaches them at once.
+            </p>
+          ) : (
+            <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-gray-600">
+              Students still see the pages the old way: every published paper and Full Mock, opened by the kind of package. Names, order, opening days, free papers and new series set here are not shown to them yet. Look at the pages
+              yourself first, then move everyone. You can go back at any time; nothing is deleted either way.
+            </p>
+          )}
+          {!live && d.check && (
+            <p className={`mt-1.5 text-[12.5px] font-semibold ${changes === 0 ? "text-green-800" : "text-amber-900"}`}>
+              {changes === 0 ? "✓ Nothing changes for today's students on the day you move: the series match the old pages." : `${differs.length === 1 ? "1 kind of thing" : `${differs.length} kinds of things`} will change for students when you move. The list is at the bottom of this page.`}
+            </p>
+          )}
+        </div>
+        {d.canEdit ? (
+          <ActForm action={studentPagesAction} className="flex flex-wrap items-center gap-2">
+            {!live && (
+              <button type="submit" name="do" value="preview" className={btn} title="Opens the student dashboard reading the series, on this browser alone, for 8 hours">
+                👁 See it yourself first
+              </button>
+            )}
+            {!live && preview && (
+              <button type="submit" name="do" value="preview-off" className={btn}>
+                Stop my preview
+              </button>
+            )}
+            {live ? (
+              <AskButton value="back" ask="Show students the old pages again? The series, their tests and packages all stay as they are; only what the student pages read changes." className={btn}>
+                Go back to the old way
+              </AskButton>
+            ) : (
+              <AskButton
+                value="live"
+                ask={changes === 0 ? "Move every student's pages to the test series now? Nothing changes for today's students, and you can go back at any time." : "Move every student's pages to the test series now? The differences listed at the bottom of the page reach students at once. You can go back at any time."}
+                className={btnPrimary}
+              >
+                Move students to the series
+              </AskButton>
+            )}
+          </ActForm>
+        ) : (
+          <p className="max-w-xs text-[12px] text-gray-500">Run supabase/series.sql again to use this switch.</p>
+        )}
+      </div>
+    </section>
   );
 }
 

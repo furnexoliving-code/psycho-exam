@@ -38,6 +38,10 @@ export interface StudentDetail {
   note: string;
   /** Stamped by a sign-in since the one-device rule came in. */
   hasDevice: boolean;
+  /** The test series they said they are preparing for, by name; empty when they were not asked or did not say. */
+  preparing?: string[];
+  /** Their trade, when they gave one. */
+  trade?: string;
   now: number;
   progress: BatteryProgress[];
   attempts: AttemptRow[];
@@ -107,6 +111,12 @@ export function StudentDetailView({
             <Row label="Registered">{formatDateTime(s.createdAt)}</Row>
             <Row label="Last seen">{s.lastSeenAt ? formatDateTime(s.lastSeenAt) : "Never"}</Row>
             <Row label="Valid till">{s.validUntil ? `${formatDate(s.validUntil)}${validIn !== null ? (validIn >= 0 ? ` · ${validIn} days left` : ` · ${-validIn} days ago`) : ""}` : "No end date"}</Row>
+            {(s.preparing ?? []).length > 0 && (
+              <Row label="Preparing for">
+                {(s.preparing ?? []).join(", ")}
+                {s.trade ? ` · trade: ${s.trade}` : ""}
+              </Row>
+            )}
             <Row label="Batteries passed">
               {passed} of {s.progress.length} at T-Score {s.stages.pass}+
             </Row>

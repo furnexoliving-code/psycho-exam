@@ -4,11 +4,13 @@ import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signUp, type SignUpResult } from "./actions";
 import type { OtpChannel } from "@/lib/otp";
+import type { PrepChoice } from "@/lib/series/student";
+import { PrepFields } from "@/components/PrepFields";
 
 const field = "w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-[15.5px] text-slate-900 placeholder:text-slate-400 focus:border-brand-royal focus:outline-none focus:ring-2 focus:ring-brand-royal/25";
 const label = "mb-1.5 block text-[13.5px] font-bold text-slate-800";
 
-export function SignUpForm({ next, channels = [] }: { next: string; channels?: OtpChannel[] }) {
+export function SignUpForm({ next, channels = [], prep = [] }: { next: string; channels?: OtpChannel[]; prep?: PrepChoice[] }) {
   const router = useRouter();
   const [state, formAction, pending] = useActionState<SignUpResult | null, FormData>(signUp, null);
   // Held here, not in the fields alone: the form is sent twice when a
@@ -63,6 +65,9 @@ export function SignUpForm({ next, channels = [] }: { next: string; channels?: O
           <input name="confirm" value={v.confirm} onChange={set("confirm")} type="password" autoComplete="new-password" required minLength={6} className={field} />
         </label>
       </div>
+
+      {/* Asked once there is more than one test series to choose from. */}
+      {prep.length > 0 && <PrepFields choices={prep} required />}
 
       {askOtp && (
         <div className="rounded-xl border border-brand-royal/30 bg-brand-mist p-4">

@@ -1,3 +1,4 @@
+import { seriesSettings } from "@/lib/settings";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { indianLocalInput } from "@/lib/format-time";
@@ -9,6 +10,7 @@ import type { TestKind, TestSeries } from "@/lib/series/types";
 import { SeriesPageView, type SeriesPageData, type SeriesTab } from "@/components/admin/series/SeriesPageView";
 import type { TestRow, TestsTabData } from "@/components/admin/series/TestsTab";
 import { SetupNotice } from "@/components/admin/series/ui";
+import { preparingCount } from "@/app/admin/(panel)/students/list";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +23,7 @@ type Search = { tab?: string; sec?: string; q?: string; battery?: string; page?:
 export default async function SeriesPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Search> }) {
   const [{ slug }, search] = await Promise.all([params, searchParams]);
   await requireAdmin(`/admin/series/${slug}`);
-  const [tree, counts, ticks, packages, version] = await Promise.all([loadSeriesTree(), sectionCounts(), loadPackageSections(), listAllPackages(), seriesVersion()]);
+  const [tree, counts, ticks, packages, version, pages] = await Promise.all([loadSeriesTree(), sectionCounts(), loadPackageSections(), listAllPackages(), seriesVersion(), seriesSettings()]);
   if (!tree || !counts || !ticks) {
     return (
       <>
@@ -34,10 +36,11 @@ export default async function SeriesPage({ params, searchParams }: { params: Pro
   if (!series) notFound();
 
   const tab: SeriesTab = TABS.includes(search.tab as SeriesTab) ? (search.tab as SeriesTab) : "tests";
-  const d: SeriesPageData = { series, tree, counts, packages, ticks, canEdit: (version ?? 0) >= SERIES_VERSION, tab, saved: search.saved, error: search.error, openPackage: search.open };
+  const d: SeriesPageData = { series, tree, counts, packages, ticks, canEdit: (version ?? 0) >= SERIES_VERSION, studentsLive: pages.students, tab, saved: search.saved, error: search.error, openPackage: search.open };
 
   if (tab === "tests") d.tests = await testsOf(series, search, packages, ticks);
   if (tab === "packages" || tab === "students") d.holders = await packageHolders(packages.filter((p) => p.exam === series.slug).map((p) => p.id));
+  if (tab === "students") d.preparing = await preparingCount(series.slug);
   if (tab === "settings") {
     d.checklist = liveChecklist({
       series,

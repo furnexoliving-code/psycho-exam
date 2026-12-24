@@ -3,7 +3,7 @@ import { cbtChanged } from "@/lib/cbt/cache";
 import { CATEGORIES, categoryTitle, testNameOf } from "@/lib/wt/categories";
 import { listMocksForAdmin, mocksChanged } from "@/lib/wt/mock";
 import { packagesChanged } from "@/lib/packages";
-import { SERIES_RUN_AGAIN, seriesChanged } from "./store";
+import { SERIES_RUN_AGAIN, readPlacements, seriesChanged } from "./store";
 import type { Placement, SeriesAudience, SeriesKind, SeriesStatus, TestKind, TestSeries } from "./types";
 
 /**
@@ -30,59 +30,14 @@ async function call<T>(fn: string, args: Record<string, unknown> = {}): Promise<
 // Reads
 // ---------------------------------------------------------------------------
 
-interface PlacementRow {
-  id: string;
-  section_id: string;
-  paper_id: string | null;
-  mock_id: string | null;
-  cbt_id: string | null;
-  title: string | null;
-  title_hi: string | null;
-  position: number;
-  is_free: boolean;
-  opens_at: string | null;
-  created_at: string;
-}
-
-const PLACEMENT_COLUMNS = "id, section_id, paper_id, mock_id, cbt_id, title, title_hi, position, is_free, opens_at, created_at";
-
-function toPlacement(r: PlacementRow): Placement {
-  const kind: TestKind = r.paper_id ? "paper" : r.mock_id ? "mock" : "cbt";
-  return {
-    id: r.id,
-    sectionId: r.section_id,
-    kind,
-    testId: (r.paper_id ?? r.mock_id ?? r.cbt_id) as string,
-    title: r.title ?? "",
-    titleHi: r.title_hi ?? "",
-    position: Number(r.position ?? 0),
-    isFree: r.is_free === true,
-    opensAt: r.opens_at,
-    createdAt: r.created_at,
-  };
-}
-
 /** A key that names a test across the three tables. */
 export function testKey(kind: TestKind, id: string): string {
   return `${kind}:${id}`;
 }
 
-/** Every placement, in the order of its section; a thousand rows a read. */
-async function readPlacements(sectionId?: string): Promise<Placement[]> {
-  const supabase = createAdminClient();
-  const all: Placement[] = [];
-  for (let from = 0; ; from += 1000) {
-    const base = supabase.from("section_tests").select(PLACEMENT_COLUMNS);
-    const { data, error } = await (sectionId ? base.eq("section_id", sectionId) : base).order("section_id").order("position").order("created_at").order("id").range(from, from + 999);
-    if (error) throw fail(error);
-    for (const r of data as PlacementRow[]) all.push(toPlacement(r));
-    if (data.length < 1000) return all;
-  }
-}
-
 /** The tests placed in one section, in order. */
 export function loadPlacements(sectionId: string): Promise<Placement[]> {
-  return readPlacements(sectionId);
+  return readPlacements({ sectionIds: [sectionId] });
 }
 
 /** Where a test is placed. */

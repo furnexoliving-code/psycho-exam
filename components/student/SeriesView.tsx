@@ -24,6 +24,19 @@ export interface SeriesInput {
   /** The other series of the same battery, for moving sideways. */
   siblings: { name: string; slug: string }[];
   stages: { pass: number; average: number; target: number };
+  /**
+   * Where the pages read the test series, what the series says of each
+   * paper, by paper id: free there, newly placed, or locked for this
+   * student with the package that opens it.
+   */
+  marks?: Map<string, PaperMark>;
+}
+
+export interface PaperMark {
+  free: boolean;
+  fresh: boolean;
+  locked: boolean;
+  offer: { name: string; price: string; href: string } | null;
 }
 
 /** The names of the four middle columns, said once for the table's head row and for the cards. */
@@ -44,7 +57,7 @@ const RESULT = `${BTN_LINE} flex-1 lg:min-h-0 lg:flex-none lg:rounded-none lg:bo
 /** A link of the trail in the band. The padding gives a thumb 44 px to land on without making the line taller. */
 const CRUMB = "py-4 underline decoration-brand-gold/40 underline-offset-4 hover:text-white hover:decoration-white";
 
-export function SeriesView({ profile, series, allowances, stats, siblings, stages }: SeriesInput) {
+export function SeriesView({ profile, series, allowances, stats, siblings, stages, marks }: SeriesInput) {
   const battery = BATTERIES.find((b) => b.id === series.battery);
   const sat = series.papers.filter((p) => (stats.get(p.id)?.sat ?? 0) > 0).length;
 
@@ -124,6 +137,7 @@ export function SeriesView({ profile, series, allowances, stats, siblings, stage
                 const st = stats.get(p.id);
                 const al = allowances.get(p.slug);
                 const done = (st?.sat ?? 0) > 0;
+                const mark = marks?.get(p.id);
                 return (
                   <tr key={p.id} className="grid grid-cols-2 grid-rows-[auto_auto_auto_1fr] gap-2 rounded-2xl border border-brand-line bg-white p-3.5 shadow-soft lg:table-row lg:rounded-none lg:border-x-0 lg:border-b-0 lg:shadow-none">
                     <td className="hidden px-4 py-3.5 tabular-nums text-gray-500 lg:table-cell">{i + 1}</td>
@@ -132,7 +146,11 @@ export function SeriesView({ profile, series, allowances, stats, siblings, stage
                         {/* The row's number, which the table keeps in a column of its own. */}
                         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-mist text-[12px] font-extrabold tabular-nums text-brand-navy ring-1 ring-brand-line lg:hidden">{i + 1}</span>
                         <div className="min-w-0">
-                          <div className="text-[15px] font-extrabold leading-snug text-brand-ink lg:text-[13.5px] lg:font-bold">{p.displayName}</div>
+                          <div className="text-[15px] font-extrabold leading-snug text-brand-ink lg:text-[13.5px] lg:font-bold">
+                            {p.displayName}
+                            {mark?.free && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 align-middle text-[10.5px] font-extrabold uppercase tracking-wide text-emerald-800">Free</span>}
+                            {mark?.fresh && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 align-middle text-[10.5px] font-extrabold uppercase tracking-wide text-amber-800">New</span>}
+                          </div>
                           {st?.lastAt && <div className="text-[12px] text-gray-500">last attempted {formatDayMonth(st.lastAt)}</div>}
                         </div>
                       </div>
@@ -169,7 +187,14 @@ export function SeriesView({ profile, series, allowances, stats, siblings, stage
                     </td>
                     {/* On the card's floor, so two cards side by side line their buttons up. */}
                     <td className="col-span-2 self-end lg:px-4 lg:py-3.5">
-                      {al?.exhausted ? (
+                      {mark?.locked ? (
+                        <span className={ACTIONS}>
+                          <Link href={mark.offer?.href ?? "/packages"} className={`${BTN_LINE} flex-1 lg:flex-none`} title="This paper opens with a package">
+                            <span aria-hidden="true">🔒</span> {mark.offer ? `${mark.offer.name} · ${mark.offer.price}` : "In a package"}
+                          </Link>
+                          {done && <Link href={`/test/${p.slug}/result`} className={RESULT}>Result →</Link>}
+                        </span>
+                      ) : al?.exhausted ? (
                         <span className={ACTIONS}>
                           <Pill tone="gray">
                             <span aria-hidden="true">🏁</span> All attempts used

@@ -7,7 +7,8 @@ import { RowForm } from "@/components/admin/RowForm";
 import { PendingButton } from "@/components/admin/PendingButton";
 import { Admissions } from "./Admissions";
 import { BulkGrant } from "./BulkGrant";
-import { exportHref, filterOf, listHref, loadStudents, type Held, type ListFilter } from "./list";
+import { exportHref, filterOf, listHref, loadStudents, wantedSeries, type Held, type ListFilter } from "./list";
+import { seriesTree } from "@/lib/series/store";
 import { defaultPackage, listPackages, studentsWithoutPackage } from "@/lib/packages";
 
 /** Forty seconds for this page's actions, as the admin layout allows; the default is fifteen. */
@@ -53,8 +54,11 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const studentName = new Map((recentProfiles ?? []).map((s) => [s.id, s.full_name || "Unnamed"]));
 
   const pkgName = new Map(packages.map((p) => [p.slug, p.name]));
+  // A list opened from a test series: those who said they are preparing for it and hold no package of it.
+  const want = wantedSeries(filter);
+  const wantName = want ? ((await seriesTree().catch(() => null))?.find((s) => s.slug === want)?.name ?? want) : "";
   const filterLabel = [
-    filter.pkg === "none" ? "no package" : filter.pkg === "self" ? "self sign-ups" : filter.pkg ? (pkgName.get(filter.pkg) ?? filter.pkg) : "all students",
+    filter.pkg === "none" ? "no package" : filter.pkg === "self" ? "self sign-ups" : want ? `preparing for ${wantName}, without a package of it` : filter.pkg ? (pkgName.get(filter.pkg) ?? filter.pkg) : "all students",
     filter.quietDays ? `quiet ${filter.quietDays} days` : "",
     filter.q ? `search "${filter.q}"` : "",
   ]

@@ -8,7 +8,7 @@ import { BTN_NAVY } from "@/components/student/ui";
  * SaveForm is shared with the admin panel, so the line it prints after a
  * save is dressed from here, as a soft green or red note, and not inside it.
  */
-const SAVED_NOTE =
+export const SAVED_NOTE =
   "[&>div:last-child>span]:rounded-xl [&>div:last-child>span]:px-3 [&>div:last-child>span]:py-2 [&>div:last-child>span:not([role])]:bg-emerald-50 [&>div:last-child>span[role=alert]]:bg-rose-50";
 
 /** The student's own name, as the results and the exam header show it. */

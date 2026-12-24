@@ -23,6 +23,9 @@ export interface MockCard {
   inProgress: boolean;
   /** False when the student's packages do not cover this mock (and it is not the free one). */
   inPackage: boolean;
+  /** Where the pages read the test series: the package that opens this mock while it is locked (null: none on sale), and whether it was placed lately. */
+  offer?: { name: string; price: string; href: string } | null;
+  fresh?: boolean;
   /** The mock's questions together and the whole sitting's minutes; null when not known. */
   size?: MockSize | null;
 }
@@ -35,6 +38,14 @@ export interface MocksInput {
   filter: string;
   /** True when a package covers the Full Mocks; false shows the way to buy one. */
   hasPackage?: boolean;
+  /**
+   * Where the pages read the test series: the package that opens the Full
+   * Mocks still locked (null: none on sale). Left out, the page speaks of
+   * the Full Mock package as it always has.
+   */
+  pack?: { name: string; price: string; href: string } | null;
+  /** Full Mocks placed in the series that open on a day still to come. */
+  soon?: { name: string; opensAt: string }[];
 }
 
 const GROUPS: { id: string; emoji: string; label: string; hindi: string; pick: (c: MockCard) => boolean }[] = [
@@ -56,7 +67,7 @@ const GROUPS: { id: string; emoji: string; label: string; hindi: string; pick: (
 const BESIDE = "max-lg:col-start-3 max-lg:row-start-1 max-lg:self-center";
 const UNDER = "max-lg:col-span-2 max-lg:col-start-2";
 
-export function MocksView({ profile, cards, passT, filter, hasPackage = true }: MocksInput) {
+export function MocksView({ profile, cards, passT, filter, hasPackage = true, pack, soon = [] }: MocksInput) {
   const inProgress = cards.find((c) => c.inProgress) ?? null;
   // The free mock has a card of its own at the top; the lists hold the rest.
   const free = cards.find((c) => c.mock.isFree && c.status === "live") ?? null;
@@ -108,16 +119,42 @@ export function MocksView({ profile, cards, passT, filter, hasPackage = true }: 
                 🔒
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-[14.5px] font-bold leading-snug text-amber-900">{free ? "The other Full Mocks are in the Full Mock package." : "Full Mocks are in the Full Mock package. Ask at the institute to add it."}</p>
+                <p className="text-[14.5px] font-bold leading-snug text-amber-900">
+                  {pack === undefined
+                    ? free
+                      ? "The other Full Mocks are in the Full Mock package."
+                      : "Full Mocks are in the Full Mock package. Ask at the institute to add it."
+                    : pack
+                      ? `${free ? "The other Full Mocks open" : "Full Mocks open"} with ${pack.name} (${pack.price}).`
+                      : `${free ? "The other Full Mocks open" : "Full Mocks open"} with a package. Ask at the institute to add it.`}
+                </p>
                 <p className="mt-0.5 text-[13px] text-amber-800" lang="hi">
-                  {free ? "बाकी फुल मॉक टेस्ट फुल मॉक पैकेज में हैं।" : "फुल मॉक टेस्ट फुल मॉक पैकेज में हैं। संस्थान से पूछें।"}
+                  {pack === undefined
+                    ? free
+                      ? "बाकी फुल मॉक टेस्ट फुल मॉक पैकेज में हैं।"
+                      : "फुल मॉक टेस्ट फुल मॉक पैकेज में हैं। संस्थान से पूछें।"
+                    : free
+                      ? "बाकी फुल मॉक टेस्ट पैकेज के साथ खुलते हैं।"
+                      : "फुल मॉक टेस्ट पैकेज के साथ खुलते हैं। संस्थान से पूछें।"}
                 </p>
               </div>
             </div>
-            <Link href="/packages#full" className={BTN_NAVY}>
+            <Link href={pack === undefined ? "/packages#full" : pack?.href ?? "/packages"} className={BTN_NAVY}>
               See packages →
             </Link>
           </div>
+        )}
+        {soon.length > 0 && (
+          <p className="mt-3 rounded-2xl border border-brand-line bg-brand-mist px-4 py-3 text-[13px] text-gray-700">
+            <span aria-hidden="true">🗓️</span> <b className="text-brand-ink">Opening soon:</b>{" "}
+            {soon.slice(0, 4).map((x, i) => (
+              <span key={`${x.name}:${x.opensAt}`}>
+                {i > 0 && " · "}
+                {x.name} <span className="text-gray-500">({new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(x.opensAt))})</span>
+              </span>
+            ))}
+            {soon.length > 4 && ` · and ${soon.length - 4} more`}
+          </p>
         )}
 
         {cards.length === 0 && <EmptyState emoji="🗓️" title="Full Mocks will appear here when the institute opens them." />}
@@ -252,7 +289,7 @@ function FreeMockCard({ card, passT, quiet }: { card: MockCard; passT: number; q
 }
 
 function MockRow({ card, passT }: { card: MockCard; passT: number }) {
-  const { mock, status, latest, best, used, inProgress, inPackage, size } = card;
+  const { mock, status, latest, best, used, inProgress, inPackage, size, offer, fresh } = card;
   const out30 = latest ? scoreOutOf30(latest.tests) : null;
   const bestOut = best ? scoreOutOf30(best.tests) : null;
   const left = mock.maxAttempts === null ? null : Math.max(0, mock.maxAttempts - used);
@@ -263,6 +300,7 @@ function MockRow({ card, passT }: { card: MockCard; passT: number }) {
       <div className="min-w-0 max-lg:contents">
         <Link href={`/mock/${mock.slug}`} className="block text-[15px] font-bold leading-snug text-brand-ink [overflow-wrap:anywhere] hover:text-brand-royal hover:underline max-lg:flex max-lg:min-h-[44px] max-lg:flex-wrap max-lg:items-center max-lg:gap-x-2">
           {mock.name}
+          {fresh && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 align-middle text-[10.5px] font-extrabold uppercase tracking-wide text-amber-800">New</span>}
           {mock.isFree && (
             <Pill tone="green" className="uppercase lg:ml-2 lg:align-middle">
               <span aria-hidden="true">🎁</span> Free
@@ -329,8 +367,8 @@ function MockRow({ card, passT }: { card: MockCard; passT: number }) {
             </span>
           </span>
         ) : status === "live" && !inPackage ? (
-          <Link href="/packages#full" className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-amber-50 px-3 text-[12.5px] font-bold text-amber-800 ring-1 ring-inset ring-amber-200 transition hover:bg-amber-100 max-lg:justify-self-start ${UNDER}`}>
-            <span aria-hidden="true">🔒</span> In the Full Mock package
+          <Link href={offer === undefined ? "/packages#full" : offer?.href ?? "/packages"} className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-amber-50 px-3 text-[12.5px] font-bold text-amber-800 ring-1 ring-inset ring-amber-200 transition hover:bg-amber-100 max-lg:justify-self-start ${UNDER}`}>
+            <span aria-hidden="true">🔒</span> {offer === undefined ? "In the Full Mock package" : offer ? `In ${offer.name} · ${offer.price}` : "In a package"}
           </Link>
         ) : status === "live" ? (
           <Link href={`/mock/${mock.slug}`} className={`${BTN_NAVY} ${BESIDE}`}>

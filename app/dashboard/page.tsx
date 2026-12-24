@@ -13,6 +13,7 @@ import { allowancesFromRows } from "@/lib/wt/attempts";
 import { batteryProgressWithAttempts } from "@/lib/wt/progress";
 import { currentMockStep, listPublishedMocks, mockLeaderboard, mockResultsFor } from "@/lib/wt/mock";
 import { accessFor, canPractice } from "@/lib/packages";
+import { mocksIn, papersIn, studentScope } from "@/lib/series/student";
 
 export default async function DashboardPage() {
   if (!isConfigured()) {
@@ -41,8 +42,8 @@ export default async function DashboardPage() {
   // mocks finished today are counted from the results already in hand.
   // The leaderboard streams in on its own after the page, under the
   // Suspense boundary.
-  const allPapers = await listPublishedPapers();
-  const [hidden, { progress, attempts }, mocks, mockResults, inMock, exam, allNotices, access] = await Promise.all([
+  const [allPapers, scope] = await Promise.all([listPublishedPapers(), studentScope(profile)]);
+  const [hidden, { progress, attempts }, publishedMocks, mockResults, inMock, exam, allNotices, access] = await Promise.all([
     hiddenBatteries(),
     batteryProgressWithAttempts(profile.id),
     listPublishedMocks(),
@@ -50,14 +51,20 @@ export default async function DashboardPage() {
     currentMockStep(profile.id),
     examSettings(),
     listNotices(),
-    accessFor(profile.id, profile.role),
+    scope ? null : accessFor(profile.id, profile.role),
   ]);
   const allowances = allowancesFromRows(allPapers, attempts);
   const mocksToday = mockResults.filter((r) => Date.parse(r.submittedAt) >= Date.parse(dayStart)).length;
   // Papers of a battery the admin has not opened yet are not on offer, and
   // none are without the sectional package.
-  const practice = canPractice(access, "alp");
-  const papers = practice ? allPapers.filter((p) => openToStudents(p.category, hidden)) : [];
+  const onOffer = allPapers.filter((p) => openToStudents(p.category, hidden));
+  // Where the student pages read the test series: the papers and Full Mocks
+  // of this student's series, and the ones among them they may sit.
+  const [seriesPapers, seriesMocks] = scope?.current ? await Promise.all([papersIn(scope, scope.current, onOffer, now), mocksIn(scope, scope.current, publishedMocks, now)]) : [null, null];
+  const practice = scope ? (seriesPapers !== null && (seriesPapers.holds || seriesPapers.takeable.length > 0)) : canPractice(access!, "alp");
+  const papers = scope ? (seriesPapers?.takeable ?? []) : practice ? onOffer : [];
+  const mocks = scope ? (seriesMocks?.rows ?? []).map((r) => r.test) : publishedMocks;
+  const full = scope ? seriesMocks?.holds ?? false : access!.all || access!.full.has("alp");
   const newest = mockResults[0] ?? null;
 
   return (
@@ -82,7 +89,8 @@ export default async function DashboardPage() {
           </Suspense>
         ) : null
       }
-      access={{ sectional: practice, full: access.all || access.full.has("alp") }}
+      access={{ sectional: practice, full }}
+      cbt={scope?.cbt?.status === "live"}
     />
   );
 }

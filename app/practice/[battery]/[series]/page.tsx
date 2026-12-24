@@ -11,6 +11,7 @@ import { STAGES } from "@/lib/wt/plan";
 import { findSeries, groupPapers } from "@/lib/wt/series";
 import { hiddenBatteries, openToStudents } from "@/lib/wt/visibility";
 import { accessFor, canPractice } from "@/lib/packages";
+import { papersIn, studentScope } from "@/lib/series/student";
 
 export default async function SeriesPage({ params }: { params: Promise<{ battery: string; series: string }> }) {
   if (!isConfigured()) redirect("/dashboard");
@@ -19,10 +20,15 @@ export default async function SeriesPage({ params }: { params: Promise<{ battery
   const profile = await requireUser(`/practice/${rawBattery}/${slug}`);
   if (profile.role !== "student" && profile.role !== "admin") redirect(panelHome(profile.role));
 
-  const [allPapers, hidden, access] = await Promise.all([listPublishedPapers(), hiddenBatteries(), accessFor(profile.id, profile.role)]);
-  if (!canPractice(access, "alp")) redirect("/practice");
+  const scope = await studentScope(profile);
+  const [allPapers, hidden, access] = await Promise.all([listPublishedPapers(), hiddenBatteries(), scope ? null : accessFor(profile.id, profile.role)]);
+  const onOffer = allPapers.filter((p) => openToStudents(p.category, hidden));
+  // Where the pages read the test series: the papers placed in this
+  // student's series. A paper still locked is listed with its lock.
+  const inSeries = scope?.current ? await papersIn(scope, scope.current, onOffer) : null;
+  if (scope ? !inSeries || (!inSeries.holds && inSeries.takeable.length === 0) : !canPractice(access!, "alp")) redirect("/practice");
   if (hidden.includes(battery)) notFound();
-  const papers = allPapers.filter((p) => openToStudents(p.category, hidden));
+  const papers = scope ? (inSeries?.rows ?? []).map((r) => r.test) : onOffer;
   const list = groupPapers(papers).get(battery) ?? [];
   const series = findSeries(list, slug);
   if (!series) notFound();
@@ -55,6 +61,7 @@ export default async function SeriesPage({ params }: { params: Promise<{ battery
       stats={stats}
       siblings={list.map((s) => ({ name: s.name, slug: s.slug }))}
       stages={{ pass: exam.passT, average: STAGES.average, target: exam.targetT }}
+      marks={inSeries ? new Map(inSeries.rows.map((r) => [r.test.id, { free: r.free, fresh: r.isNew, locked: r.door === "locked", offer: inSeries.offers.get(r.test.id) ?? null }])) : undefined}
     />
   );
 }

@@ -7,6 +7,7 @@ import { RANK_MIN } from "@/lib/cbt/rules";
 import { pick } from "@/lib/cbt/score";
 import { findPublishedTest, isUuid, latestFinishedAttempt, loadAttempt, loadKey, loadPaper, standingOf } from "@/lib/cbt/store";
 import type { CbtAttempt, CbtStanding } from "@/lib/cbt/types";
+import { gateOf, studentScope } from "@/lib/series/student";
 import { photoUrlOf } from "@/lib/photo";
 
 /** The window's title on a result: the test's name, then Result. */
@@ -34,9 +35,13 @@ export default async function CbtResultPage({
 }) {
   const [{ slug }, { a }] = await Promise.all([params, searchParams]);
   const profile = await requireUser(isUuid(a) ? `/cbt/${slug}/result?a=${a}` : `/cbt/${slug}/result`);
-  const test = await findPublishedTest(slug);
-  if (!test) notFound();
-  const door = `/cbt/${test.slug}`;
+  const own = await findPublishedTest(slug);
+  if (!own) notFound();
+  const door = `/cbt/${own.slug}`;
+  // Where the student pages read the test series, the test goes by its name in this student's series.
+  const scope = await studentScope(profile);
+  const gate = scope ? await gateOf(scope, "cbt", own.id) : null;
+  const test = gate?.title ? { ...own, titleEn: gate.title, titleHi: gate.titleHi ?? gate.title } : own;
 
   // The attempt the address names, or else the last one handed in. Both
   // are read with the account's id, so nobody opens another's result.

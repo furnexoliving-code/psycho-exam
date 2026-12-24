@@ -32,6 +32,10 @@ export interface Profile {
   photo_path: string | null;
   /** When the student was last on the portal, to the hour; null before the column existed. */
   last_seen_at: string | null;
+  /** The test series the student says they are preparing for, by slug; absent before the series SQL. */
+  prep_exams?: string[] | null;
+  /** Their trade, for CBT-2 Part B; absent before the series SQL. */
+  trade?: string | null;
 }
 
 /**

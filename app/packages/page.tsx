@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PublicShell } from "@/components/landing/PublicShell";
 import { PageHero } from "@/components/landing/PageHero";
+import { mocksIn, packageShelves, publicShelves, studentScope } from "@/lib/series/student";
 import { StudentHeader } from "@/components/StudentHeader";
 import { getProfile, isConfigured } from "@/lib/auth";
 import { photoUrlOf } from "@/lib/photo";
@@ -30,17 +31,40 @@ export const metadata: Metadata = {
 export default async function PackagesPage({ searchParams }: { searchParams: Promise<{ paid?: string; coupon?: string }> }) {
   const { paid, coupon: couponRaw } = await searchParams;
   const profile = isConfigured() ? await getProfile() : null;
-  const [packages, mocks, access] = await Promise.all([
+  const [alpPackages, mocks, mine] = await Promise.all([
     listPackages("alp"),
     isConfigured() ? listPublishedMocks().catch(() => []) : Promise.resolve([]),
     // A payment Razorpay took but the checkout could not confirm (a closed
     // tab, a refused capture call) is settled here first, so the student
     // sees the package they paid for rather than Buy again.
-    profile ? reconcilePendingOrders(profile.id).then(() => accessFor(profile.id, profile.role)) : Promise.resolve(null),
+    profile
+      ? reconcilePendingOrders(profile.id).then(async () => {
+          // Where the student pages read the test series, the packages are
+          // those of the series this student may enter; else the old way.
+          const scope = await studentScope(profile);
+          return { scope, access: scope ? null : await accessFor(profile.id, profile.role) };
+        })
+      : Promise.resolve(null),
   ]);
-  const freeMock = mocks.find((m) => m.isFree) ?? null;
+  const scope = mine?.scope ?? null;
+  // By series: for a student, the series they may enter; for a visitor, every live series open to all.
+  const shelved = scope ? await packageShelves(scope) : !profile && isConfigured() ? await publicShelves().catch(() => null) : null;
+  const packages = shelved ? shelved.shelves.flatMap((x) => x.packages) : alpPackages;
+  // The free Full Mock: by series, the one free for this student in their own series.
+  const seriesMocks = scope?.current ? await mocksIn(scope, scope.current, mocks) : null;
+  const freeMock = scope ? (seriesMocks?.rows.find((r) => r.free && (r.door === "free" || r.door === "open"))?.test ?? null) : (mocks.find((m) => m.isFree) ?? null);
   const online = await onlineBuyingFor(profile?.role ?? null);
-  const held = new Map((access?.enrollments ?? []).filter(enrollmentActive).map((e) => [e.package.id, e]));
+  const held = new Map((scope ? scope.enrollments : (mine?.access?.enrollments ?? [])).filter(enrollmentActive).map((e) => [e.package.id, e]));
+  // The opening words name the ALP series unless the page lists another, or several.
+  const head =
+    shelved && !(shelved.shelves.length === 1 && shelved.shelves[0].slug === "alp") && shelved.shelves.length > 0
+      ? {
+          eyebrow: shelved.shelves.length === 1 ? `${shelved.shelves[0].title} · Packages` : "Test series · Packages",
+          title: PACKAGES_HEAD.title,
+          lead: "Pick the package for your test series. Each one says which tests it opens.",
+          leadHi: "अपनी टेस्ट सीरीज़ का पैकेज चुनें। हर पैकेज में लिखा है कि वह कौन से टेस्ट खोलता है।",
+        }
+      : PACKAGES_HEAD;
 
   // A code typed on the page: the price it gives each package, or why not.
   let coupon: { code: string; message: string | null; prices: Map<string, { price: number; discount: number }> } | null = null;
@@ -66,6 +90,9 @@ export default async function PackagesPage({ searchParams }: { searchParams: Pro
       held={held}
       paid={Boolean(paid)}
       coupon={coupon}
+      shelves={shelved?.shelves}
+      opens={shelved?.opens}
+      head={head}
     />
   );
 
@@ -81,13 +108,13 @@ export default async function PackagesPage({ searchParams }: { searchParams: Pro
     <PublicShell tone="mist">
       <PageHero
         crumbs={[{ href: "/", label: "Home" }, { label: "Packages & prices" }]}
-        eyebrow={PACKAGES_HEAD.eyebrow}
-        title={PACKAGES_HEAD.title}
+        eyebrow={head.eyebrow}
+        title={head.title}
         lead={
           <>
-            {PACKAGES_HEAD.lead}
+            {head.lead}
             <span className="mt-1 block text-[14.5px] text-slate-300" lang="hi">
-              {PACKAGES_HEAD.leadHi}
+              {head.leadHi}
             </span>
           </>
         }

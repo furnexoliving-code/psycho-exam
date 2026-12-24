@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getProfile, isConfigured } from "@/lib/auth";
 import { SignUpForm } from "./SignUpForm";
 import { otpChannels } from "@/lib/otp";
+import { prepChoices } from "@/lib/series/student";
 import { AuthCard, AuthFrame } from "@/components/landing/AuthFrame";
 import { LAUNCH } from "@/lib/launch";
 import { CONTACT } from "@/lib/contact";
@@ -56,7 +57,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
               </a>
             </div>
           ) : isConfigured() ? (
-            <SignUpForm next={target} channels={await otpChannels()} />
+            <SignUpForm next={target} channels={await otpChannels()} prep={await prepChoices()} />
           ) : (
             <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[13.5px] text-amber-900">Sign-up is not configured yet.</p>
           )}

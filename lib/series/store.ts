@@ -1,6 +1,6 @@
 import { revalidateTag, unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { SeriesAudience, SeriesKind, SeriesSection, SeriesStatus, TestKind, TestSeries } from "./types";
+import type { Placement, SeriesAudience, SeriesKind, SeriesSection, SeriesStatus, TestKind, TestSeries } from "./types";
 
 /**
  * The series, their sections and what the packages open, read with the
@@ -13,6 +13,16 @@ export const SERIES_SETUP = "Run supabase/series.sql in the Supabase SQL editor 
 /** The version of supabase/series.sql the panel's pages need: series_version() in that file. */
 export const SERIES_VERSION = 2;
 export const SERIES_RUN_AGAIN = "Run supabase/series.sql in the Supabase SQL editor again: the panel needs its newest version";
+
+/**
+ * What the pages students open are filed under as well: a paper, a Full
+ * Mock, a CBT test or a package saved on its own page can move a placement
+ * or a tick through the database's triggers, so a change to any of them
+ * refreshes these reads at once. (The names are those of lib/wt/db.ts,
+ * lib/wt/mock.ts, lib/cbt/rules.ts and lib/packages.ts, written out here
+ * because those files read this one.)
+ */
+const STUDENT_TAGS = [SERIES_TAG, "papers", "mocks", "cbt", "packages"];
 
 /** Call after anything in the series tables changes. */
 export function seriesChanged(): void {
@@ -103,7 +113,7 @@ export async function seriesTree(): Promise<TestSeries[] | null> {
         return tree;
       },
       ["series-tree"],
-      { tags: [SERIES_TAG], revalidate: 300 },
+      { tags: STUDENT_TAGS, revalidate: 300 },
     )();
   } catch (e) {
     if (e instanceof Error && e.message === SERIES_SETUP) return null;
@@ -140,12 +150,83 @@ export async function packageSections(): Promise<Record<string, string[]> | null
         return map;
       },
       ["package-sections"],
-      { tags: [SERIES_TAG], revalidate: 300 },
+      { tags: STUDENT_TAGS, revalidate: 300 },
     )();
   } catch (e) {
     if (e instanceof Error && e.message === SERIES_SETUP) return null;
     throw e;
   }
+}
+
+interface PlacementRow {
+  id: string;
+  section_id: string;
+  paper_id: string | null;
+  mock_id: string | null;
+  cbt_id: string | null;
+  title: string | null;
+  title_hi: string | null;
+  position: number;
+  is_free: boolean;
+  opens_at: string | null;
+  created_at: string;
+}
+
+const PLACEMENT_COLUMNS = "id, section_id, paper_id, mock_id, cbt_id, title, title_hi, position, is_free, opens_at, created_at";
+const TEST_COLUMN: Record<TestKind, string> = { paper: "paper_id", mock: "mock_id", cbt: "cbt_id" };
+
+function toPlacement(r: PlacementRow): Placement {
+  const kind: TestKind = r.paper_id ? "paper" : r.mock_id ? "mock" : "cbt";
+  return {
+    id: r.id,
+    sectionId: r.section_id,
+    kind,
+    testId: (r.paper_id ?? r.mock_id ?? r.cbt_id) as string,
+    title: r.title ?? "",
+    titleHi: r.title_hi ?? "",
+    position: Number(r.position ?? 0),
+    isFree: r.is_free === true,
+    opensAt: r.opens_at,
+    createdAt: r.created_at,
+  };
+}
+
+/**
+ * Placements read now, in the order of their sections: all of them, those
+ * of some sections, or every place one test sits in. A thousand rows a read.
+ */
+export async function readPlacements(only: { sectionIds?: readonly string[]; test?: { kind: TestKind; id: string } } = {}): Promise<Placement[]> {
+  if (only.sectionIds && only.sectionIds.length === 0) return [];
+  const supabase = createAdminClient();
+  const all: Placement[] = [];
+  for (let from = 0; ; from += 1000) {
+    let q = supabase.from("section_tests").select(PLACEMENT_COLUMNS);
+    if (only.sectionIds) q = q.in("section_id", [...only.sectionIds]);
+    if (only.test) q = q.eq(TEST_COLUMN[only.test.kind], only.test.id);
+    const { data, error } = await q.order("section_id").order("position").order("created_at").order("id").range(from, from + 999);
+    if (error) {
+      if (["PGRST202", "42883"].includes(error.code ?? "") || /could not find the function/i.test(error.message ?? "")) throw new Error(SERIES_RUN_AGAIN);
+      throw new Error(error.message ?? "Could not read the tests of the series");
+    }
+    for (const r of data as PlacementRow[]) all.push(toPlacement(r));
+    if (data.length < 1000) return all;
+  }
+}
+
+/**
+ * The tests placed in one series, from the shared cache: for the pages
+ * students open. Kept a series at a time, so that hundreds of tests in many
+ * series never make one entry too large to keep.
+ */
+export async function seriesPlacements(series: Pick<TestSeries, "id" | "sections">): Promise<Placement[]> {
+  const sectionIds = series.sections.filter((s) => !s.archived).map((s) => s.id);
+  if (sectionIds.length === 0) return [];
+  return unstable_cache(() => readPlacements({ sectionIds }), ["series-placements", series.id, sectionIds.join(",")], { tags: STUDENT_TAGS, revalidate: 300 })();
+}
+
+/** Every place one test sits in, from the shared cache: for the door of a single test. */
+export async function testPlacements(kind: TestKind, id: string): Promise<Placement[]> {
+  return unstable_cache(() => readPlacements({ test: { kind, id } }), ["test-placements", kind, id], { tags: STUDENT_TAGS, revalidate: 300 })();
 }
 
 /** The version of supabase/series.sql the database has had; 1 for the first, null before any. */

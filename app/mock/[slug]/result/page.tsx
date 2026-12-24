@@ -10,6 +10,7 @@ import { latestMockResult, loadMock, mockLeaderboard, mockMinutes, mockStanding 
 import { MockScorecard } from "@/components/MockScorecard";
 import { ScorecardOffer } from "@/components/ScorecardOffer";
 import { accessFor, canPractice, listPackages } from "@/lib/packages";
+import { papersIn, studentScope } from "@/lib/series/student";
 import { listPublishedPapers } from "@/lib/wt/db";
 import { batteryOf } from "@/lib/wt/series";
 import { hiddenBatteries, openToStudents } from "@/lib/wt/visibility";
@@ -22,16 +23,24 @@ export default async function MockResultPage({ params }: { params: Promise<{ slu
   if (!loaded) notFound();
   const { mock, papers } = loaded;
 
+  // Where the student pages read the test series: this student's series,
+  // whose practice sections and packages the offer below speaks of.
+  const scope = await studentScope(who);
+  const series = scope?.current ?? null;
   const result = await latestMockResult(mock.id, who.id);
   const [standing, leaders, access] = result
-    ? await Promise.all([mockStanding(mock.id, who.id), mockLeaderboard(mock.id, 10), accessFor(who.id, who.role)])
+    ? await Promise.all([mockStanding(mock.id, who.id), mockLeaderboard(mock.id, 10), scope ? null : accessFor(who.id, who.role)])
     : [null, [], null];
+  const holdsPapers = scope ? scope.access.all || (series?.sections ?? []).some((x) => !x.archived && x.holds === "paper" && scope.access.sections.has(x.id)) : access ? canPractice(access, "alp") : true;
+  const hasFull = scope ? scope.access.all || (series?.sections ?? []).some((x) => !x.archived && x.holds === "mock" && scope.access.sections.has(x.id)) : access ? access.all || access.full.has("alp") : true;
 
   // Without the practice papers, the scorecard ends with the way to them:
   // the weakest test by name, and how many papers the portal has for it.
   let offer: React.ReactNode = null;
-  if (result && access && !canPractice(access, "alp")) {
-    const [packages, papers, hidden] = await Promise.all([listPackages("alp"), listPublishedPapers(), hiddenBatteries()]);
+  if (result && !holdsPapers && (!scope || series)) {
+    const [packages, published, hidden] = await Promise.all([listPackages(series?.slug ?? "alp"), listPublishedPapers(), hiddenBatteries()]);
+    const onOffer = published.filter((p) => !p.mockOnly && openToStudents(p.category, hidden));
+    const papers = scope && series ? (await papersIn(scope, series, onOffer)).rows.map((r) => r.test) : onOffer;
     const measured = result.tests.filter((t) => t.tScore !== null);
     const weakest = (measured.length ? measured : result.tests).reduce<(typeof result.tests)[number] | null>((w, t) => (w === null || (t.tScore ?? 0) < (w.tScore ?? 0) ? t : w), null);
     const battery = weakest?.battery ?? null;
@@ -46,7 +55,7 @@ export default async function MockResultPage({ params }: { params: Promise<{ slu
         cutOffT={mock.cutOffT}
         sectional={sectional ? { name: sectional.name, priceInr: sectional.priceInr } : null}
         combo={combo ? { name: combo.name, priceInr: combo.priceInr } : null}
-        hasFull={access.all || access.full.has("alp")}
+        hasFull={hasFull}
       />
     );
   }

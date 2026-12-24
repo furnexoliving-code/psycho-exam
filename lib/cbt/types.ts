@@ -163,11 +163,18 @@ export interface CbtListItem {
   best: { attemptId: string; score: number; maxScore: number; at: string } | null;
   /** How many students have finished this test; null while that is too few to show. */
   students: number | null;
+  /** Where the pages read the test series: the package that opens this test while it is locked (null: none on sale). */
+  offer?: { name: string; price: string; href: string } | null;
+  /** Placed in the series within the last days. */
+  fresh?: boolean;
 }
 
 export interface CbtListProps {
   student: CbtStudent;
   items: CbtListItem[];
+  /** Where the pages read the test series: the series' own name over the page, and its tests still to open. */
+  heading?: { title: string; hindi: string };
+  soon?: { name: string; opensAt: string }[];
 }
 
 /** One earlier attempt, on the page before a test starts. */
@@ -191,6 +198,8 @@ export interface CbtIntroProps {
   past: CbtPastAttempt[];
   /** Why the student was sent back here from the exam page, when they were: no attempts left, or the test could not be started. */
   notice?: "full" | "error" | null;
+  /** Where the pages read the test series, why the test is shut for this student: said in place of the "any package" words. */
+  shut?: { title: string; hindi: string; text: string; href: string; link: string };
 }
 
 export interface CbtExamProps {

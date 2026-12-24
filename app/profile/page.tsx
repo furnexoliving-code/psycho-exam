@@ -4,6 +4,8 @@ import { PhotoCard } from "@/components/PhotoCard";
 import { NameForm } from "@/components/NameForm";
 import { ChangePassword } from "@/components/ChangePassword";
 import { isConfigured, panelHome, requireUser } from "@/lib/auth";
+import { prepChoices, studentScope } from "@/lib/series/student";
+import { PrepForm } from "@/components/PrepForm";
 import { photoUrlOf } from "@/lib/photo";
 import Link from "@/components/Link";
 import { formatDate } from "@/lib/format-time";
@@ -17,9 +19,13 @@ import { BlockTitle, BTN_GO, CARD, LINK_GO, PAGE, PageBand, Pill, Stat, StatRow,
 export default async function ProfilePage() {
   if (!isConfigured()) redirect("/dashboard");
   const profile = await requireUser("/profile");
+  // For the header: which test series are this student's (null: the old way).
+  await studentScope(profile);
   if (profile.role !== "student" && profile.role !== "admin") redirect(panelHome(profile.role));
   const name = profile.full_name || "Candidate";
   const enrollments = (await enrollmentsOf(profile.id)) ?? [];
+  // "Which exam are you preparing for?": on the page once there is more than one test series.
+  const exams = await prepChoices();
   // The band counts the rows the packages card lists below, by the same test its pills use.
   const running = enrollments.filter((e) => enrollmentActive(e)).length;
   const lapsed = enrollments.length - running;
@@ -91,6 +97,15 @@ export default async function ProfilePage() {
             </section>
           </div>
         </div>
+
+        {exams.length > 0 && (
+          <section id="exams" className={`mt-4 scroll-mt-4 ${CARD} p-5 sm:p-6`}>
+            <BlockTitle emoji="🎯" title="Preparing for" hindi="किसकी तैयारी" />
+            <div className="mt-4">
+              <PrepForm choices={exams} picked={profile.prep_exams ?? []} trade={profile.trade ?? ""} />
+            </div>
+          </section>
+        )}
 
         <section id="password" className="scroll-mt-4">
           {profile.phone && <ChangePassword phone={profile.phone} />}

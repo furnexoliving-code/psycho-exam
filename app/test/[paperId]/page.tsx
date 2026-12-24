@@ -18,6 +18,7 @@ import { hiddenBatteries, openToStudents } from "@/lib/wt/visibility";
 import { currentMockStep, mockSummary as mockSummaryOf, type MockStep } from "@/lib/wt/mock";
 import { photoUrlOf } from "@/lib/photo";
 import { accessFor, canPractice } from "@/lib/packages";
+import { gateOf, opensOn, studentScope } from "@/lib/series/student";
 
 
 /** The window's title while a paper is open: the test's name, as the hall writes it. */
@@ -100,9 +101,29 @@ export default async function WatchTablePage({
     if (preview) return <PreviewShut reason="This paper is kept for Full Mocks only; students reach it inside a mock, not from the lists." paperId={paperId} />;
     notFound();
   }
-  // A practice paper is in the sectional package; inside a mock the mock's
-  // own package was checked when it began.
-  if (who && isConfigured() && !editor && !mockHere && !canPractice(await accessFor(who.id, who.role), paper.exam ?? "alp")) {
+  // Where the student pages read the test series, a paper opens by where
+  // it is placed: free there, or in a section a package of theirs opens.
+  // (Inside a mock the mock's own door was checked when it began.)
+  const scope = who && isConfigured() && !editor && !mockHere ? await studentScope(who) : null;
+  if (scope && paper.dbId) {
+    const gate = await gateOf(scope, "paper", paper.dbId);
+    if (!gate.open) {
+      const later = gate.door === "later" && gate.opensAt ? opensOn(gate.opensAt) : null;
+      const title = later ? `This paper opens on ${later}` : gate.door === "locked" ? (gate.offer ? `This paper opens with ${gate.offer.name}` : "This paper opens with a package") : "This paper is not in your test series";
+      if (preview) return <PreviewShut reason={`${title}. (Test Series in the panel: where the paper is placed, its opening day, and the packages that open its section.)`} paperId={paperId} />;
+      return (
+        <main className="mx-auto max-w-lg px-5 py-16 text-center">
+          <h1 className="text-lg font-bold text-gray-900">{title}</h1>
+          <p className="mt-2 text-[14px] text-gray-600">
+            {later ? "It is placed in your test series and opens on that day." : gate.door === "locked" ? (gate.offer ? `${gate.offer.name} (${gate.offer.price}) opens this paper and the rest of its section.` : "Ask the institute for the package that opens it.") : "Go back to your practice papers."}
+          </p>
+          <Link href={gate.door === "locked" ? gate.offer?.href ?? "/packages" : "/practice"} className="mt-5 inline-block rounded bg-[#0d2a6b] px-5 py-2 text-sm font-semibold text-white hover:bg-[#0a2158]">
+            {gate.door === "locked" ? "See packages and prices" : "Back to practice"}
+          </Link>
+        </main>
+      );
+    }
+  } else if (who && isConfigured() && !editor && !mockHere && !canPractice(await accessFor(who.id, who.role), paper.exam ?? "alp")) {
     if (preview) return <PreviewShut reason="Students need the Sectional package for this paper (Packages)." paperId={paperId} />;
     return (
       <main className="mx-auto max-w-lg px-5 py-16 text-center">

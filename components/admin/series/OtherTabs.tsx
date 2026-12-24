@@ -11,7 +11,21 @@ import { Chip, btn, btnPrimary, card, field, labelText } from "./ui";
 // Students
 // ---------------------------------------------------------------------------
 
-export function StudentsTab({ series, packages, holders }: { series: TestSeries; packages: Package[]; holders: Record<string, { all: number; running: number }> }) {
+export function StudentsTab({
+  series,
+  packages,
+  holders,
+  preparing,
+  asked,
+}: {
+  series: TestSeries;
+  packages: Package[];
+  holders: Record<string, { all: number; running: number }>;
+  /** How many students said they are preparing for this series; null: not known. */
+  preparing: number | null;
+  /** The student pages read the series, so new accounts are being asked. */
+  asked: boolean;
+}) {
   const mine = packages.filter((p) => p.exam === series.slug);
   const running = mine.reduce((n, p) => n + (holders[p.id]?.running ?? 0), 0);
   return (
@@ -55,6 +69,29 @@ export function StudentsTab({ series, packages, holders }: { series: TestSeries;
           </p>
         )}
       </div>
+
+      {preparing !== null && (
+        <div className={`${card} mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3`}>
+          <div className="min-w-0 flex-1 basis-64">
+            <p className="text-[14px] font-bold text-gray-900">Preparing for this exam, without a package of it</p>
+            <p className="text-[12px] text-gray-500">
+              They chose {series.name} when asked &quot;Which exam are you preparing for?&quot; and hold no running package of this series: the list to call or message.
+              {!asked && " Students are asked at sign-up, and on their profile, once the student pages read the test series and there is more than one series to choose from."}
+            </p>
+          </div>
+          <p className="text-[13px] text-gray-700">
+            <strong className="text-[18px] tabular-nums text-[#0d2a6b]">{preparing.toLocaleString("en-IN")}</strong> chose this exam
+          </p>
+          <span className="flex gap-2">
+            <Link href={`/admin/students?pkg=want:${series.slug}`} className={btn}>
+              See students
+            </Link>
+            <a href={`/admin/export/students?pkg=want:${series.slug}`} className={btn}>
+              Download (Excel)
+            </a>
+          </span>
+        </div>
+      )}
 
       <div className={`${card} mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3`}>
         <div className="min-w-0 flex-1 basis-64">

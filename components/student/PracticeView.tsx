@@ -38,11 +38,24 @@ export interface PracticeInput {
   stages: { pass: number; average: number; target: number };
   /** True without the Sectional package: every test is shown, none opens. */
   locked?: boolean;
+  /**
+   * Where the pages read the test series: the package that opens the papers
+   * still locked for this student (null: none is on sale). Left out, the
+   * page speaks of the Sectional package as it always has.
+   */
+  pack?: { name: string; price: string; href: string } | null;
+  /** Papers placed in the series that open on a day still to come. */
+  soon?: { name: string; opensAt: string }[];
 }
 
-/** Where a test's card leads: its papers, or the packages page while locked. */
-function paperHref(locked: boolean, battery: number, slug: string): string {
-  return locked ? "/packages#sectional" : `/practice/${battery}/${slug}`;
+/** "15 Mar, 10:00 am", Indian time. */
+function formatOpens(iso: string): string {
+  return new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+}
+
+/** Where a test's card leads: its papers, or (while locked) the page given, which is the packages page. */
+function paperHref(locked: string | false, battery: number, slug: string): string {
+  return locked ? locked : `/practice/${battery}/${slug}`;
 }
 
 const ICON: Record<number, string> = { 1: "🧠", 2: "🧭", 3: "🧊", 4: "👁️", 5: "🔍" };
@@ -114,7 +127,10 @@ function lastOf(series: Series, lastAt: Map<string, string>): string | null {
 
 const isMockKind = (code: string | null) => code !== null && MOCK_LINK_CODES.includes(code);
 
-export function PracticeView({ profile, groups, hidden, progress, sat, bestT, lastAt, now, examDate, stages, locked = false }: PracticeInput) {
+export function PracticeView({ profile, groups, hidden, progress, sat, bestT, lastAt, now, examDate, stages, locked: isLocked = false, pack, soon = [] }: PracticeInput) {
+  // While locked, every card leads to the package that opens the papers.
+  const locked: string | false = isLocked ? (pack === undefined ? "/packages#sectional" : pack?.href ?? "/packages") : false;
+  const lockLabel = pack === undefined ? "In the Sectional package" : pack ? `In ${pack.name}` : "In a package";
   const batteries = BATTERIES.filter((b) => !hidden.includes(b.id));
   const allPapers = [...groups.values()].flat().flatMap((s) => s.papers);
   const satCount = allPapers.filter((p) => sat.has(p.id)).length;
@@ -252,6 +268,29 @@ export function PracticeView({ profile, groups, hidden, progress, sat, bestT, la
       </PageBand>
 
       <main className={`${WRAP} flex-1 py-5 sm:py-6`}>
+        {!locked && pack && (
+          <p className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl border border-brand-line bg-white px-4 py-3 text-[13.5px] text-gray-700 shadow-soft">
+            <span aria-hidden="true">🎁</span>
+            <span className="min-w-0 flex-1">
+              The free papers are open for you. Every paper opens with <b className="text-brand-ink">{pack.name}</b> ({pack.price}).
+            </span>
+            <Link href={pack.href} className="font-bold text-brand-royal underline">
+              See the package →
+            </Link>
+          </p>
+        )}
+        {soon.length > 0 && (
+          <p className="mb-4 rounded-2xl border border-brand-line bg-brand-mist px-4 py-3 text-[13px] text-gray-700">
+            <span aria-hidden="true">🗓️</span> <b className="text-brand-ink">Opening soon:</b>{" "}
+            {soon.slice(0, 4).map((x, i) => (
+              <span key={`${x.name}:${x.opensAt}`}>
+                {i > 0 && " · "}
+                {x.name} <span className="text-gray-500">({formatOpens(x.opensAt)})</span>
+              </span>
+            ))}
+            {soon.length > 4 && ` · and ${soon.length - 4} more`}
+          </p>
+        )}
         {locked && (
           // On a phone the words sit above the button, each the full width; beside each other they squeezed the words into a thin column.
           <section className="flex flex-col gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:px-5">
@@ -260,13 +299,19 @@ export function PracticeView({ profile, groups, hidden, progress, sat, bestT, la
                 🔒
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-[14px] font-bold text-amber-900">Practice papers are in the Sectional package. Every test below is what the hall gives; each opens with the package.</p>
+                <p className="text-[14px] font-bold text-amber-900">
+                  {pack === undefined
+                    ? "Practice papers are in the Sectional package. Every test below is what the hall gives; each opens with the package."
+                    : pack
+                      ? `Practice papers open with ${pack.name} (${pack.price}). Every test below is what the hall gives; each opens with the package.`
+                      : "Practice papers open with a package. Every test below is what the hall gives; ask the institute for yours."}
+                </p>
                 <p className="mt-0.5 text-[12.5px] text-amber-800" lang="hi">
-                  प्रैक्टिस पेपर सेक्शनल पैकेज में हैं। नीचे सभी टेस्ट देख सकते हैं; पैकेज के साथ हर टेस्ट खुल जाएगा।
+                  {pack === undefined ? "प्रैक्टिस पेपर सेक्शनल पैकेज में हैं। नीचे सभी टेस्ट देख सकते हैं; पैकेज के साथ हर टेस्ट खुल जाएगा।" : "प्रैक्टिस पेपर पैकेज के साथ खुलते हैं। नीचे सभी टेस्ट देख सकते हैं; पैकेज के साथ हर टेस्ट खुल जाएगा।"}
                 </p>
               </div>
             </div>
-            <Link href="/packages#sectional" className={`${BTN_GO} w-full shrink-0 sm:w-auto`}>
+            <Link href={locked || "/packages"} className={`${BTN_GO} w-full shrink-0 sm:w-auto`}>
               See packages and prices →
             </Link>
           </section>
@@ -333,6 +378,7 @@ export function PracticeView({ profile, groups, hidden, progress, sat, bestT, la
                       stages={stages}
                       marks={{ mockKind: isMockKind(c.code), weakest: weakest !== null && weakest.card.series === c.series, last: lastOf(c.series, lastAt), now }}
                       locked={locked}
+                      lockLabel={lockLabel}
                     />
                   ) : (
                     <SoonCard key={c.code ?? c.name} card={c} mockKind={isMockKind(c.code)} />
@@ -413,7 +459,7 @@ interface Marks {
   now: number;
 }
 
-function OpenCard({ card, series, battery, sat, bestT, stages, marks, locked = false }: { card: Card; series: Series; battery: number; sat: Set<string>; bestT: Map<string, number>; stages: { pass: number; target: number }; marks: Marks; locked?: boolean }) {
+function OpenCard({ card, series, battery, sat, bestT, stages, marks, locked = false, lockLabel = "In the Sectional package" }: { card: Card; series: Series; battery: number; sat: Set<string>; bestT: Map<string, number>; stages: { pass: number; target: number }; marks: Marks; locked?: string | false; lockLabel?: string }) {
   const tone = TONE[battery] ?? TONE[2];
   const done = series.papers.filter((p) => sat.has(p.id)).length;
   const pct = series.papers.length ? Math.round((done / series.papers.length) * 100) : 0;
@@ -454,7 +500,7 @@ function OpenCard({ card, series, battery, sat, bestT, stages, marks, locked = f
               <span className="text-gray-600">
                 {series.papers.length} paper{series.papers.length === 1 ? "" : "s"}
               </span>
-              <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">🔒 In the Sectional package</span>
+              <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">🔒 {lockLabel}</span>
             </div>
           ) : (
             <>

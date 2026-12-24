@@ -2,6 +2,7 @@ import { fetchAll } from "./cohort";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { accessFor, canSitMock } from "@/lib/packages";
+import { gateOf, studentScope } from "@/lib/series/student";
 import { BATTERIES, CATEGORIES, categoryKind, hallPosition } from "./categories";
 import { resolveFeatures, type WatchFeatures } from "./types";
 import { cohortFromMoments } from "./cohort";
@@ -525,8 +526,16 @@ export async function openMockSitting(slug: string, userId: string, role = "stud
   if (mock.maxAttempts !== null && (await mockAttemptsUsed(mock.id, userId)) >= mock.maxAttempts) {
     return { ok: false, reason: "You have used every attempt of this mock." };
   }
-  // The mock is in a package, unless it is the free one.
-  if (!canSitMock(await accessFor(userId, role), mock)) {
+  // The mock is in a package, unless it is the free one. Where the student
+  // pages read the test series, it opens by where it is placed there.
+  const scope = await studentScope({ id: userId, role });
+  if (scope) {
+    const gate = await gateOf(scope, "mock", mock.id);
+    if (!gate.open) {
+      if (gate.door === "later") return { ok: false, reason: "This mock has not opened yet." };
+      return { ok: false, reason: gate.offer ? `This Full Mock opens with ${gate.offer.name}. Buy it to sit this mock.` : "This Full Mock is part of a package. Ask at the institute for it." };
+    }
+  } else if (!canSitMock(await accessFor(userId, role), mock)) {
     return { ok: false, reason: "This Full Mock is part of a package. Buy the Full Mock package to sit it." };
   }
   const supabase = createAdminClient();

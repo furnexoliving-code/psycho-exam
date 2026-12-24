@@ -5,6 +5,7 @@ import { NoPrint } from "@/components/NoPrint";
 import { requireUser } from "@/lib/auth";
 import { beginAttempt, findPublishedTest, loadPaper, mayOpen } from "@/lib/cbt/store";
 import { photoUrlOf } from "@/lib/photo";
+import { gateOf, studentScope } from "@/lib/series/student";
 
 /** The window's title while a test is open: the test's own name. */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -26,13 +27,18 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function CbtExamPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const profile = await requireUser(`/cbt/${slug}/exam`);
-  const test = await findPublishedTest(slug);
-  if (!test) notFound();
-  const door = `/cbt/${test.slug}`;
+  const own = await findPublishedTest(slug);
+  if (!own) notFound();
+  const door = `/cbt/${own.slug}`;
 
   // Checked here, where the paper is handed over. The page before this one
   // shows a lock instead of Start, but this address can be typed.
-  if (!(await mayOpen(test, profile))) redirect(door);
+  // Where the student pages read the test series, the door is the test's
+  // place in the series, and the test goes by its name there.
+  const scope = await studentScope(profile);
+  const gate = scope ? await gateOf(scope, "cbt", own.id) : null;
+  if (gate ? !gate.open : !(await mayOpen(own, profile))) redirect(door);
+  const test = gate?.title ? { ...own, titleEn: gate.title, titleHi: gate.titleHi ?? gate.title } : own;
 
   // The paper before the attempt: an attempt must not start, and its clock
   // run, on a paper that could not be read.

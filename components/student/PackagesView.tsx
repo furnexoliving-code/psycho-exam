@@ -35,6 +35,15 @@ export interface PackagesInput {
   coupon?: { code: string; message: string | null; prices: Map<string, { price: number; discount: number }> } | null;
   /** False when the page has already said the opening words on its own band (the visitor's page). */
   heading?: boolean;
+  /**
+   * Where the pages read the test series: the packages by series (the
+   * student's own first), and what each package opens, by package id.
+   * Left out, the page lists `packages` as it always has.
+   */
+  shelves?: { id: string; slug: string; title: string; titleHi: string; packages: Package[] }[];
+  opens?: Map<string, string[]>;
+  /** The opening words, when they are not the ALP ones. */
+  head?: { eyebrow: string; title: string; lead: string; leadHi: string };
 }
 
 const SOLID = "block w-full rounded-xl bg-brand-navy px-4 py-3 text-center text-[14.5px] font-bold text-white transition hover:bg-brand-deep disabled:opacity-60";
@@ -42,7 +51,14 @@ const LINE = "block w-full rounded-xl border border-brand-line bg-white px-4 py-
 const GREEN = "inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-[14.5px] font-bold text-white transition hover:bg-emerald-700";
 
 /** The packages on sale and the free mock; the markup alone, drawn from what the page loaded. */
-export function PackagesView({ profile, packages, freeMock, online, held, paid, coupon = null, heading = true }: PackagesInput) {
+export function PackagesView({ profile, packages, freeMock, online, held, paid, coupon = null, heading = true, shelves, opens, head = PACKAGES_HEAD }: PackagesInput) {
+  // One list as always, or one list per test series.
+  const lists = shelves ?? [{ id: "all", slug: "alp", title: "", titleHi: "", packages }];
+  const named = shelves !== undefined && shelves.length > 1;
+  // By series a card is reached by its own address (#its-slug); the first
+  // card of each kind keeps the old address too (#sectional, #full, #combo).
+  const oldAddress = new Map<string, string>();
+  if (shelves) for (const p of shelves[0]?.packages ?? []) if (!oldAddress.has(p.kind) && p.slug !== p.kind) oldAddress.set(p.kind, p.id);
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-16 pt-8 md:pb-20 md:pt-10">
       {paid && (
@@ -64,12 +80,12 @@ export function PackagesView({ profile, packages, freeMock, online, held, paid, 
 
       {heading && (
         <div className="mb-8">
-          <p className="text-[12px] font-bold uppercase tracking-[0.2em] text-[#c8102e]">{PACKAGES_HEAD.eyebrow}</p>
-          <h1 className="mt-2 text-[30px] font-extrabold leading-tight tracking-tight text-slate-900 sm:text-[38px]">{PACKAGES_HEAD.title}</h1>
+          <p className="text-[12px] font-bold uppercase tracking-[0.2em] text-[#c8102e]">{head.eyebrow}</p>
+          <h1 className="mt-2 text-[30px] font-extrabold leading-tight tracking-tight text-slate-900 sm:text-[38px]">{head.title}</h1>
           <p className="mt-2 max-w-2xl text-[15.5px] leading-relaxed text-slate-600">
-            {PACKAGES_HEAD.lead}
+            {head.lead}
             <span className="block text-[14px] text-slate-500" lang="hi">
-              {PACKAGES_HEAD.leadHi}
+              {head.leadHi}
             </span>
           </p>
         </div>
@@ -95,7 +111,7 @@ export function PackagesView({ profile, packages, freeMock, online, held, paid, 
       )}
 
       {/* Free mock */}
-      {LAUNCH.freeMock && (
+      {LAUNCH.freeMock && (!shelves || freeMock !== null) && (
         <section id="free" className="relative mt-5 flex scroll-mt-24 flex-wrap items-center gap-5 overflow-hidden rounded-3xl bg-gradient-to-r from-emerald-800 to-emerald-700 p-6 text-white shadow-lift sm:p-7">
           <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-emerald-400/25 blur-3xl" aria-hidden="true" />
           <span className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25 sm:flex" aria-hidden="true">
@@ -141,15 +157,35 @@ export function PackagesView({ profile, packages, freeMock, online, held, paid, 
       )}
 
       {/* Packages */}
-      <div className="mt-9 grid gap-5 md:grid-cols-3">
-        {packages.length === 0 && <p className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center text-[14.5px] text-slate-500 md:col-span-3">Packages will be listed here soon. Ask at the office or on WhatsApp.</p>}
-        {packages.map((p) => {
+      {lists.every((l) => l.packages.length === 0) && (
+        <div className="mt-9 grid gap-5 md:grid-cols-3">
+          <p className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center text-[14.5px] text-slate-500 md:col-span-3">Packages will be listed here soon. Ask at the office or on WhatsApp.</p>
+        </div>
+      )}
+      {lists.filter((l) => l.packages.length > 0).map((list) => (
+        <div key={list.id} id={named ? `series-${list.slug}` : undefined} className={named ? "scroll-mt-24" : undefined}>
+          {named && (
+            <h2 className="mt-10 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[22px] font-extrabold leading-tight tracking-tight text-slate-900">
+              {list.title}
+              {list.titleHi && (
+                <span className="text-[14px] font-semibold text-slate-500" lang="hi">
+                  {list.titleHi}
+                </span>
+              )}
+            </h2>
+          )}
+          <div className={`${named ? "mt-5" : "mt-9"} grid gap-5 md:grid-cols-3`}>
+        {list.packages.map((p) => {
           const mine = held.get(p.id) ?? null;
           const best = p.kind === "combo";
           const off = coupon?.prices.get(p.id) ?? null;
           const price = off ? off.price : p.priceInr;
+          // By series: a package of the ALP series keeps its known points; any other says which sections it opens.
+          const sections = opens?.get(p.id) ?? [];
+          const points = sections.length > 0 && (p.kind === "custom" || list.slug !== "alp") ? sections.map((x) => `Every test in ${x}`) : KIND_POINTS[p.kind];
           return (
-            <section key={p.id} id={p.kind} className={`relative flex scroll-mt-24 flex-col rounded-3xl bg-white p-6 sm:p-7 ${best ? "shadow-lift ring-2 ring-brand-navy" : "shadow-soft ring-1 ring-brand-line"}`}>
+            <section key={p.id} id={shelves ? p.slug : p.kind} className={`relative flex scroll-mt-24 flex-col rounded-3xl bg-white p-6 sm:p-7 ${best ? "shadow-lift ring-2 ring-brand-navy" : "shadow-soft ring-1 ring-brand-line"}`}>
+              {oldAddress.get(p.kind) === p.id && <span id={p.kind} className="pointer-events-none absolute -top-24 h-px w-px" aria-hidden="true" />}
               {best && <span className="absolute -top-3 left-6 rounded-full bg-gradient-to-b from-brand-gold to-brand-flame px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-brand-ink shadow-glow">Best value</span>}
               <p className="text-[11.5px] font-bold uppercase tracking-[0.18em] text-brand-royal">{KIND_LABEL[p.kind]}</p>
               <h2 className="mt-1 text-[22px] font-extrabold leading-tight tracking-tight text-slate-900">{p.name}</h2>
@@ -169,7 +205,7 @@ export function PackagesView({ profile, packages, freeMock, online, held, paid, 
               </div>
               <p className="mt-1.5 text-[12.5px] font-semibold text-slate-500">{p.validTill ? `Valid ${validityText(p)}` : p.validityDays ? `Valid ${p.validityDays} days from purchase` : "No expiry"} · incl. all taxes</p>
               <ul className="mt-5 flex-1 space-y-2.5 border-t border-brand-line pt-5 text-[14.5px] text-slate-700">
-                {KIND_POINTS[p.kind].map((pt) => (
+                {points.map((pt) => (
                   <li key={pt} className="flex gap-2.5">
                     <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700" aria-hidden="true">
                       <Icon name="check" className="h-3.5 w-3.5" strokeWidth={3} />
@@ -199,7 +235,9 @@ export function PackagesView({ profile, packages, freeMock, online, held, paid, 
             </section>
           );
         })}
-      </div>
+          </div>
+        </div>
+      ))}
 
       <p className="mt-8 text-[13.5px] leading-relaxed text-slate-600">
         {online ? (

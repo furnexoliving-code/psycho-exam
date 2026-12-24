@@ -2,6 +2,8 @@ import Link from "@/components/Link";
 import { UserMenu } from "@/components/UserMenu";
 import { brand } from "@/lib/fonts/brand";
 import { LAUNCH } from "@/lib/launch";
+import { scopeOfThisPage } from "@/lib/series/student";
+import { STATUS_LABEL } from "@/lib/series/types";
 
 type Tab = "dashboard" | "mocks" | "practice" | "cbt" | "results" | "profile" | "packages";
 
@@ -39,8 +41,15 @@ export function StudentHeader({
   /** The candidate's own photo, when they have given one. */
   photoUrl?: string | null;
 }) {
-  // The CBT-2 practice section shows only once it is switched on.
-  const tabs = TABS.filter((tab) => tab.id !== "cbt" || LAUNCH.cbt);
+  // Where the student pages read the test series (lib/series/student.ts),
+  // the page has worked out which series are this account's.
+  const scope = scopeOfThisPage();
+  // The CBT-2 practice section shows only once it is switched on: here in
+  // the code, or by making its series live in the panel.
+  const tabs = TABS.filter((tab) => tab.id !== "cbt" || LAUNCH.cbt || scope?.cbt?.status === "live");
+  // More than one psycho-test series is theirs: chips to move between them.
+  const choices = (scope?.entered ?? []).filter((s) => s.kind === "psycho");
+  const back = TABS.find((tab) => tab.id === active)?.href ?? (active === "profile" ? "/profile" : "/dashboard");
 
   return (
     // The typeface's own class sits here too: font-brand names a variable that only this class defines.
@@ -105,6 +114,59 @@ export function StudentHeader({
         style={{ background: "linear-gradient(90deg,#ff9933 33%,#ffffff 33% 66%,#138808 66%)" }}
         aria-hidden="true"
       />
+      {scope?.admin && (
+        <div className="border-b border-indigo-200 bg-indigo-50">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-1.5 text-[12px] text-indigo-900 sm:px-5">
+            <span className="font-semibold">
+              {scope.preview ? "Preview, for you alone: students still see the old pages." : "Admin: you can look at these pages the way a student sees them."}
+            </span>
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="font-bold">See as</span>
+              {[{ id: "me", name: "Admin (all open)" }, { id: "none", name: "Student, no package" }, ...scope.viewChoices.map((p) => ({ id: p.id, name: `Holder of ${p.name}` }))].map((c) => {
+                const on = (scope.viewAs ?? "me") === c.id;
+                return (
+                  // A plain link: the address sets the choice, so it must not be fetched ahead of a tap.
+                  <a
+                    key={c.id}
+                    href={`/api/series/pick?as=${c.id}&back=${encodeURIComponent(back)}`}
+                    aria-current={on ? "true" : undefined}
+                    className={`inline-flex min-h-[28px] items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${on ? "bg-indigo-700 text-white" : "bg-white text-indigo-900 ring-1 ring-indigo-200 hover:bg-indigo-100"}`}
+                  >
+                    {c.name}
+                  </a>
+                );
+              })}
+            </span>
+            <Link href="/admin/series" className="ml-auto font-semibold underline">
+              Test Series →
+            </Link>
+          </div>
+        </div>
+      )}
+      {choices.length > 1 && (
+        <nav aria-label="Your test series" className="border-b border-brand-line bg-brand-mist/60">
+          <div className="mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-4 py-2 sm:px-5">
+            <span className="shrink-0 text-[11px] font-bold uppercase tracking-wide text-gray-500">Test series</span>
+            {choices.map((s) => {
+              const on = s.id === scope?.current?.id;
+              return (
+                // A plain link: the address sets the choice, so it must not be fetched ahead of a tap.
+                <a
+                  key={s.id}
+                  href={`/api/series/pick?to=${s.slug}&back=${encodeURIComponent(back)}`}
+                  aria-current={on ? "true" : undefined}
+                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[12.5px] font-bold transition ${
+                    on ? "bg-brand-navy text-white shadow-soft" : "bg-white text-brand-navy ring-1 ring-brand-line hover:bg-brand-mist"
+                  }`}
+                >
+                  {s.name}
+                  {s.status !== "live" && <span className={`rounded-full px-1.5 text-[10px] font-bold ${on ? "bg-white/20" : "bg-amber-100 text-amber-800"}`}>{STATUS_LABEL[s.status]}</span>}
+                </a>
+              );
+            })}
+          </div>
+        </nav>
+      )}
       {/* On a phone only: the portal runs here, but the hall is a desktop. */}
       <p className="border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-center text-[11px] text-amber-900 md:hidden">
         For the real exam feel, sit the tests on a laptop or desktop. <span lang="hi">असली परीक्षा जैसा अनुभव लैपटॉप/डेस्कटॉप पर ही मिलता है।</span>

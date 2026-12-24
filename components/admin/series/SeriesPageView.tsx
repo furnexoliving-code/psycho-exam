@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AdminNotice } from "@/components/admin/AdminNotice";
 import type { Package } from "@/lib/packages";
 import type { LiveCheck } from "@/lib/series/panel";
@@ -19,12 +20,16 @@ export interface SeriesPageData {
   ticks: Record<string, string[]>;
   /** False on a database that has the tables but not the newest functions. */
   canEdit: boolean;
+  /** True once the student pages read the series (the switch on the Test Series page). */
+  studentsLive?: boolean;
   tab: SeriesTab;
   saved?: string;
   error?: string;
   /** For the tab shown; the others are not read. */
   tests?: TestsTabData;
   holders?: Record<string, { all: number; running: number }>;
+  /** How many students said they are preparing for this series; null: not known. */
+  preparing?: number | null;
   checklist?: LiveCheck[];
   /** The package whose form starts open, on the packages tab. */
   openPackage?: string;
@@ -78,12 +83,26 @@ export function SeriesPageView({ d }: { d: SeriesPageData }) {
       {d.tab === "tests" && (
         <p className="mt-3 max-w-3xl text-[12px] leading-relaxed text-gray-500">
           <span aria-hidden="true">ℹ️ </span>
-          Student pages still work the old way. The names, order, opening days and free practice papers set here reach students when the student pages move to the series.
+          {d.studentsLive ? (
+            series.status === "live" ? (
+              "Students see this series as it is set here: a change reaches them at once."
+            ) : (
+              "Students do not see this series yet: make it live in Settings when it is ready."
+            )
+          ) : (
+            <>
+              Student pages still work the old way. The names, order, opening days and free practice papers set here reach students when the student pages move to the series (the switch is on the{" "}
+              <Link href="/admin/series" className="font-semibold text-[#0d2a6b] underline">
+                Test Series
+              </Link>{" "}
+              page).
+            </>
+          )}
         </p>
       )}
       {d.tab === "tests" && d.tests && <TestsTab series={series} counts={d.counts} canEdit={d.canEdit} d={d.tests} />}
       {d.tab === "packages" && <PackagesTab series={series} tree={d.tree} canEdit={d.canEdit} d={{ packages: d.packages, ticks: d.ticks, holders: d.holders ?? {}, open: d.openPackage }} />}
-      {d.tab === "students" && <StudentsTab series={series} packages={d.packages} holders={d.holders ?? {}} />}
+      {d.tab === "students" && <StudentsTab series={series} packages={d.packages} holders={d.holders ?? {}} preparing={d.preparing ?? null} asked={d.studentsLive === true} />}
       {d.tab === "results" && <ResultsTab series={series} />}
       {d.tab === "settings" && <SettingsTab series={series} headings={headings} checklist={d.checklist ?? []} canEdit={d.canEdit} />}
     </>

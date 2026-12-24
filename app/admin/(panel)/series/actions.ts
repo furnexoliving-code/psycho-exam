@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { attempt, type SaveState } from "@/lib/admin-result";
 import { requireAdmin } from "@/lib/auth";
@@ -10,7 +11,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { packagesChanged } from "@/lib/packages";
 import * as series from "@/lib/series/admin";
 import { planRows, rowsWas } from "@/lib/series/panel";
-import { loadSeriesTree } from "@/lib/series/store";
+import { SERIES_VERSION, loadSeriesTree, seriesVersion } from "@/lib/series/store";
+import { AS_COOKIE, PREVIEW_COOKIE } from "@/lib/series/student";
+import { saveSeriesSettings } from "@/lib/settings";
 import type { SeriesAudience, SeriesKind, SeriesStatus, TestKind } from "@/lib/series/types";
 
 const BASE = "/admin/series";
@@ -55,6 +58,40 @@ export async function createSeriesAction(_prev: SaveState | null, fd: FormData):
     await logAction("Series created", `${name} (${slug})`);
     revalidatePath(BASE);
     redirect(`${BASE}/${slug}?saved=${encodeURIComponent(`${name} created as a draft. Add its tests, then make it live.`)}`);
+  });
+}
+
+/**
+ * The switch that moves the student pages from the old way (by the kind of
+ * package) onto the series set here, and the admin's own look beforehand.
+ * Nothing is deleted either way: going back shows the old pages again.
+ */
+export async function studentPagesAction(_prev: SaveState | null, fd: FormData): Promise<SaveState> {
+  return attempt("Student pages", async () => {
+    await requireAdmin(BASE);
+    const what = text(fd, "do", 12);
+    const jar = await cookies();
+    const cookie = { path: "/", sameSite: "lax" as const, httpOnly: true, secure: process.env.NODE_ENV === "production" };
+    if (what === "preview") {
+      // Eight hours, on this browser alone: the admin's own pages read the series; nobody else's change.
+      jar.set(PREVIEW_COOKIE, "1", { ...cookie, maxAge: 60 * 60 * 8 });
+      redirect("/dashboard");
+    }
+    if (what === "preview-off") {
+      jar.delete(PREVIEW_COOKIE);
+      jar.delete(AS_COOKIE);
+    } else if (what === "live") {
+      if (((await seriesVersion()) ?? 0) < SERIES_VERSION) throw new Error("Run supabase/series.sql again in the Supabase SQL editor first");
+      await saveSeriesSettings({ students: true });
+      jar.delete(PREVIEW_COOKIE);
+      await logAction("Student pages", "Moved to the test series");
+    } else if (what === "back") {
+      await saveSeriesSettings({ students: false });
+      await logAction("Student pages", "Back to the old way");
+    } else {
+      throw new Error("Unknown button");
+    }
+    revalidatePath(BASE);
   });
 }
 

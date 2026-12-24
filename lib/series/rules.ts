@@ -1,4 +1,4 @@
-import type { Placement, SeriesSection, TestSeries } from "./types";
+import type { Placement, SeriesKind, SeriesSection, TestKind, TestSeries } from "./types";
 
 /**
  * Who may open what, worked out from plain values so it can be checked
@@ -93,4 +93,163 @@ export function mayTake(door: Door): boolean {
 export function placedTitle(placement: Pick<Placement, "title" | "titleHi">, own: { en: string; hi?: string }, hindi = false): string {
   if (hindi) return placement.titleHi.trim() || placement.title.trim() || own.hi?.trim() || own.en;
   return placement.title.trim() || own.en;
+}
+
+/** A test as one series offers it to one student. */
+export interface Offered<T> {
+  test: T;
+  /** The placement it is named and ordered by: its first in the series' own order. */
+  placement: Placement;
+  /** As open as its most open placement in this series. */
+  door: Door;
+  /** The day it opens, while that is still to come. */
+  opensAt: string | null;
+  /** Placed here in the last few days. */
+  isNew: boolean;
+  /** Marked free somewhere in this series, whether or not this student needs that. */
+  free: boolean;
+  /** Every section of this series it sits in: a package that opens one of them opens it. */
+  sectionIds: string[];
+}
+
+const DAY_MS = 86400000;
+
+/**
+ * The tests of one kind a series offers a student, in the series' order:
+ * section by section, each test once. A test the caller does not hand in
+ * (unpublished, or not on offer) is left out, and so is one the student is
+ * not to see.
+ */
+export function seriesTests<T>(
+  series: Pick<TestSeries, "status" | "audience" | "archived" | "sections">,
+  kind: TestKind,
+  placements: readonly Placement[],
+  tests: ReadonlyMap<string, T>,
+  access: SeriesAccess,
+  now: number = Date.now(),
+  newDays = 7,
+): Offered<T>[] {
+  const bySection = new Map<string, Placement[]>();
+  for (const p of placements) {
+    if (p.kind !== kind) continue;
+    const list = bySection.get(p.sectionId);
+    if (list) list.push(p);
+    else bySection.set(p.sectionId, [p]);
+  }
+  // "New" is a test added after the series was first filled: placed in the
+  // last days, and more than a day after the series' first test of the
+  // kind. (The day a series is set up, all of it is that day's.)
+  let first = Infinity;
+  for (const section of series.sections) {
+    if (section.archived || section.holds !== kind) continue;
+    for (const p of bySection.get(section.id) ?? []) first = Math.min(first, new Date(p.createdAt).getTime());
+  }
+  const isNew = (p: Placement) => {
+    const at = new Date(p.createdAt).getTime();
+    return now - at < newDays * DAY_MS && at - first > DAY_MS;
+  };
+  const out = new Map<string, Offered<T>>();
+  for (const section of series.sections) {
+    if (section.archived || section.holds !== kind) continue;
+    const here = (bySection.get(section.id) ?? []).slice().sort((a, b) => a.position - b.position || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+    for (const p of here) {
+      const test = tests.get(p.testId);
+      if (test === undefined) continue;
+      const door = doorOf(p, section, series, access, now);
+      if (door === "hidden") continue;
+      const opensAt = door === "later" ? p.opensAt : null;
+      const free = p.isFree || section.isFree;
+      const seen = out.get(p.testId);
+      if (!seen) {
+        out.set(p.testId, { test, placement: p, door, opensAt, isNew: isNew(p), free, sectionIds: [section.id] });
+        continue;
+      }
+      seen.sectionIds.push(section.id);
+      seen.free ||= free;
+      if (RANK[door] > RANK[seen.door]) {
+        seen.door = door;
+        seen.opensAt = opensAt;
+      } else if (door === "later" && seen.door === "later" && opensAt !== null && (seen.opensAt === null || opensAt < seen.opensAt)) {
+        seen.opensAt = opensAt;
+      }
+    }
+  }
+  return [...out.values()];
+}
+
+/** What a student finds at one test, over every place it sits in. */
+export interface TestDoor {
+  door: Door;
+  /** The day it opens, while every place it sits in is still to open. */
+  opensAt: string | null;
+  /** The sections it sits in that the student may see: a package that opens one of them opens it. */
+  sectionIds: string[];
+  /** The placement it is most open at (of equals, the one in the series the student is looking at): its name there is the name to show. */
+  at: Placement | null;
+  /** Marked free somewhere the student may see it. */
+  free: boolean;
+}
+
+/** The door of one test, from all its placements and the series they are in. */
+export function testDoor(placements: readonly Placement[], tree: readonly TestSeries[], access: SeriesAccess, now: number = Date.now(), prefer: string | null = null): TestDoor {
+  const where = new Map<string, { series: TestSeries; section: SeriesSection }>();
+  for (const series of tree) for (const section of series.sections) where.set(section.id, { series, section });
+  const out: TestDoor = { door: "hidden", opensAt: null, sectionIds: [], at: null, free: false };
+  let atPreferred = false;
+  for (const p of placements) {
+    const here = where.get(p.sectionId);
+    if (!here) continue;
+    const door = doorOf(p, here.section, here.series, access, now);
+    if (door === "hidden") continue;
+    out.sectionIds.push(p.sectionId);
+    if (p.isFree || here.section.isFree) out.free = true;
+    if (door === "later" && p.opensAt !== null && (out.opensAt === null || p.opensAt < out.opensAt)) out.opensAt = p.opensAt;
+    const preferred = prefer !== null && here.series.id === prefer;
+    if (RANK[door] > RANK[out.door] || (RANK[door] === RANK[out.door] && preferred && !atPreferred)) {
+      out.door = door;
+      out.at = p;
+      atPreferred = preferred;
+    }
+  }
+  if (out.door !== "later") out.opensAt = null;
+  return out;
+}
+
+export interface OfferPackage {
+  id: string;
+  slug: string;
+  name: string;
+  priceInr: number;
+  /** The series it is sold under. */
+  exam: string;
+}
+
+/**
+ * The package to show at a locked test: one on sale that opens a section
+ * the test sits in. Of several, one sold under the series the student is
+ * looking at comes first, then the cheapest.
+ */
+export function pickOffer<P extends OfferPackage>(sectionIds: readonly string[], packages: readonly P[], ticks: Readonly<Record<string, readonly string[]>>, prefer: string | null = null): P | null {
+  const wanted = new Set(sectionIds);
+  const fits = packages.filter((p) => (ticks[p.id] ?? []).some((s) => wanted.has(s)));
+  fits.sort((a, b) => Number(b.exam === prefer) - Number(a.exam === prefer) || a.priceInr - b.priceInr || a.name.localeCompare(b.name));
+  return fits[0] ?? null;
+}
+
+/**
+ * The series of one kind a student's pages show: the one they chose when
+ * it is still theirs to enter, else the first they hold a package for,
+ * else the first they said they are preparing for, else the first that
+ * is live.
+ */
+export function pickCurrent<S extends Pick<TestSeries, "slug" | "kind" | "status" | "sections">>(entered: readonly S[], kind: SeriesKind, chosen: string | null, access: SeriesAccess, preparing: readonly string[] = []): S | null {
+  const mine = entered.filter((s) => s.kind === kind);
+  return (
+    mine.find((s) => chosen !== null && s.slug === chosen) ??
+    mine.find((s) => s.status === "live" && s.sections.some((x) => access.sections.has(x.id))) ??
+    mine.find((s) => s.status === "live" && preparing.includes(s.slug)) ??
+    mine.find((s) => s.status === "live") ??
+    mine[0] ??
+    null
+  );
 }

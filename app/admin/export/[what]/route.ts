@@ -5,7 +5,8 @@ import { formatDateTime, indianDay } from "@/lib/format-time";
 import { BATTERIES, CATEGORIES } from "@/lib/wt/categories";
 import { scoreOutOf30, type MockTestResult } from "@/lib/wt/mock";
 import { logAction } from "@/lib/audit";
-import { filterOf, filterSlug, studentsForExport, type ListFilter } from "@/app/admin/(panel)/students/list";
+import { filterOf, filterSlug, prepOf, studentsForExport, type ListFilter } from "@/app/admin/(panel)/students/list";
+import { seriesTree } from "@/lib/series/store";
 
 export const dynamic = "force-dynamic";
 
@@ -175,9 +176,14 @@ async function mocks(write: Write): Promise<void> {
 /** The students the filter matches, as the Students page lists them, with what each holds. */
 async function students(write: Write, filter: ListFilter): Promise<void> {
   const { rows, held } = await studentsForExport(filter);
-  write(row(["Name", "Mobile", "Package", "Package ends", "Registered (IST)", "Last seen (IST)", "Account", "Sign-up", "Photo"]));
+  // What each said they are preparing for, by the series' names; the two columns are there only once somebody has said so.
+  const [prep, tree] = await Promise.all([prepOf(rows.map((s) => s.id)), seriesTree().catch(() => null)]);
+  const seriesName = new Map((tree ?? []).map((s) => [s.slug, s.name]));
+  const asked = prep.size > 0;
+  write(row(["Name", "Mobile", "Package", "Package ends", "Registered (IST)", "Last seen (IST)", "Account", "Sign-up", "Photo", ...(asked ? ["Preparing for", "Trade"] : [])]));
   for (const s of rows) {
     const own = held.get(s.id) ?? [];
+    const said = prep.get(s.id);
     write(
       row([
         s.full_name ?? "",
@@ -189,6 +195,7 @@ async function students(write: Write, filter: ListFilter): Promise<void> {
         s.is_active === false ? "Off" : "On",
         s.signup_source === "self" ? "Self" : "Institute",
         s.photo_path ? "Yes" : "No",
+        ...(asked ? [(said?.exams ?? []).map((slug) => seriesName.get(slug) ?? slug).join("; "), said?.trade ?? ""] : []),
       ]),
     );
   }

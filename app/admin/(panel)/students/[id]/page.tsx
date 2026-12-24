@@ -12,6 +12,7 @@ import { tScoresOf } from "@/lib/wt/cohorts";
 import { listPublishedPapers } from "@/lib/wt/db";
 import { batteryOf } from "@/lib/wt/series";
 import { StudentDetailView } from "@/components/admin/StudentDetailView";
+import { seriesTree } from "@/lib/series/store";
 
 /** One student's page: the data, then the view. */
 export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
@@ -37,7 +38,12 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
     photo_path: string | null;
     last_seen_at: string | null;
     session_id: string | null;
+    prep_exams?: string[] | null;
+    trade?: string | null;
   };
+  // What they said they are preparing for, by the series' names (read only when they said something).
+  const said = student.prep_exams ?? [];
+  const seriesNames = said.length > 0 ? new Map(((await seriesTree().catch(() => null)) ?? []).map((s) => [s.slug, s.name])) : new Map<string, string>();
 
   const [progress, attempts, mocks, held, packages, exam, papers, noteRow] = await Promise.all([
     batteryProgress(id),
@@ -75,6 +81,8 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         lastSeenAt: student.last_seen_at,
         note: (noteRow.data?.note as string | undefined) ?? "",
         hasDevice: Boolean(student.session_id),
+        preparing: said.map((slug) => seriesNames.get(slug) ?? slug),
+        trade: student.trade ?? "",
         now: Date.now(),
         progress,
         attempts: attempts.map((a, i) => ({

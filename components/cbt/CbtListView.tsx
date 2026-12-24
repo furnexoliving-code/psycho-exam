@@ -44,7 +44,7 @@ function grouped(items: CbtListItem[]): { name: string; items: CbtListItem[] }[]
   return [...groups].map(([name, list]) => ({ name, items: list }));
 }
 
-export function CbtListView({ student, items }: CbtListProps) {
+export function CbtListView({ student, items, heading, soon = [] }: CbtListProps) {
   const attempted = items.filter((i) => i.attempts > 0).length;
   const shares = items.map((i) => (i.best ? percentOf(i.best.score, i.best.maxScore) : null)).filter((p): p is number => p !== null);
   const bestShare = shares.length ? Math.max(...shares) : null;
@@ -54,8 +54,8 @@ export function CbtListView({ student, items }: CbtListProps) {
       <StudentHeader name={student.name} photoUrl={student.photoUrl} active="cbt" />
       <PageBand
         emoji="📘"
-        title="ALP CBT-2 Practice"
-        hindi="ALP CBT-2 अभ्यास"
+        title={heading?.title ?? "ALP CBT-2 Practice"}
+        hindi={heading ? heading.hindi : "ALP CBT-2 अभ्यास"}
         text={
           <>
             <p>Practice sets in English and Hindi on a screen like the real exam: question palette, Mark for Review, and marks cut for wrong answers.</p>
@@ -103,6 +103,18 @@ export function CbtListView({ student, items }: CbtListProps) {
           </EmptyState>
         ) : (
           <div className="space-y-8">
+            {soon.length > 0 && (
+              <p className="rounded-2xl border border-brand-line bg-brand-mist px-4 py-3 text-[13px] text-gray-700">
+                <span aria-hidden="true">🗓️</span> <b className="text-brand-ink">Opening soon:</b>{" "}
+                {soon.slice(0, 4).map((x, i) => (
+                  <span key={`${x.name}:${x.opensAt}`}>
+                    {i > 0 && " · "}
+                    {x.name} <span className="text-gray-500">({new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(x.opensAt))})</span>
+                  </span>
+                ))}
+                {soon.length > 4 && ` · and ${soon.length - 4} more`}
+              </p>
+            )}
             {grouped(items).map((group) => (
               <section key={group.name}>
                 <BlockTitle emoji="🗂️" title={group.name || "Practice tests"} hindi={group.name ? undefined : "अभ्यास टेस्ट"} count={group.items.length} />
@@ -124,7 +136,7 @@ export function CbtListView({ student, items }: CbtListProps) {
 
 /** One test: what it is, what it costs in time and marks, how the student has done, and the one button. */
 function TestCard({ item }: { item: CbtListItem }) {
-  const { test, locked, open, attempts, best, students } = item;
+  const { test, locked, open, attempts, best, students, offer } = item;
   const title = pick("en", test.titleEn, test.titleHi);
   const hindi = test.titleHi.trim();
   const neg = negativeLabel(test);
@@ -167,6 +179,11 @@ function TestCard({ item }: { item: CbtListItem }) {
           <Pill tone="green">
             <span aria-hidden="true">🆓</span> Free
           </Pill>
+        ) : offer !== undefined ? (
+          // By series: a paid test opens with a package that opens its section.
+          <Pill tone={locked ? "amber" : "green"}>
+            <span aria-hidden="true">{locked ? "🔒" : "✓"}</span> {locked ? "In a package" : "In your package"}
+          </Pill>
         ) : (
           <Pill tone="amber">
             <span aria-hidden="true">🔒</span> With any package
@@ -208,8 +225,8 @@ function TestCard({ item }: { item: CbtListItem }) {
       {/* The button sits on the card's floor, so a row of cards lines its buttons up. */}
       <div className="mt-auto pt-4">
         {locked ? (
-          <Link href="/packages" className={`${BTN_LINE} w-full`}>
-            See packages <span aria-hidden="true">→</span>
+          <Link href={offer?.href ?? "/packages"} className={`${BTN_LINE} w-full`}>
+            {offer ? `🔒 ${offer.name} · ${offer.price}` : "See packages"} <span aria-hidden="true">→</span>
           </Link>
         ) : open ? (
           <Link href={door} className={`${BTN_GO} w-full`}>

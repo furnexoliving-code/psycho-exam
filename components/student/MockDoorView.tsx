@@ -25,6 +25,12 @@ export interface MockDoorInput {
   latest: MockResult | null;
   /** False when the student's packages do not cover this mock. */
   inPackage: boolean;
+  /**
+   * Where the pages read the test series, why the mock is shut for this
+   * student (said in place of the Full Mock package line): the package
+   * that opens it, the day it opens, or that it is not in their series.
+   */
+  shut?: { title: string; hindi: string; href: string; link: string };
   status: MockStatus;
   exam: ExamSettings;
   /** The sitting the student has open, when it is on this mock. */
@@ -51,7 +57,7 @@ const IN_VIEW = "max-sm:sticky max-sm:bottom-3 max-sm:z-10";
 /** A note in place of the button, when the mock cannot be started from here. */
 const NOTE = "rounded-2xl border px-4 py-3 text-[13.5px] leading-relaxed";
 
-export function MockDoorView({ slug, profile, mock, papers, used, latest, inPackage, status, exam, inThis, inOther, spent, error, left, leaveAction }: MockDoorInput) {
+export function MockDoorView({ slug, profile, mock, papers, used, latest, inPackage, shut, status, exam, inThis, inOther, spent, error, left, leaveAction }: MockDoorInput) {
   return (
     <div className={PAGE}>
       <StudentHeader name={profile.full_name || "Candidate"} active="mocks" photoUrl={profile.photoUrl} />
@@ -230,6 +236,17 @@ export function MockDoorView({ slug, profile, mock, papers, used, latest, inPack
                   Finish it first
                 </Link>
                 .
+              </p>
+            ) : status === "live" && !spent && !inPackage && shut ? (
+              <p className={`${NOTE} border-amber-200 bg-amber-50 text-amber-900`}>
+                <span aria-hidden="true">🔒</span> {shut.title}{" "}
+                <Link href={shut.href} className="py-3.5 font-bold underline underline-offset-2">
+                  {shut.link}
+                </Link>
+                .
+                <span className="mt-0.5 block text-[13px]" lang="hi">
+                  {shut.hindi}
+                </span>
               </p>
             ) : status === "live" && !spent && !inPackage ? (
               <p className={`${NOTE} border-amber-200 bg-amber-50 text-amber-900`}>

@@ -89,7 +89,7 @@ function AttemptPill({ attempt }: { attempt: CbtPastAttempt }) {
   return <Pill tone="gray">Practice attempt</Pill>;
 }
 
-export function CbtIntroView({ student, test, locked, resume, attemptsLeft, past, notice }: CbtIntroProps) {
+export function CbtIntroView({ student, test, locked, resume, attemptsLeft, past, notice, shut }: CbtIntroProps) {
   const title = pick("en", test.titleEn, test.titleHi);
   const hindi = test.titleHi.trim() !== title.trim() ? test.titleHi.trim() : "";
   const noteEn = test.noteEn.trim();
@@ -219,7 +219,13 @@ export function CbtIntroView({ student, test, locked, resume, attemptsLeft, past
     <section className={frame} aria-labelledby="cbt-action">
       {(state === "start" || state === "resume") && <div className="h-1 bg-gradient-to-r from-brand-gold to-brand-flame" aria-hidden="true" />}
       <div className="p-4 sm:p-6">
-        {state === "locked" && (
+        {state === "locked" && shut && (
+          <>
+            <ActionTitle emoji="🔒" title={shut.title} hindi={shut.hindi} />
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-gray-700">{shut.text}</p>
+          </>
+        )}
+        {state === "locked" && !shut && (
           <>
             <ActionTitle emoji="🔒" title="This test comes with any package" hindi="यह टेस्ट किसी भी पैकेज के साथ मिलता है" />
             <p className="mt-1.5 text-[13.5px] leading-relaxed text-gray-700">It opens for you as soon as you hold any package of the portal.</p>
@@ -264,8 +270,8 @@ export function CbtIntroView({ student, test, locked, resume, attemptsLeft, past
         {state !== "used" && (
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
             {state === "locked" ? (
-              <Link href="/packages" className={BTN_GO}>
-                See packages <span aria-hidden="true">→</span>
+              <Link href={shut?.href ?? "/packages"} className={BTN_GO}>
+                {shut?.link ?? "See packages"} <span aria-hidden="true">→</span>
               </Link>
             ) : (
               <Link href={`${door}/exam`} className={`${BTN_GO} sm:px-8`}>
