@@ -1,9 +1,10 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { REVIEW_SETUP, REVIEW_VERSION, reviewVersion } from "@/lib/wt/counters";
 import { cbtChanged } from "./cache";
-import { QUESTION_COLUMNS, TEST_COLUMNS, toDraft, toTest, type QuestionRow, type TestRow } from "./rows";
+import { QUESTION_COLUMNS, QUESTION_COLUMNS_WITH_TOPIC, TEST_COLUMNS, toDraft, toKey, toPaper, toTest, type QuestionRow, type TestRow } from "./rows";
 import { MAX_QUESTIONS } from "./rules";
 import { buildSnapshot, four } from "./snapshot";
-import type { CbtQuestionDraft, CbtQuestionInput, CbtTest } from "./types";
+import type { CbtKey, CbtQuestion, CbtQuestionDraft, CbtQuestionInput, CbtTest } from "./types";
 
 /**
  * What the panel reads and writes of the CBT tests.
@@ -36,6 +37,23 @@ function fail(error: Failure): Error {
   return new Error(noTable ? SETUP_MESSAGE : error.message);
 }
 
+/** The database said it has no such column: a question's topic, on a database supabase/review.sql has not been run on. */
+function noColumn(error: Failure | null): boolean {
+  return !!error && (error.code === "42703" || error.code === "PGRST204" || /column .*topic|'topic' column/i.test(error.message));
+}
+
+/**
+ * Whether supabase/review.sql has been run on the database. A question's
+ * topic is a column of that file, and the counts and the marking-again of
+ * a test are its functions. Asked afresh where a topic is about to be
+ * saved, so a file run a moment ago is not missed.
+ */
+export async function reviewReady(fresh = false): Promise<boolean> {
+  return (await reviewVersion(fresh)) >= REVIEW_VERSION;
+}
+
+const TOPICS_SETUP = `A question's topic can be saved once supabase/review.sql has been run. ${REVIEW_SETUP}, or leave the topic empty for now.`;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** True for the shape every id here has. Anything else is asked of the database as an id and refused with an error no one can read. */
@@ -66,7 +84,8 @@ function detailColumns(d: CbtTestDetails) {
   };
 }
 
-function questionColumns(q: CbtQuestionInput) {
+/** The columns of one question as they are written. The topic goes only to a database that has the column. */
+function questionColumns(q: CbtQuestionInput, withTopic: boolean) {
   return {
     section: q.section,
     q_en: q.qEn,
@@ -77,7 +96,20 @@ function questionColumns(q: CbtQuestionInput) {
     explain_en: q.explainEn,
     explain_hi: q.explainHi,
     image_url: q.image,
+    ...(withTopic ? { topic: q.topic } : {}),
   };
+}
+
+/**
+ * Whether these questions may be written with their topics. True where
+ * the database keeps topics; false where it does not and none of them has
+ * one; refused, in words, where a topic would be lost.
+ */
+async function topicsFor(inputs: CbtQuestionInput[]): Promise<boolean> {
+  if (await reviewReady()) return true;
+  if (!inputs.some((q) => q.topic)) return false;
+  if (await reviewReady(true)) return true;
+  throw new Error(TOPICS_SETUP);
 }
 
 export interface CbtAdminListItem {
@@ -95,8 +127,12 @@ export async function listTestsForAdmin(): Promise<CbtAdminListItem[]> {
   if (error) throw fail(error);
   const tests = (data as unknown as TestRow[]).map(toTest);
 
-  // Counted by the database, two small requests a test: reading the rows
-  // to count them would pull every attempt of every student to this page.
+  // Where supabase/review.sql has been run, one call counts for every test.
+  const counted = await countsOfEveryTest();
+  if (counted) return tests.map((test) => ({ test, draftCount: counted.drafts[test.id] ?? 0, finished: counted.finished[test.id] ?? 0 }));
+
+  // Otherwise counted by the database, two small requests a test: reading
+  // the rows to count them would pull every attempt of every student to this page.
   return Promise.all(
     tests.map(async (test) => {
       const [drafts, finished] = await Promise.all([
@@ -106,6 +142,24 @@ export async function listTestsForAdmin(): Promise<CbtAdminListItem[]> {
       return { test, draftCount: drafts.count ?? 0, finished: finished.count ?? 0 };
     }),
   );
+}
+
+/** Every test's draft questions and attempts handed in, in one call; null where the database has no such function, or it failed. */
+async function countsOfEveryTest(): Promise<{ drafts: Record<string, number>; finished: Record<string, number> } | null> {
+  if (!(await reviewReady())) return null;
+  try {
+    const { data, error } = await createAdminClient().rpc("cbt_admin_counts");
+    if (error || !data || typeof data !== "object") return null;
+    const read = (raw: unknown): Record<string, number> => {
+      const out: Record<string, number> = {};
+      if (raw && typeof raw === "object" && !Array.isArray(raw)) for (const [id, n] of Object.entries(raw as Record<string, unknown>)) out[id] = Number(n) || 0;
+      return out;
+    };
+    const both = data as { drafts?: unknown; finished?: unknown };
+    return { drafts: read(both.drafts), finished: read(both.finished) };
+  } catch {
+    return null;
+  }
 }
 
 /** One test as its row stands, without its questions: what an action needs to check a question against. */
@@ -122,16 +176,30 @@ export interface CbtAdminTest {
   drafts: CbtQuestionDraft[];
   /** True when the questions here are not the ones students have. Never true of a test that is not published. */
   unpublishedChanges: boolean;
+  /** The database keeps a topic on each question (supabase/review.sql has been run). */
+  topics: boolean;
+  /** How many questions students have with another right answer than the draft now gives: publishing changes their marking. */
+  answersChanged: number;
+  /** The paper and the key as they were last published: what students sit and are marked by. Both empty before the first publish. */
+  live: { paper: CbtQuestion[]; key: CbtKey };
 }
 
 /** One test with its draft questions, for the editor. Null when there is no such test. */
 export async function loadTestForAdmin(id: string): Promise<CbtAdminTest | null> {
   if (!isId(id)) return null;
   const supabase = createAdminClient();
-  const [testRead, questionRead] = await Promise.all([
+  const questions = (columns: string) => supabase.from("cbt_questions").select(columns).eq("test_id", id).order("position").order("created_at").order("id");
+  let topics = await reviewReady();
+  const [testRead, firstRead] = await Promise.all([
     supabase.from("cbt_tests").select(`${TEST_COLUMNS}, paper, answer_key`).eq("id", id).maybeSingle(),
-    supabase.from("cbt_questions").select(QUESTION_COLUMNS).eq("test_id", id).order("position").order("created_at").order("id"),
+    questions(topics ? QUESTION_COLUMNS_WITH_TOPIC : QUESTION_COLUMNS),
   ]);
+  let questionRead = firstRead;
+  // The file's version said the column is there and the database says it is not: read without it rather than fail the page.
+  if (topics && noColumn(questionRead.error)) {
+    topics = false;
+    questionRead = await questions(QUESTION_COLUMNS);
+  }
   if (testRead.error) throw fail(testRead.error);
   if (questionRead.error) throw fail(questionRead.error);
   if (!testRead.data) return null;
@@ -144,7 +212,9 @@ export async function loadTestForAdmin(id: string): Promise<CbtAdminTest | null>
   // taken back again is not a change, and a question deleted is one.
   const now = buildSnapshot(drafts, test.sections);
   const unpublishedChanges = test.isPublished && !(sameData(now.paper, row.paper) && sameData(now.key, row.answer_key));
-  return { test, drafts, unpublishedChanges };
+  const live = { paper: toPaper(row.paper), key: toKey(row.answer_key) };
+  const answersChanged = test.isPublished ? drafts.filter((q) => live.key[q.id] !== undefined && live.key[q.id].answer !== q.answer).length : 0;
+  return { test, drafts, unpublishedChanges, topics, answersChanged, live };
 }
 
 /**
@@ -233,12 +303,13 @@ export async function addQuestions(testId: string, inputs: CbtQuestionInput[], m
   // numbers a setter sees are counted off that order, so the positions
   // themselves may start anywhere: new ones simply go after the last.
   const last = positions.length > 0 ? Math.max(...positions) : 0;
-  const rows = inputs.map((q, i) => ({ test_id: testId, position: last + 1 + i, ...questionColumns(q) }));
+  const withTopic = await topicsFor(inputs);
+  const rows = inputs.map((q, i) => ({ test_id: testId, position: last + 1 + i, ...questionColumns(q, withTopic) }));
   for (let from = 0; from < rows.length; from += BATCH) {
     const { error: failed } = await supabase.from("cbt_questions").insert(rows.slice(from, from + BATCH));
     if (failed) {
       await supabase.from("cbt_questions").delete().eq("test_id", testId).gt("position", last);
-      throw fail(failed);
+      throw noColumn(failed) ? new Error(TOPICS_SETUP) : fail(failed);
     }
   }
 
@@ -251,12 +322,14 @@ export async function addQuestions(testId: string, inputs: CbtQuestionInput[], m
 
 /** Saves one question over itself. The test is named too, so an id from another test changes nothing. */
 export async function saveQuestion(testId: string, id: string, input: CbtQuestionInput): Promise<void> {
+  const withTopic = await topicsFor([input]);
   const { data, error } = await createAdminClient()
     .from("cbt_questions")
-    .update({ ...questionColumns(input), updated_at: new Date().toISOString() })
+    .update({ ...questionColumns(input, withTopic), updated_at: new Date().toISOString() })
     .eq("id", id)
     .eq("test_id", testId)
     .select("id");
+  if (noColumn(error)) throw new Error(TOPICS_SETUP);
   if (error) throw fail(error);
   if (!data?.length) throw new Error("That question no longer exists. Reload the page.");
 }
@@ -302,10 +375,10 @@ export async function moveQuestion(testId: string, id: string, direction: "up" |
  * their answers, and the key, each as one block on the test's row. A
  * draft with anything wrong in it is refused, with what is wrong.
  */
-export async function publishTest(id: string): Promise<{ test: CbtTest; version: number; questions: number }> {
+export async function publishTest(id: string): Promise<{ test: CbtTest; version: number; questions: number; answersChanged: number }> {
   const loaded = await loadTestForAdmin(id);
   if (!loaded) throw new Error("That test no longer exists");
-  const { test, drafts } = loaded;
+  const { test, drafts, answersChanged } = loaded;
   const snapshot = buildSnapshot(drafts, test.sections);
   if (snapshot.problems.length > 0) {
     const more = snapshot.problems.length - 5;
@@ -325,7 +398,7 @@ export async function publishTest(id: string): Promise<{ test: CbtTest; version:
   if (error) throw fail(error);
   if (!data?.length) throw new Error("Someone else published this test at the same moment. Reload the page and look again.");
   cbtChanged();
-  return { test, version, questions: snapshot.paper.length };
+  return { test, version, questions: snapshot.paper.length, answersChanged };
 }
 
 /** Takes a test off the students' list. Its paper and its results are kept. */

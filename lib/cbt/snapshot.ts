@@ -31,13 +31,17 @@ export function buildSnapshot(drafts: CbtQuestionDraft[], sections: CbtSection[]
 
   let noHindi = 0;
   let noEnglish = 0;
+  let withTopic = 0;
   ordered.forEach((q, i) => {
     const n = i + 1;
     for (const line of problemsOf(q, known)) problems.push(`Question ${n}: ${line}`);
     if (!q.qHi.trim()) noHindi += 1;
     if (!q.qEn.trim()) noEnglish += 1;
     paper.push({ id: q.id, section: q.section, qEn: q.qEn, qHi: q.qHi, optionsEn: four(q.optionsEn), optionsHi: four(q.optionsHi), image: q.image });
-    key[q.id] = { answer: q.answer, explainEn: q.explainEn, explainHi: q.explainHi };
+    // The topic only where there is one: a test with no topics freezes to the key it always had.
+    const topic = (q.topic ?? "").trim();
+    key[q.id] = { answer: q.answer, explainEn: q.explainEn, explainHi: q.explainHi, ...(topic ? { topic } : {}) };
+    if (topic) withTopic += 1;
   });
 
   if (noHindi > 0) warnings.push(`${noHindi} question${noHindi === 1 ? " has" : "s have"} no Hindi text: a student reading in Hindi sees the English there.`);
@@ -45,6 +49,9 @@ export function buildSnapshot(drafts: CbtQuestionDraft[], sections: CbtSection[]
   for (const s of sections) {
     if (!ordered.some((q) => q.section === s.key)) warnings.push(`The section "${s.en || s.key}" has no questions.`);
   }
+  // Said only of a test that uses topics: one with none is not asked to start.
+  const noTopic = ordered.length - withTopic;
+  if (withTopic > 0 && noTopic > 0) warnings.push(`${noTopic} question${noTopic === 1 ? " has" : "s have"} no topic: ${noTopic === 1 ? "it is" : "they are"} left out of the topic-wise figures.`);
   return { paper, key, problems, warnings };
 }
 

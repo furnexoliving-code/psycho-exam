@@ -531,6 +531,7 @@ function FigureRow({
             <label className="text-[12px] font-semibold text-gray-700">
               Answer
               <select
+                key={String(q.answer)}
                 name="answer"
                 defaultValue={String(q.answer)}
                 className={`ml-2 rounded border px-2 py-1 text-[13px] font-normal ${

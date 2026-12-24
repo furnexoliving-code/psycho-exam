@@ -167,6 +167,7 @@ export default async function EditWatchPaper({
           </h3>
           <label className="mt-2 block max-w-xs">
             <select
+              key={row?.category ?? "watch"}
               name="category"
               defaultValue={row?.category ?? "watch"}
               className="w-full rounded border border-gray-400 px-3 py-2 text-[13px]"
@@ -239,6 +240,7 @@ export default async function EditWatchPaper({
           </h3>
           <label className="mt-2 block max-w-xs">
             <select
+              key={String(row?.font_scale ?? 1)}
               name="font_scale"
               defaultValue={String(row?.font_scale ?? 1)}
               className="w-full rounded border border-gray-400 px-3 py-2 text-[13px]"
@@ -281,6 +283,7 @@ export default async function EditWatchPaper({
               <label className="block">
                 <span className="mb-1 block text-[12px] font-semibold text-gray-700">Picture size</span>
                 <select
+                  key={String(features.pictureScale || 0)}
                   name="picture_scale"
                   defaultValue={String(features.pictureScale || 0)}
                   className="w-full rounded border border-gray-400 px-3 py-2 text-[13px]"
@@ -308,6 +311,7 @@ export default async function EditWatchPaper({
               <label className="block">
                 <span className="mb-1 block text-[12px] font-semibold text-gray-700">Study picture size</span>
                 <select
+                  key={String(features.studyScale)}
                   name="study_scale"
                   defaultValue={String(features.studyScale)}
                   className="w-full rounded border border-gray-400 px-3 py-2 text-[13px]"
@@ -602,6 +606,7 @@ export default async function EditWatchPaper({
                   How wide the image is drawn
                 </span>
                 <select
+                  key={String(row?.image_width_pct ?? 100)}
                   name="image_width_pct"
                   defaultValue={String(row?.image_width_pct ?? 100)}
                   className="w-full rounded border border-gray-400 px-3 py-2 text-[13px]"

@@ -2,6 +2,7 @@ import { revalidateTag, unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PAPERS_TAG } from "./db";
 import { cohortFromMoments, fetchAll } from "./cohort";
+import { countedCohorts } from "./counters";
 import { tScore } from "./tscore";
 
 const COHORTS_TAG = "wt-cohorts";
@@ -55,26 +56,48 @@ let held: { at: number; rows: Promise<CohortRow[]> } | null = null;
 const HOLD_MS = 60_000;
 
 /**
- * Every paper's cohort rows: from the table pg_cron keeps fresh every
- * minute (supabase/cohort-stats.sql), or worked out live by the database
- * until that file has been run.
+ * Every paper's cohort rows. A paper whose marks are kept counted
+ * (supabase/review.sql) is read from those counts: a few rows, always
+ * current. The rest come as before that file: from the table pg_cron
+ * kept fresh (supabase/cohort-stats.sql), or worked out live by the
+ * database where that file was never run.
  */
 async function readCohorts(): Promise<CohortRow[]> {
   const supabase = createAdminClient();
   const toRow = (r: CohortRow) => ({ paper_id: r.paper_id, total: Number(r.total), n: Number(r.n), mean: Number(r.mean), sd: Number(r.sd) });
-  try {
-    const kept = await fetchAll<CohortRow>((from, to) =>
-      supabase.from("watch_cohort_stats").select("paper_id, total, n, mean, sd").order("paper_id").order("total").range(from, to),
-    );
-    return kept.map(toRow);
-  } catch {
-    // The table is not there yet: the live figures, as before.
+  const paperIds = async () => ((await supabase.from("watch_papers").select("id")).data ?? []).map((p) => p.id as string);
+  const counted = await countedCohorts();
+
+  // Without the counts: as before.
+  if (!counted) {
+    const kept = await keptCohorts(supabase);
+    if (kept) return kept.map(toRow);
+    // The table is not there yet: the live figures.
+    const ids = await paperIds();
+    if (ids.length === 0) return [];
+    const { data } = await supabase.rpc("watch_cohorts", { p_papers: ids });
+    return ((data as CohortRow[] | null) ?? []).map(toRow);
   }
-  const { data: papers } = await supabase.from("watch_papers").select("id");
-  const ids = (papers ?? []).map((p) => p.id as string);
-  if (ids.length === 0) return [];
-  const { data } = await supabase.rpc("watch_cohorts", { p_papers: ids });
-  return ((data as CohortRow[] | null) ?? []).map(toRow);
+
+  // With them: the counted papers from the counts, and only the rest the old way.
+  const rest = (await paperIds()).filter((id) => !counted.papers.has(id));
+  if (rest.length === 0) return counted.cohorts;
+  const kept = await keptCohorts(supabase);
+  if (kept) {
+    const wanted = new Set(rest);
+    return [...counted.cohorts, ...kept.filter((r) => wanted.has(r.paper_id)).map(toRow)];
+  }
+  const { data } = await supabase.rpc("watch_cohorts", { p_papers: rest });
+  return [...counted.cohorts, ...((data as CohortRow[] | null) ?? []).map(toRow)];
+}
+
+/** The rows of the table pg_cron kept fresh, or null where there is no such table. */
+async function keptCohorts(supabase: ReturnType<typeof createAdminClient>): Promise<CohortRow[] | null> {
+  try {
+    return await fetchAll<CohortRow>((from, to) => supabase.from("watch_cohort_stats").select("paper_id, total, n, mean, sd").order("paper_id").order("total").range(from, to));
+  } catch {
+    return null;
+  }
 }
 
 /** The cohort rows of the papers named. */
@@ -110,18 +133,42 @@ export interface AttemptCount {
 }
 
 /**
- * Every paper's attempt count, by the database's own view, or by paging
+ * Every paper's attempt count. A paper whose marks are kept counted
+ * (supabase/review.sql) has the two figures on its own row; the rest are
+ * counted as before that file: by the database's own view, or by paging
  * through the attempts until supabase/attempt-counts.sql has been run.
  * The Results page used to ask for every attempt row at once, and the
  * API answers at most a thousand, so the later papers read 0.
  */
 export async function attemptCounts(): Promise<Map<string, AttemptCount>> {
   const supabase = createAdminClient();
-  const { data, error } = await supabase.from("watch_attempt_counts").select("paper_id, attempts, students");
+  const counted = await countedCohorts(true);
+  if (counted) {
+    const { data: papers, error } = await supabase.from("watch_papers").select("id");
+    if (!error) {
+      const rest = (papers ?? []).map((p) => p.id as string).filter((id) => !counted.papers.has(id));
+      if (rest.length === 0) return counted.papers;
+      // A few papers are still to be counted: only those are read the old way.
+      if (rest.length <= FEW_PAPERS) return new Map([...counted.papers, ...(await countAttempts(supabase, rest))]);
+    }
+  }
+  return countAttempts(supabase, null);
+}
+
+/** As many papers as are named in one request's address without making it too long. */
+const FEW_PAPERS = 40;
+
+/** The attempts and students of the papers named, or of every paper: the way of before the counts. */
+async function countAttempts(supabase: ReturnType<typeof createAdminClient>, only: string[] | null): Promise<Map<string, AttemptCount>> {
+  const view = supabase.from("watch_attempt_counts").select("paper_id, attempts, students");
+  const { data, error } = await (only ? view.in("paper_id", only) : view);
   if (!error && data) {
     return new Map((data as { paper_id: string; attempts: number; students: number }[]).map((r) => [r.paper_id, { attempts: Number(r.attempts), students: Number(r.students) }]));
   }
-  const rows = await fetchAll<{ paper_id: string; user_id: string | null }>((from, to) => supabase.from("watch_attempts").select("paper_id, user_id").order("id").range(from, to));
+  const rows = await fetchAll<{ paper_id: string; user_id: string | null }>((from, to) => {
+    const all = supabase.from("watch_attempts").select("paper_id, user_id");
+    return (only ? all.in("paper_id", only) : all).order("id").range(from, to);
+  });
   const seen = new Map<string, Set<string>>();
   const counts = new Map<string, AttemptCount>();
   for (const r of rows) {
@@ -142,6 +189,7 @@ export async function attemptCounts(): Promise<Map<string, AttemptCount>> {
 
 /** A result was recorded, or attempts were removed: the cohorts are read afresh on the next visit. */
 export function cohortsChanged(): void {
+  held = null;
   revalidateTag(COHORTS_TAG);
 }
 

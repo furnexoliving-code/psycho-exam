@@ -6,7 +6,7 @@ import { attempt, type SaveState } from "@/lib/admin-result";
 import { requireAdmin, requireEditor } from "@/lib/auth";
 import { logAction } from "@/lib/audit";
 import * as store from "@/lib/cbt/admin-store";
-import { inputProblems, parseImport } from "@/lib/cbt/import";
+import { inputProblems, parseImport, tidyTopic } from "@/lib/cbt/import";
 import { OPTION_LETTERS } from "@/lib/cbt/rules";
 import type { CbtQuestionInput, CbtSection, CbtTest } from "@/lib/cbt/types";
 import { NEGATIVE_CHOICES, parseSections } from "@/components/cbt/admin/form-fields";
@@ -96,6 +96,7 @@ function readQuestion(formData: FormData, sections: CbtSection[]): CbtQuestionIn
     explainEn: text(formData, "explain_en"),
     explainHi: text(formData, "explain_hi"),
     image: text(formData, "image") || null,
+    topic: tidyTopic(text(formData, "topic")),
   };
   const problems = inputProblems(input, new Set(sections.map((s) => s.key)));
   if (problems.length > 0) throw new Error(problems.join("; "));
@@ -215,10 +216,16 @@ export async function publishTest(_prev: SaveState | null, formData: FormData): 
   return attempt("Publish", async () => {
     await requireEditor(BACK);
     const id = idOf(formData, "test_id");
-    const { test, version, questions } = await store.publishTest(id);
+    const { test, version, questions, answersChanged } = await store.publishTest(id);
     refresh(id);
-    await logAction("CBT test published", `${test.titleEn}: version ${version}, ${questions} question${questions === 1 ? "" : "s"}`);
-    return `students now see version ${version}, with ${questions} question${questions === 1 ? "" : "s"}`;
+    revalidatePath(`${BACK}/${id}/review`);
+    const changed = answersChanged > 0 ? `, the right answer of ${answersChanged} changed` : "";
+    await logAction("CBT test published", `${test.titleEn}: version ${version}, ${questions} question${questions === 1 ? "" : "s"}${changed}`);
+    const sent = `students now see version ${version}, with ${questions} question${questions === 1 ? "" : "s"}`;
+    // Attempts handed in before this keep the marks they were given: the review page marks them again.
+    return answersChanged > 0
+      ? `${sent}. The right answer of ${answersChanged} question${answersChanged === 1 ? "" : "s"} changed: open "Review and re-mark" above to mark again the attempts already handed in`
+      : sent;
   });
 }
 

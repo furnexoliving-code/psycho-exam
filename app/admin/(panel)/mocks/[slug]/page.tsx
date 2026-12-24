@@ -74,7 +74,7 @@ export default async function MockEditor({
                   <td className="px-3 py-2 font-bold text-gray-700">{i + 1}</td>
                   <td className="px-3 py-2 font-semibold text-gray-900">{battery.title}</td>
                   <td className="px-3 py-2">
-                    <select name={`paper_${battery.id}`} defaultValue={chosenByBattery.get(battery.id) ?? ""} className="w-full max-w-md rounded border border-gray-400 px-3 py-2 text-[13px]">
+                    <select key={chosenByBattery.get(battery.id) ?? ""} name={`paper_${battery.id}`} defaultValue={chosenByBattery.get(battery.id) ?? ""} className="w-full max-w-md rounded border border-gray-400 px-3 py-2 text-[13px]">
                       <option value="">— not in this mock —</option>
                       {options.map((p) => (
                         <option key={p.id} value={p.id}>

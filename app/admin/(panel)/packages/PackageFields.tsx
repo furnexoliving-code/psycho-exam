@@ -35,7 +35,7 @@ export function PackageFields({ pkg }: { pkg?: Package }) {
         <>
           <label className="block">
             <span className="mb-1 block text-[12px] font-semibold text-gray-700">Exam</span>
-            <select name="exam" defaultValue={pkg?.exam ?? "alp"} className={field}>
+            <select key={pkg?.exam ?? "alp"} name="exam" defaultValue={pkg?.exam ?? "alp"} className={field}>
               {EXAMS.map((e) => (
                 <option key={e.id} value={e.id}>{e.name}</option>
               ))}
@@ -43,7 +43,7 @@ export function PackageFields({ pkg }: { pkg?: Package }) {
           </label>
           <label className="block">
             <span className="mb-1 block text-[12px] font-semibold text-gray-700">Opens</span>
-            <select name="kind" defaultValue={pkg?.kind ?? "combo"} className={field}>
+            <select key={pkg?.kind ?? "combo"} name="kind" defaultValue={pkg?.kind ?? "combo"} className={field}>
               {LEGACY_KINDS.map((k) => (
                 <option key={k} value={k}>{KIND_LABEL[k]}</option>
               ))}

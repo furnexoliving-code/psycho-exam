@@ -1,11 +1,11 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import type { SaveState } from "@/lib/admin-result";
 import { ImageUpload } from "@/components/admin/ImageUpload";
 import { RichText } from "@/components/cbt/RichText";
 import { isPictureAddress } from "@/lib/cbt/import";
-import { OPTION_LETTERS } from "@/lib/cbt/rules";
+import { MAX_TOPIC, OPTION_LETTERS } from "@/lib/cbt/rules";
 import { pick } from "@/lib/cbt/score";
 import type { CbtQuestionDraft, CbtSection, Lang } from "@/lib/cbt/types";
 import { saveQuestion } from "@/app/admin/(panel)/cbt/actions";
@@ -24,14 +24,15 @@ interface Fields {
   explainEn: string;
   explainHi: string;
   image: string;
+  topic: string;
 }
 
-function emptyFields(section: string): Fields {
-  return { section, qEn: "", qHi: "", optionsEn: ["", "", "", ""], optionsHi: ["", "", "", ""], answer: -1, explainEn: "", explainHi: "", image: "" };
+function emptyFields(section: string, topic = ""): Fields {
+  return { section, qEn: "", qHi: "", optionsEn: ["", "", "", ""], optionsHi: ["", "", "", ""], answer: -1, explainEn: "", explainHi: "", image: "", topic };
 }
 
 function fieldsOf(q: CbtQuestionDraft): Fields {
-  return { section: q.section, qEn: q.qEn, qHi: q.qHi, optionsEn: [...q.optionsEn], optionsHi: [...q.optionsHi], answer: q.answer, explainEn: q.explainEn, explainHi: q.explainHi, image: q.image ?? "" };
+  return { section: q.section, qEn: q.qEn, qHi: q.qHi, optionsEn: [...q.optionsEn], optionsHi: [...q.optionsHi], answer: q.answer, explainEn: q.explainEn, explainHi: q.explainHi, image: q.image ?? "", topic: q.topic };
 }
 
 /**
@@ -45,6 +46,7 @@ function fieldsOf(q: CbtQuestionDraft): Fields {
 export function QuestionForm({
   testId,
   sections,
+  topics,
   draft,
   number,
   onSaved,
@@ -52,6 +54,8 @@ export function QuestionForm({
 }: {
   testId: string;
   sections: CbtSection[];
+  /** The topics this test's questions already carry, to pick from; null where the database does not keep topics yet. */
+  topics: string[] | null;
   /** The question being changed; null to add one. */
   draft: CbtQuestionDraft | null;
   /** The number the question has, or will get, in the list. */
@@ -66,10 +70,18 @@ export function QuestionForm({
   const [state, formAction, pending] = useActionState(async (prev: SaveState | null, formData: FormData) => {
     const result = await saveQuestion(prev, formData);
     if (result.ok && draft) onSaved(result);
-    // After adding one, the form is ready for the next in the same section.
-    else if (result.ok) setFields((now) => emptyFields(now.section));
+    // After adding one, the form is ready for the next in the same section and topic: questions are typed a topic at a time.
+    else if (result.ok) setFields((now) => emptyFields(now.section, now.topic.replace(/\s+/g, " ").trim()));
     return result;
   }, null);
+  // The browser empties a form once its action is done: the section's list goes back to its first choice and the
+  // right answer's tick is taken off, whatever this component holds (the boxes of text are spared). Drawing the
+  // form once more puts back what it holds: the section kept for the next question, and after a save the server
+  // refused, the section and the answer as they were chosen.
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    if (state) redraw((n) => n + 1);
+  }, [state]);
 
   // A question whose section the test no longer has still shows it, so the setter sees what to change.
   const strayed = sections.length > 0 && fields.section !== "" && !sections.some((s) => s.key === fields.section);
@@ -88,20 +100,45 @@ export function QuestionForm({
         )}
       </div>
 
-      {sections.length > 0 && (
-        <label className="mt-3 block max-w-md">
-          <span className={label}>Section</span>
-          <select name="section" value={fields.section} onChange={(e) => set({ section: e.target.value })} className={`${field} bg-white`}>
-            {sections.map((s) => (
-              <option key={s.key} value={s.key}>
-                {s.en || s.key}
-                {s.hi ? ` / ${s.hi}` : ""}
-              </option>
-            ))}
-            {strayed && <option value={fields.section}>{fields.section} (not a section of this test: choose another)</option>}
-          </select>
-        </label>
-      )}
+      <div className={sections.length > 0 || topics ? "mt-3 grid gap-4 sm:grid-cols-2" : "hidden"}>
+        {sections.length > 0 && (
+          <label className="block">
+            <span className={label}>Section</span>
+            <select name="section" value={fields.section} onChange={(e) => set({ section: e.target.value })} className={`${field} bg-white`}>
+              {sections.map((s) => (
+                <option key={s.key} value={s.key}>
+                  {s.en || s.key}
+                  {s.hi ? ` / ${s.hi}` : ""}
+                </option>
+              ))}
+              {strayed && <option value={fields.section}>{fields.section} (not a section of this test: choose another)</option>}
+            </select>
+          </label>
+        )}
+        {topics && (
+          <label className="block">
+            <span className={label}>Topic (optional): what the question is about</span>
+            <input
+              name="topic"
+              value={fields.topic}
+              onChange={(e) => set({ topic: e.target.value })}
+              maxLength={MAX_TOPIC}
+              list={`topics-${testId}`}
+              placeholder="Percentage, Blood Relations, Ohm's Law…"
+              autoComplete="off"
+              className={`${field} bg-white`}
+            />
+            <datalist id={`topics-${testId}`}>
+              {topics.map((t) => (
+                <option key={t} value={t} />
+              ))}
+            </datalist>
+            <span className="mt-1 block text-[11px] text-gray-500">
+              Students see it with their result, and the review page shows which topics went badly. Spell a topic the same way each time; the box offers the ones already used.
+            </span>
+          </label>
+        )}
+      </div>
 
       <div className="mt-3 grid gap-4 lg:grid-cols-2">
         <Side

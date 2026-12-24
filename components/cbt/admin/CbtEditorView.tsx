@@ -28,6 +28,9 @@ export function CbtEditorView({
   warnings,
   unpublishedChanges,
   isAdmin,
+  topics = false,
+  answersChanged = 0,
+  editId = null,
 }: {
   test: CbtTest;
   drafts: CbtQuestionDraft[];
@@ -38,6 +41,12 @@ export function CbtEditorView({
   unpublishedChanges: boolean;
   /** Only the admin may delete a test. */
   isAdmin: boolean;
+  /** The database keeps a topic on each question (supabase/review.sql has been run). */
+  topics?: boolean;
+  /** Questions whose right answer in the draft is not the one students have. */
+  answersChanged?: number;
+  /** A question to open in the form straight away. */
+  editId?: string | null;
 }) {
   const negative = negativeValue(test);
   return (
@@ -50,15 +59,35 @@ export function CbtEditorView({
         <span className={`rounded px-2 py-0.5 text-[11px] font-semibold ${test.isPublished ? "bg-green-100 text-green-800" : "bg-gray-200 text-gray-700"}`}>
           {test.isPublished ? `Published v${test.version}` : "Draft"}
         </span>
-        {/* Only a published test has a page for students: until then its address answers "not found". */}
-        {test.isPublished && (
-          <Link href={`/cbt/${test.slug}`} target="_blank" className="ml-auto rounded border border-gray-400 bg-white px-4 py-1.5 text-[12px] font-semibold text-gray-800 hover:bg-gray-100">
-            See the students&apos; page ↗
-          </Link>
-        )}
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          {/* What students made of the paper: only a test that has been published has anything to show. */}
+          {test.version > 0 && (
+            <Link href={`/admin/cbt/${test.id}/review`} className="rounded border border-indigo-300 bg-indigo-50 px-4 py-1.5 text-[12px] font-semibold text-indigo-900 hover:bg-indigo-100">
+              📊 Review and re-mark
+            </Link>
+          )}
+          {/* Only a published test has a page for students: until then its address answers "not found". */}
+          {test.isPublished && (
+            <Link href={`/cbt/${test.slug}`} target="_blank" className="rounded border border-gray-400 bg-white px-4 py-1.5 text-[12px] font-semibold text-gray-800 hover:bg-gray-100">
+              See the students&apos; page ↗
+            </Link>
+          )}
+        </span>
       </div>
 
       <StatusLine test={test} draftCount={drafts.length} unpublishedChanges={unpublishedChanges} />
+      {answersChanged > 0 && (
+        <p className="mt-2 rounded border border-amber-300 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900">
+          <b>
+            The right answer of {answersChanged} question{answersChanged === 1 ? "" : "s"} is not the one students have.
+          </b>{" "}
+          Publishing sends the new answer{answersChanged === 1 ? "" : "s"}. Attempts already handed in keep their marks until you mark them again on the{" "}
+          <Link href={`/admin/cbt/${test.id}/review#remark`} className="font-semibold underline">
+            review page
+          </Link>
+          .
+        </p>
+      )}
 
       <nav className="mt-3 flex flex-wrap gap-1.5" aria-label="Jump to a part of this page">
         {[
@@ -113,7 +142,7 @@ export function CbtEditorView({
           </label>
           <label className="block">
             <span className={label}>A wrong answer takes off</span>
-            <select name="negative" defaultValue={negative} className={field}>
+            <select key={negative} name="negative" defaultValue={negative} className={field}>
               {NEGATIVE_CHOICES.map((c) => (
                 <option key={c.value} value={c.value}>
                   {c.label}
@@ -124,7 +153,7 @@ export function CbtEditorView({
           </label>
           <label className="block">
             <span className={label}>Who may take it</span>
-            <select name="access" defaultValue={test.access} className={field}>
+            <select key={test.access} name="access" defaultValue={test.access} className={field}>
               <option value="free">Every student (free)</option>
               <option value="paid">Only students with a package (paid)</option>
             </select>
@@ -166,9 +195,9 @@ export function CbtEditorView({
         warnings={warnings}
       />
 
-      <QuestionsPanel testId={test.id} sections={test.sections} drafts={drafts} />
+      <QuestionsPanel testId={test.id} sections={test.sections} drafts={drafts} topics={topics} editId={editId} />
 
-      <ImportBox testId={test.id} slug={test.slug} sections={test.sections} draftCount={drafts.length} />
+      <ImportBox testId={test.id} slug={test.slug} sections={test.sections} draftCount={drafts.length} topics={topics} />
 
       {isAdmin && (
         <RowForm action={deleteTest} className="mt-6">

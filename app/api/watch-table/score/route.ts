@@ -13,6 +13,7 @@ import { isOptionValue } from "@/lib/wt/parse-questions";
 import { currentMockStep } from "@/lib/wt/mock";
 import type { OptionValue } from "@/lib/wt/types";
 import { aggregateFromRows, cohortFromMoments, fetchAll, momentsFromAggregate, standingFromAggregate, type AttemptMark, type CohortAggregate } from "@/lib/wt/cohort";
+import { cohortAggregate } from "@/lib/wt/counters";
 
 /**
  * Scores an attempt on the server.
@@ -399,9 +400,11 @@ async function statsFor({
   // The cohort as one sum, done by the database, and this candidate's own
   // attempts — side by side. Fetching every attempt of the paper here used
   // to stop quietly at a thousand rows, so the figures went wrong for
-  // exactly the papers with the most candidates.
+  // exactly the papers with the most candidates. The sum is read off the
+  // paper's counted marks where they are kept (supabase/review.sql), and
+  // taken over the paper's attempts where they are not.
   const [aggregate, { data: ownRows }] = await Promise.all([
-    supabase.rpc("watch_cohort", { p_paper: paper.id, p_total: total, p_user: userId, p_marks: marks }).maybeSingle(),
+    cohortAggregate(supabase, { paper: paper.id, total, user: userId, marks }),
     supabase.from("watch_attempts").select("marks, total, attempted, duration_sec, submitted_at").eq("paper_id", paper.id).eq("user_id", userId).order("submitted_at", { ascending: true }),
   ]);
 

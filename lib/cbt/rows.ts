@@ -1,5 +1,6 @@
+import { isOption } from "./score";
 import { four } from "./snapshot";
-import type { CbtAnswers, CbtAttempt, CbtMarks, CbtQuestionDraft, CbtSection, CbtSectionMark, CbtTest, Lang } from "./types";
+import type { CbtAnswers, CbtAttempt, CbtKey, CbtMarks, CbtQuestion, CbtQuestionDraft, CbtSection, CbtSectionMark, CbtTest, Lang } from "./types";
 
 /**
  * The database's rows, and how each becomes what the rest of the code
@@ -70,6 +71,8 @@ export function toSections(raw: unknown): CbtSection[] {
 }
 
 export const QUESTION_COLUMNS = "id, test_id, position, section, q_en, q_hi, options_en, options_hi, answer, explain_en, explain_hi, image_url";
+/** The same with the topic: a column supabase/review.sql adds, so it is asked for only where that file has been run. */
+export const QUESTION_COLUMNS_WITH_TOPIC = `${QUESTION_COLUMNS}, topic`;
 
 export interface QuestionRow {
   id: string;
@@ -84,6 +87,8 @@ export interface QuestionRow {
   explain_en: string | null;
   explain_hi: string | null;
   image_url: string | null;
+  /** Missing where the column was not asked for. */
+  topic?: string | null;
 }
 
 export function toDraft(row: QuestionRow): CbtQuestionDraft {
@@ -99,7 +104,53 @@ export function toDraft(row: QuestionRow): CbtQuestionDraft {
     explainEn: row.explain_en ?? "",
     explainHi: row.explain_hi ?? "",
     image: row.image_url || null,
+    topic: (row.topic ?? "").trim(),
   };
+}
+
+/**
+ * The paper block of a test's row as questions. Each is rebuilt from the
+ * fields a student may see and nothing else, so an answer that found its
+ * way into the block could still not travel on to a browser. What is not
+ * a question is dropped, and every question leaves with four options in
+ * each language.
+ */
+export function toPaper(raw: unknown): CbtQuestion[] {
+  if (!Array.isArray(raw)) return [];
+  const paper: CbtQuestion[] = [];
+  for (const item of raw as unknown[]) {
+    if (!item || typeof item !== "object") continue;
+    const q = item as Record<string, unknown>;
+    if (typeof q.id !== "string" || !q.id) continue;
+    paper.push({
+      id: q.id,
+      section: textOf(q.section),
+      qEn: textOf(q.qEn),
+      qHi: textOf(q.qHi),
+      optionsEn: four(Array.isArray(q.optionsEn) ? q.optionsEn : null),
+      optionsHi: four(Array.isArray(q.optionsHi) ? q.optionsHi : null),
+      image: typeof q.image === "string" && q.image ? q.image : null,
+    });
+  }
+  return paper;
+}
+
+/** The key block of a test's row, by question id. An entry whose answer is not 0 to 3 is dropped, and its question is then not marked at all. */
+export function toKey(raw: unknown): CbtKey {
+  const key: CbtKey = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return key;
+  for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!value || typeof value !== "object") continue;
+    const entry = value as Record<string, unknown>;
+    if (!isOption(entry.answer)) continue;
+    const topic = textOf(entry.topic).trim();
+    key[id] = { answer: entry.answer, explainEn: textOf(entry.explainEn), explainHi: textOf(entry.explainHi), ...(topic ? { topic } : {}) };
+  }
+  return key;
+}
+
+function textOf(value: unknown): string {
+  return typeof value === "string" ? value : "";
 }
 
 export const ATTEMPT_COLUMNS =

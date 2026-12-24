@@ -1,4 +1,4 @@
-import { MAX_QUESTIONS, MAX_TEXT, OPTION_LETTERS } from "./rules";
+import { MAX_QUESTIONS, MAX_TEXT, MAX_TOPIC, OPTION_LETTERS } from "./rules";
 import { problemsOf } from "./snapshot";
 import type { CbtQuestionInput, CbtSection } from "./types";
 
@@ -15,6 +15,7 @@ import type { CbtQuestionInput, CbtSection } from "./types";
 /** The headings, in the order the template has them. */
 export const IMPORT_COLUMNS = [
   "section",
+  "topic",
   "question_en",
   "question_hi",
   "a_en",
@@ -55,6 +56,7 @@ const HI_OPTIONS: ImportColumn[] = ["a_hi", "b_hi", "c_hi", "d_hi"];
 /** The other names a heading may go by. People name their columns their own way. */
 const OTHER_NAMES: Record<ImportColumn, string[]> = {
   section: [],
+  topic: ["chapter", "topic_name", "sub_topic", "subtopic"],
   question_en: ["question", "english", "question_english"],
   question_hi: ["hindi", "question_hindi"],
   a_en: ["a", "option_a", "option_a_en", "a_english", "option_a_english"],
@@ -158,6 +160,7 @@ export function parseImport(text: string, sections: CbtSection[]): ImportResult 
       explainEn: at("explanation_en"),
       explainHi: at("explanation_hi"),
       image: at("image") || null,
+      topic: tidyTopic(at("topic")),
     };
 
     const lines = inputProblems(input, known);
@@ -192,7 +195,13 @@ export function inputProblems(q: CbtQuestionInput, knownSections: Set<string>): 
   const out = problemsOf(q, knownSections);
   if (q.explainEn.length > MAX_TEXT || q.explainHi.length > MAX_TEXT) out.push(`the explanation is longer than ${MAX_TEXT} characters`);
   if (q.image && !isPictureAddress(q.image)) out.push("the picture must be a web address that starts with https://");
+  if (q.topic.length > MAX_TOPIC) out.push(`the topic is longer than ${MAX_TOPIC} characters (a topic is a few words: "Profit and Loss")`);
   return out;
+}
+
+/** A topic as it is kept: one line, one space between its words, so "Profit  and Loss" and "Profit and Loss" are one topic. */
+export function tidyTopic(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
 }
 
 /**
@@ -205,8 +214,12 @@ export function isPictureAddress(address: string): boolean {
   return /^https:\/\/[^/]+\/./.test(address) || /^\/[^/]/.test(address);
 }
 
-/** A small sheet to start from: the headings and two rows that say they are examples. */
-export function templateCsv(sections: CbtSection[]): string {
+/**
+ * A small sheet to start from: the headings and two rows that say they
+ * are examples. The topic column is left out where the database does not
+ * keep topics yet, so a sheet made from the template can always be brought in.
+ */
+export function templateCsv(sections: CbtSection[], withTopic = true): string {
   const name = (i: number): string => {
     const s = sections[Math.min(i, sections.length - 1)];
     return s ? s.en || s.key : "";
@@ -214,6 +227,7 @@ export function templateCsv(sections: CbtSection[]): string {
   const examples: string[][] = [
     [
       name(0),
+      "Percentage",
       "Example: What is 15% of 240?",
       "उदाहरण: 240 का 15% कितना है?",
       "24",
@@ -231,6 +245,7 @@ export function templateCsv(sections: CbtSection[]): string {
     ],
     [
       name(1),
+      "Chemical formulas",
       "Example: The chemical formula of water is:",
       "उदाहरण: जल का रासायनिक सूत्र है:",
       "H_2O",
@@ -247,7 +262,9 @@ export function templateCsv(sections: CbtSection[]): string {
       "",
     ],
   ];
-  return [[...IMPORT_COLUMNS], ...examples].map((cells) => cells.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  const topicAt = IMPORT_COLUMNS.indexOf("topic");
+  const rows = [[...IMPORT_COLUMNS] as string[], ...examples].map((cells) => (withTopic ? cells : cells.filter((_, i) => i !== topicAt)));
+  return rows.map((cells) => cells.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
 
 /** A cell as a .csv file holds it: in quotes when it has a comma, a quote or a line break in it. */

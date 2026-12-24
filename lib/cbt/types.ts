@@ -68,6 +68,8 @@ export interface CbtKeyEntry {
   answer: number;
   explainEn: string;
   explainHi: string;
+  /** What the question is filed under ("Percentage"); left out when it has no topic. Kept with the key, so it is shown with a result and never while the test runs. */
+  topic?: string;
 }
 
 /** The answer key of one published paper, by question id. */
@@ -134,6 +136,8 @@ export interface CbtQuestionDraft {
   explainEn: string;
   explainHi: string;
   image: string | null;
+  /** What the question is filed under, as typed; empty when it has no topic. */
+  topic: string;
 }
 
 /** The same question before it has a row: what the import and the form produce. */
@@ -224,4 +228,14 @@ export interface CbtResultProps {
   standing: CbtStanding | null;
   /** Why there is no standing, in a line a student can read; null when there is one. */
   standingNote: string | null;
+  /** The share of students who got each question right, as a whole percentage by question id; null while too few have been counted. */
+  shares?: CbtShares | null;
+}
+
+/** How the students of a test did on each question: counted once each, on their first attempt handed in on time. */
+export interface CbtShares {
+  /** How many students the shares are of. */
+  students: number;
+  /** By question id: the share who chose the right option, 0 to 100. */
+  right: Record<string, number>;
 }

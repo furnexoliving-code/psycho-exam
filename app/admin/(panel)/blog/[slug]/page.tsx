@@ -41,7 +41,7 @@ export default async function PostEditor({ params }: { params: Promise<{ slug: s
           </label>
           <label className="block">
             <span className="mb-1 block text-[12px] font-semibold text-gray-700">Exam</span>
-            <select name="exam" defaultValue={post.exam} className={field}>
+            <select key={post.exam} name="exam" defaultValue={post.exam} className={field}>
               {EXAMS.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
             </select>
           </label>

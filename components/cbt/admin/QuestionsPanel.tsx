@@ -19,13 +19,31 @@ const rowButton = "font-semibold hover:underline disabled:cursor-default disable
  * picked. The form sits below rather than inside the list, so a question
  * and its Hindi can lie side by side at full width.
  */
-export function QuestionsPanel({ testId, sections, drafts }: { testId: string; sections: CbtSection[]; drafts: CbtQuestionDraft[] }) {
-  const [editingId, setEditingId] = useState<string | null>(null);
+export function QuestionsPanel({
+  testId,
+  sections,
+  drafts,
+  topics,
+  editId = null,
+}: {
+  testId: string;
+  sections: CbtSection[];
+  drafts: CbtQuestionDraft[];
+  /** The database keeps a topic on each question. */
+  topics: boolean;
+  /** A question to open in the form when the page arrives: the review page links here with one. */
+  editId?: string | null;
+}) {
+  const [editingId, setEditingId] = useState<string | null>(editId);
   const [note, setNote] = useState<SaveState | null>(null);
   const [busy, startTransition] = useTransition();
   const formBox = useRef<HTMLDivElement>(null);
 
   const known = new Set(sections.map((s) => s.key));
+  // The topics in use, most used first: the form offers them, so one topic is not spelt two ways.
+  const used = new Map<string, number>();
+  for (const q of drafts) if (q.topic) used.set(q.topic, (used.get(q.topic) ?? 0) + 1);
+  const topicList = [...used.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name]) => name);
   // A question deleted while its form was open has no form to show.
   const editingAt = drafts.findIndex((q) => q.id === editingId);
   const editing = editingAt >= 0 ? drafts[editingAt] : null;
@@ -62,6 +80,13 @@ export function QuestionsPanel({ testId, sections, drafts }: { testId: string; s
           </p>
         )}
       </div>
+      {topics && drafts.length > 0 && (
+        <p className="mt-1 text-[12px] text-gray-600">
+          {topicList.length === 0
+            ? "No question has a topic yet. A topic is optional: with one on each question, students and you see which topics went badly."
+            : `${topicList.length} topic${topicList.length === 1 ? "" : "s"} on ${drafts.filter((q) => q.topic).length} of ${drafts.length} questions.`}
+        </p>
+      )}
 
       {note && (
         <p role={note.ok ? "status" : "alert"} className={`mt-2 text-[13px] font-semibold ${note.ok ? "text-green-700" : "text-red-700"}`}>
@@ -90,6 +115,11 @@ export function QuestionsPanel({ testId, sections, drafts }: { testId: string; s
                   <p className="min-w-0 flex-1 basis-[240px] truncate text-[13px] text-gray-900" lang={q.qEn.trim() ? undefined : "hi"}>
                     {(q.qEn.trim() || q.qHi.trim() || "(no question text)").replace(/\s+/g, " ")}
                   </p>
+                  {q.topic && (
+                    <span className="max-w-[170px] shrink-0 truncate rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-900" title={`Topic: ${q.topic}`}>
+                      {q.topic}
+                    </span>
+                  )}
                   <span className="shrink-0 rounded bg-green-100 px-1.5 py-0.5 text-[11px] font-bold text-green-800">Answer {answer}</span>
                   {!q.qHi.trim() && <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">No Hindi</span>}
                   {!q.qEn.trim() && <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">No English</span>}
@@ -128,6 +158,7 @@ export function QuestionsPanel({ testId, sections, drafts }: { testId: string; s
           key={editing?.id ?? "new"}
           testId={testId}
           sections={sections}
+          topics={topics ? topicList : null}
           draft={editing}
           number={editing ? editingAt + 1 : drafts.length + 1}
           onSaved={(result) => {

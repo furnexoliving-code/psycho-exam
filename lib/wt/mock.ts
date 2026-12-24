@@ -6,6 +6,7 @@ import { gateOf, studentScope } from "@/lib/series/student";
 import { BATTERIES, CATEGORIES, categoryKind, hallPosition } from "./categories";
 import { resolveFeatures, type WatchFeatures } from "./types";
 import { cohortFromMoments } from "./cohort";
+import { cohortsOfPapers } from "./counters";
 import { tScore } from "./tscore";
 import { inSittingOrder, sittingOrder } from "./shuffle";
 import { PAPERS_TAG } from "./db";
@@ -613,7 +614,10 @@ async function finishMock(current: MockStep, attemptIds: string[]): Promise<void
     realIds.length
       ? supabase.from("watch_attempts").select("id, paper_id, marks, total, attempted, duration_sec").in("id", realIds)
       : Promise.resolve({ data: [] as { id: string; paper_id: string; marks: number; total: number; attempted: number; duration_sec: number | null }[] }),
-    supabase.rpc("watch_cohorts", { p_papers: papers.map((p) => p.id) }),
+    cohortsOfPapers(
+      supabase,
+      papers.map((p) => p.id),
+    ),
     supabase
       .from("watch_papers")
       .select("id, stats_min_attempts, reference_mean, reference_sd")

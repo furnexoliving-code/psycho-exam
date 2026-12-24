@@ -2,6 +2,7 @@ import Link from "next/link";
 import { formatDateTime, formatDayMonth } from "@/lib/format-time";
 import { rupees } from "@/lib/packages";
 import { examOf, LIVE_EXAM } from "@/lib/exams";
+import { HealthCard, type HealthData } from "./HealthCard";
 
 /** Everything the front page shows, worked out by the page and drawn here. */
 export interface HomeData {
@@ -19,6 +20,7 @@ export interface HomeData {
   coverage: { battery: number; title: string; kinds: { code: string; name: string; published: number }[] }[];
   attention: { text: string; href: string; label: string; tone: "warn" | "info" }[];
   log: { id: string; at: string; actor: string; action: string; details: string }[];
+  health: HealthData;
 }
 
 export function AdminHomeView({ d }: { d: HomeData }) {
@@ -135,6 +137,8 @@ export function AdminHomeView({ d }: { d: HomeData }) {
         </div>
         <p className="mt-2 text-[11px] text-gray-500">A grey code has no published paper yet: students see it as “coming soon”.</p>
       </section>
+
+      <HealthCard h={d.health} />
 
       <section className="mt-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
         <h2 className="text-[14px] font-bold text-gray-900">Quick actions</h2>

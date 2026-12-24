@@ -6,6 +6,7 @@ import { PsychoBand } from "@/components/cbt/PsychoBand";
 import { BlockTitle, BTN_LINE, BTN_NAVY, CARD, Meter, PAGE, PageBand, Pill, Stat, WRAP, type Tone } from "@/components/student/ui";
 import { brand } from "@/lib/fonts/brand";
 import { formatDateTime } from "@/lib/format-time";
+import { topicMarks } from "@/lib/cbt/review-math";
 import { pick, sectionName, spent } from "@/lib/cbt/score";
 import type { CbtResultProps, CbtSectionMark } from "@/lib/cbt/types";
 
@@ -59,7 +60,7 @@ function Verdict({ verdict }: { verdict: ReturnType<typeof sectionVerdict> }) {
   );
 }
 
-export function CbtResultView({ student, test, questions, answerKey, attempt, marks, standing, standingNote }: CbtResultProps) {
+export function CbtResultView({ student, test, questions, answerKey, attempt, marks, standing, standingNote, shares = null }: CbtResultProps) {
   const title = pick("en", test.titleEn, test.titleHi);
   const hindi = test.titleHi.trim() !== title.trim() ? test.titleHi.trim() : "";
   const door = `/cbt/${encodeURIComponent(test.slug)}`;
@@ -77,6 +78,11 @@ export function CbtResultView({ student, test, questions, answerKey, attempt, ma
     const accuracyOf = shareOf(mark.right, mark.right + mark.wrong);
     return { mark, en, hi: hi.trim() !== en.trim() ? hi : "", accuracy: accuracyOf, verdict: sectionVerdict(mark, accuracyOf), max: mark.total * test.marksRight };
   });
+
+  // The student's own answers by topic, the weakest topic first: where to work next. One topic alone is the whole paper again, and says nothing.
+  const topics = topicMarks(questions, answerKey, attempt.answers)
+    .map((mark) => ({ mark, accuracy: shareOf(mark.right, mark.right + mark.wrong), won: shareOf(mark.right, mark.total) ?? 0 }))
+    .sort((a, b) => a.won - b.won || b.mark.total - a.mark.total);
 
   return (
     <div className={`${brand.variable} ${PAGE}`}>
@@ -269,6 +275,43 @@ export function CbtResultView({ student, test, questions, answerKey, attempt, ma
           </section>
         )}
 
+        {topics.length > 1 && (
+          <section aria-labelledby="cbt-topics">
+            <BlockTitle id="cbt-topics" emoji="🎯" title="Topic by topic" hindi="टॉपिक के अनुसार" />
+            <p className="mt-1.5 text-[12.5px] leading-relaxed text-gray-500">
+              Your weakest topic comes first: that is where practice pays most.{" "}
+              <span lang="hi">सबसे कमज़ोर टॉपिक सबसे ऊपर है: अभ्यास वहीं से शुरू करें।</span>
+            </p>
+            <ul className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {topics.map(({ mark, accuracy: acc, won }) => (
+                <li key={mark.topic} className={`${CARD} p-3.5`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="min-w-0 text-[14px] font-extrabold leading-snug text-brand-ink [overflow-wrap:anywhere]">{mark.topic}</p>
+                    <span className="shrink-0 whitespace-nowrap text-[13px] font-extrabold tabular-nums text-brand-royal">
+                      {mark.right}
+                      <span className="text-[11px] font-semibold text-gray-500"> / {mark.total}</span>
+                    </span>
+                  </div>
+                  <div className="mt-2 flex items-center gap-2.5">
+                    <Meter percent={won} tone={toneOf(won)} className="flex-1" />
+                    <span className="w-[42px] text-right text-[12.5px] font-extrabold tabular-nums text-brand-ink">{Math.round(won)}%</span>
+                  </div>
+                  <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] font-semibold tabular-nums">
+                    <span className="text-emerald-700">
+                      <span aria-hidden="true">✓</span> {mark.right} right
+                    </span>
+                    <span className="text-rose-700">
+                      <span aria-hidden="true">✗</span> {mark.wrong} wrong
+                    </span>
+                    <span className="text-gray-500">{mark.blank} not answered</span>
+                    {acc !== null && mark.right + mark.wrong >= 3 && <span className="text-gray-500">accuracy {acc}%</span>}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <PsychoBand />
 
         <div className="flex flex-col gap-2 sm:flex-row">
@@ -283,7 +326,7 @@ export function CbtResultView({ student, test, questions, answerKey, attempt, ma
         <section aria-labelledby="cbt-review">
           <BlockTitle id="cbt-review" emoji="📝" title="Answer review" hindi="उत्तरों की समीक्षा" />
           <div className="mt-3">
-            <CbtReview questions={questions} answerKey={answerKey} answers={attempt.answers} sections={test.sections} lang={attempt.lang} />
+            <CbtReview questions={questions} answerKey={answerKey} answers={attempt.answers} sections={test.sections} lang={attempt.lang} shares={shares} />
           </div>
         </section>
       </main>

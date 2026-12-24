@@ -4,11 +4,12 @@ import type { Profile } from "@/lib/auth";
 import { accessFor, type Access } from "@/lib/packages";
 import { gateOf, studentScope } from "@/lib/series/student";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { ATTEMPT_COLUMNS, TEST_COLUMNS, toAttempt, toTest, type AttemptRow, type TestRow } from "./rows";
-import { CBT_TAG, GRACE_SEC, MAX_ATTEMPTS, RANK_MIN } from "./rules";
-import { isOption, standingFrom } from "./score";
-import { four } from "./snapshot";
-import type { CbtAnswers, CbtAttempt, CbtKey, CbtMarks, CbtQuestion, CbtStanding, CbtTest, Lang } from "./types";
+import { REVIEW_VERSION, reviewVersion } from "@/lib/wt/counters";
+import { percent, toSplit } from "./review-math";
+import { ATTEMPT_COLUMNS, TEST_COLUMNS, toAttempt, toKey, toPaper, toTest, type AttemptRow, type TestRow } from "./rows";
+import { CBT_TAG, GRACE_SEC, MAX_ATTEMPTS, RANK_MIN, SHARE_MIN } from "./rules";
+import { standingFrom } from "./score";
+import type { CbtAnswers, CbtAttempt, CbtKey, CbtMarks, CbtQuestion, CbtShares, CbtStanding, CbtTest, Lang } from "./types";
 
 /**
  * Every database call of the student side of the CBT practice tests.
@@ -151,6 +152,53 @@ interface CountRow {
 }
 
 /**
+ * The share of a test's students who got each question right, for the
+ * line under a question on a result. Of the students counted: each one's
+ * first attempt, handed in on time. Null until SHARE_MIN of them are
+ * counted, on a database supabase/review.sql has not been run on, and
+ * whenever the counts cannot be read; this never throws.
+ *
+ * Kept for ten minutes a test, so every student opening a result that
+ * while costs one read between them. That read also counts a small batch
+ * of the answers still waiting, which is how the shares keep up between
+ * the runs of the database's own job.
+ */
+export async function questionShares(test: Pick<CbtTest, "id" | "version">): Promise<CbtShares | null> {
+  try {
+    return await unstable_cache(
+      async () => {
+        if ((await reviewVersion()) < REVIEW_VERSION) return null;
+        const [counts, key] = await Promise.all([createAdminClient().rpc("cbt_question_counts", { p_test: test.id, p_limit: SHARE_BATCH }), loadKey(test)]);
+        // Kept as "none" all the same: a database that cannot answer is not asked again by every result opened.
+        if (counts.error) {
+          console.error(`cbt: the answer counts of test ${test.id} could not be read (${counts.error.message})`);
+          return null;
+        }
+        const counted = (counts.data ?? {}) as { attempts?: unknown; rows?: unknown };
+        const students = Math.floor(Number(counted.attempts)) || 0;
+        if (students < SHARE_MIN) return null;
+        const rows = counted.rows && typeof counted.rows === "object" ? (counted.rows as Record<string, unknown>) : {};
+        const right: Record<string, number> = {};
+        for (const [id, entry] of Object.entries(key)) {
+          const picks = toSplit(rows[id]);
+          // A student removed since can leave more answers than students: the share is never of fewer than answered.
+          right[id] = percent(picks[entry.answer], Math.max(students, picks[0] + picks[1] + picks[2] + picks[3]));
+        }
+        return { students, right };
+      },
+      ["cbt-shares", test.id, String(test.version)],
+      { tags: [CBT_TAG], revalidate: 600 },
+    )();
+  } catch (error) {
+    console.error(`cbt: the shares of test ${test.id} could not be worked out (${reasonOf(error)})`);
+    return null;
+  }
+}
+
+/** Attempts counted by one read of the shares: a tenth of a second's work, never a wait a student would notice. */
+const SHARE_BATCH = 300;
+
+/**
  * One of the two big blocks publishing writes on a test's row, as the
  * database holds it. Asked for by the version the list gave: a test
  * published again in between is not read into the old version's entry.
@@ -161,49 +209,6 @@ async function readBlock(test: Pick<CbtTest, "id" | "version">, column: "paper" 
   if (error) throw new Error(error.message);
   if (!data) throw new Error("the test is not published in this version");
   return (data as Record<string, unknown>)[column];
-}
-
-/**
- * The paper block as questions. Each is rebuilt from the fields a student
- * may see and nothing else, so an answer that found its way into the
- * block could still not travel on to a browser. What is not a question
- * is dropped, and every question leaves with four options in each language.
- */
-function toPaper(raw: unknown): CbtQuestion[] {
-  if (!Array.isArray(raw)) return [];
-  const paper: CbtQuestion[] = [];
-  for (const item of raw as unknown[]) {
-    if (!item || typeof item !== "object") continue;
-    const q = item as Record<string, unknown>;
-    if (typeof q.id !== "string" || !q.id) continue;
-    paper.push({
-      id: q.id,
-      section: textOf(q.section),
-      qEn: textOf(q.qEn),
-      qHi: textOf(q.qHi),
-      optionsEn: four(Array.isArray(q.optionsEn) ? q.optionsEn : null),
-      optionsHi: four(Array.isArray(q.optionsHi) ? q.optionsHi : null),
-      image: typeof q.image === "string" && q.image ? q.image : null,
-    });
-  }
-  return paper;
-}
-
-/** The key block by question id. An entry whose answer is not 0 to 3 is dropped, and its question is then not marked at all. */
-function toKey(raw: unknown): CbtKey {
-  const key: CbtKey = {};
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return key;
-  for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
-    if (!value || typeof value !== "object") continue;
-    const entry = value as Record<string, unknown>;
-    if (!isOption(entry.answer)) continue;
-    key[id] = { answer: entry.answer, explainEn: textOf(entry.explainEn), explainHi: textOf(entry.explainHi) };
-  }
-  return key;
-}
-
-function textOf(value: unknown): string {
-  return typeof value === "string" ? value : "";
 }
 
 function reasonOf(error: unknown): string {

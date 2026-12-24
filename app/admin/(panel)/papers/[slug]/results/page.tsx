@@ -12,6 +12,7 @@ import {
   type AttemptMark,
   type CohortAggregate,
 } from "@/lib/wt/cohort";
+import { cohortAggregate } from "@/lib/wt/counters";
 import { decideCutOff } from "@/lib/wt/cutoff";
 import { resolveResultView } from "@/lib/wt/types";
 import { ResultsTable, type ResultRow } from "./ResultsTable";
@@ -58,9 +59,7 @@ export default async function PaperResultsPage({
         .order("id")
         .range(from, to),
     ),
-    supabase
-      .rpc("watch_cohort", { p_paper: paper.id, p_total: total, p_user: null, p_marks: 0 })
-      .maybeSingle(),
+    cohortAggregate(supabase, { paper: paper.id, total, user: null, marks: 0 }),
   ]);
 
   const view = resolveResultView(paper.result_view ?? undefined);

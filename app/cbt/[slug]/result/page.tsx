@@ -5,7 +5,7 @@ import { NoPrint } from "@/components/NoPrint";
 import { requireUser } from "@/lib/auth";
 import { RANK_MIN } from "@/lib/cbt/rules";
 import { pick } from "@/lib/cbt/score";
-import { findPublishedTest, isUuid, latestFinishedAttempt, loadAttempt, loadKey, loadPaper, standingOf } from "@/lib/cbt/store";
+import { findPublishedTest, isUuid, latestFinishedAttempt, loadAttempt, loadKey, loadPaper, questionShares, standingOf } from "@/lib/cbt/store";
 import type { CbtAttempt, CbtStanding } from "@/lib/cbt/types";
 import { gateOf, studentScope } from "@/lib/series/student";
 import { photoUrlOf } from "@/lib/photo";
@@ -50,7 +50,13 @@ export default async function CbtResultPage({
   if (!attempt.submittedAt || !attempt.marks) redirect(`${door}/exam`);
 
   // Only now, with a closed attempt of this student's in hand, is the key read.
-  const [questions, answerKey, standing] = await Promise.all([loadPaper(test), loadKey(test), attempt.ranked ? standingOf(test.id, attempt.marks.score) : null]);
+  const [questions, answerKey, standing, shares] = await Promise.all([
+    loadPaper(test),
+    loadKey(test),
+    attempt.ranked ? standingOf(test.id, attempt.marks.score) : null,
+    // How the other students did on each question: of all of them together, so nothing of any one student.
+    questionShares(test),
+  ]);
   // A result drawn without its questions would look like a paper with
   // none. Saying the page failed, with its Try again, beats that.
   if (questions.length === 0 || Object.keys(answerKey).length === 0) throw new Error("The paper of a CBT result could not be read");
@@ -66,6 +72,7 @@ export default async function CbtResultPage({
         marks={attempt.marks}
         standing={standing}
         standingNote={standingNoteOf(attempt, standing)}
+        shares={shares}
       />
     </NoPrint>
   );

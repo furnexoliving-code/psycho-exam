@@ -19,6 +19,16 @@ export const STUDENTS_MIN = 25;
 export const MAX_QUESTIONS = 200;
 export const MAX_TEXT = 4000;
 
+/** The most characters in a question's topic: a chip's worth, "Profit and Loss", not a sentence. */
+export const MAX_TOPIC = 60;
+
+/**
+ * "62% of students got this right" is said under a question only once
+ * this many students have been counted on the test: a share of a handful
+ * says nothing, as with the count on a test's card.
+ */
+export const SHARE_MIN = 25;
+
 /** The letters the options go by, on screen and in an import. */
 export const OPTION_LETTERS = ["A", "B", "C", "D"] as const;
 

@@ -141,3 +141,59 @@ export async function saveSeriesSettings(next: SeriesSettings): Promise<void> {
   if (error) throw new Error(error.message);
   revalidateTag(TAG);
 }
+
+/**
+ * Whether a rank and a T-score are read from the counts kept by
+ * supabase/review.sql (a few rows a paper) or worked out over every
+ * attempt of the paper, as before that file. On once the file has been
+ * run, and the admin can switch it back from the panel's Home: the two
+ * give the same figures, the counts in a fraction of the time.
+ */
+export interface ReviewSettings {
+  quickRank: boolean;
+  /** The disk the database's plan allows, in GB: the panel's Home measures the database against it. */
+  diskGb: number;
+}
+
+/** The disk of the plan the portal runs on today; the admin changes it on Home when the plan changes. */
+export const DEFAULT_DISK_GB = 8;
+
+function reviewOf(value: unknown): ReviewSettings {
+  const v = (value ?? {}) as Partial<ReviewSettings>;
+  const disk = Number(v.diskGb);
+  return { quickRank: v.quickRank !== false, diskGb: Number.isFinite(disk) && disk >= 1 && disk <= 100000 ? disk : DEFAULT_DISK_GB };
+}
+
+/** The last answer the database gave, kept for a moment it cannot be asked. */
+let lastReview: ReviewSettings | null = null;
+
+export async function reviewSettings(): Promise<ReviewSettings> {
+  try {
+    lastReview = await unstable_cache(
+      async () => {
+        const { data, error } = await createAdminClient().from("portal_settings").select("value").eq("key", "review").maybeSingle();
+        // Not cached: a moment's failure must not decide the pages for a minute.
+        if (error) throw new Error(error.message);
+        return reviewOf(data?.value);
+      },
+      ["review-settings"],
+      // A minute: the switch reaches every result page within it.
+      { tags: [TAG], revalidate: 60 },
+    )();
+    return lastReview;
+  } catch {
+    return lastReview ?? reviewOf(null);
+  }
+}
+
+/** Saves what is given and keeps the rest as it stands. */
+export async function saveReviewSettings(next: Partial<ReviewSettings>): Promise<void> {
+  const supabase = createAdminClient();
+  // Read straight from the table, not the minute-old copy: two saves a moment apart must not undo each other.
+  const { data, error: readError } = await supabase.from("portal_settings").select("value").eq("key", "review").maybeSingle();
+  if (readError) throw new Error(readError.message);
+  const value = { ...reviewOf(data?.value), ...next };
+  const { error } = await supabase.from("portal_settings").upsert({ key: "review", value, updated_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+  revalidateTag(TAG);
+}

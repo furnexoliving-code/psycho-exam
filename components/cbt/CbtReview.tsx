@@ -5,7 +5,7 @@ import { RichText } from "@/components/cbt/RichText";
 import { CARD, CHIP, CHIP_ON, Pill, type Tone } from "@/components/student/ui";
 import { OPTION_LETTERS } from "@/lib/cbt/rules";
 import { isOption, pick, sectionName } from "@/lib/cbt/score";
-import type { CbtAnswers, CbtKey, CbtQuestion, CbtSection, Lang } from "@/lib/cbt/types";
+import type { CbtAnswers, CbtKey, CbtQuestion, CbtSection, CbtShares, Lang } from "@/lib/cbt/types";
 
 /**
  * The answer review under a result: every question of the paper with the
@@ -37,6 +37,8 @@ const WORDS = {
     viewIn: "View in",
     none: "No questions in this list.",
     showing: (shown: number, total: number) => `Showing ${shown} of ${total} questions`,
+    gotRight: (share: number) => `${share}% of students got this right`,
+    sharesOf: (students: string) => `The share who got each question right is of the ${students} students counted on this test so far.`,
   },
   hi: {
     all: "सभी",
@@ -52,6 +54,8 @@ const WORDS = {
     viewIn: "भाषा",
     none: "इस सूची में कोई प्रश्न नहीं है।",
     showing: (shown: number, total: number) => `${total} में से ${shown} प्रश्न दिख रहे हैं`,
+    gotRight: (share: number) => `${share}% विद्यार्थियों ने इसका सही उत्तर दिया`,
+    sharesOf: (students: string) => `हर प्रश्न पर सही उत्तर देने वालों का प्रतिशत इस टेस्ट में अब तक गिने गए ${students} विद्यार्थियों में से है।`,
   },
 } as const;
 
@@ -78,6 +82,7 @@ export function CbtReview({
   answers,
   sections,
   lang: firstLang,
+  shares = null,
 }: {
   questions: CbtQuestion[];
   answerKey: CbtKey;
@@ -85,6 +90,8 @@ export function CbtReview({
   sections: CbtSection[];
   /** The language the attempt was sat in: the review opens in it. */
   lang: Lang;
+  /** How the test's students did on each question; null while too few have been counted. */
+  shares?: CbtShares | null;
 }) {
   const [show, setShow] = useState<Show>("all");
   const [lang, setLang] = useState<Lang>(firstLang);
@@ -136,6 +143,7 @@ export function CbtReview({
 
       <p className="mt-3 text-[12.5px] text-gray-500" aria-live="polite">
         {t.showing(shown.length, rows.length)}
+        {shares && <span className="block sm:ml-2 sm:inline">{t.sharesOf(shares.students.toLocaleString("en-IN"))}</span>}
       </p>
 
       {shown.length === 0 ? (
@@ -143,8 +151,9 @@ export function CbtReview({
       ) : (
         <ol className="mt-3 space-y-3">
           {shown.map(({ q, n, entry, chosen, status }) => {
-            const section = q.section ? sectionName(sections, q.section, lang) : "";
+            const section = [q.section ? sectionName(sections, q.section, lang) : "", entry.topic ?? ""].filter(Boolean).join(" · ");
             const explanation = pick(lang, entry.explainEn, entry.explainHi);
+            const share = shares?.right[q.id];
             return (
               <li key={q.id} className={`${CARD} p-4 [overflow-wrap:anywhere] sm:p-5`}>
                 <div className="flex items-start gap-2.5">
@@ -196,6 +205,15 @@ export function CbtReview({
                     );
                   })}
                 </ol>
+                {share !== undefined && (
+                  <p className="mt-3 flex items-center gap-2 text-[12.5px] font-semibold text-gray-600">
+                    <span aria-hidden="true">📊</span>
+                    <span>{t.gotRight(share)}</span>
+                    <span className="h-1.5 w-20 overflow-hidden rounded-full bg-[#e8edf7]" aria-hidden="true">
+                      <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${Math.max(0, Math.min(100, share))}%` }} />
+                    </span>
+                  </p>
+                )}
                 {explanation.trim() && (
                   <p className="mt-3 rounded-xl bg-brand-mist px-3 py-2.5 text-[13.5px] leading-relaxed text-gray-700 ring-1 ring-brand-line">
                     <b className="text-brand-navy">{t.explanation}: </b>

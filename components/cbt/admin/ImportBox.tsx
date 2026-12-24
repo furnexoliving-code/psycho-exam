@@ -20,7 +20,21 @@ const MAX_FILE_BYTES = 2 * 1024 * 1024;
  * check again when a button is pressed; this one is for the setter's
  * eyes, not for safety.
  */
-export function ImportBox({ testId, slug, sections, draftCount }: { testId: string; slug: string; sections: CbtSection[]; draftCount: number }) {
+export function ImportBox({
+  testId,
+  slug,
+  sections,
+  draftCount,
+  topics,
+}: {
+  testId: string;
+  slug: string;
+  sections: CbtSection[];
+  draftCount: number;
+  /** The database keeps a topic on each question: the template then has the column. */
+  topics: boolean;
+}) {
+  const headings = IMPORT_COLUMNS.filter((column) => topics || column !== "topic");
   const [text, setText] = useState("");
   const [checked, setChecked] = useState<ImportResult | null>(null);
   const [fileNote, setFileNote] = useState<string | null>(null);
@@ -54,7 +68,7 @@ export function ImportBox({ testId, slug, sections, draftCount }: { testId: stri
 
   const downloadTemplate = () => {
     // The mark in front tells Excel the file is UTF-8; without it Excel shows the Hindi as rows of odd letters.
-    const url = URL.createObjectURL(new Blob(["\uFEFF", templateCsv(sections)], { type: "text/csv;charset=utf-8" }));
+    const url = URL.createObjectURL(new Blob(["\uFEFF", templateCsv(sections, topics)], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = `${slug}-questions.csv`;
@@ -95,7 +109,7 @@ export function ImportBox({ testId, slug, sections, draftCount }: { testId: stri
 
       <div className="mt-3 rounded border border-gray-300 bg-gray-50 p-3 text-[12px] text-gray-700">
         <p className="font-semibold text-gray-800">The headings of the first row</p>
-        <p className="mt-1 break-words font-mono text-[11.5px] leading-relaxed text-gray-800">{IMPORT_COLUMNS.join("  ·  ")}</p>
+        <p className="mt-1 break-words font-mono text-[11.5px] leading-relaxed text-gray-800">{headings.join("  ·  ")}</p>
         <ul className="mt-2 list-disc space-y-0.5 pl-5">
           <li>
             <b>answer</b> is the letter of the right option: A, B, C or D (1, 2, 3 or 4 works too).
@@ -103,6 +117,11 @@ export function ImportBox({ testId, slug, sections, draftCount }: { testId: stri
           {sections.length > 0 && (
             <li>
               <b>section</b> is one of: {sections.map((s) => s.en || s.key).join(", ")}. The Hindi name or the short name works too.
+            </li>
+          )}
+          {topics && (
+            <li>
+              <b>topic</b> is a few words on what the question is about (Percentage, Blood Relations). It may be left empty; spell one topic the same way on every row.
             </li>
           )}
           <li>The Hindi columns, the explanations and the picture may be left empty. A question needs its text and all four options in at least one language.</li>
