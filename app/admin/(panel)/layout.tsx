@@ -12,31 +12,45 @@ import { isConfigured, mayOpen, missingConfig, requirePanel, type Section } from
  */
 export const maxDuration = 40;
 
-/** Every page, grouped by what it is about, with the section it belongs to; an account sees only its own. */
-const NAV: { title: string; items: { href: string; label: string; icon: string; section: Section }[] }[] = [
-  { title: "Overview", items: [{ href: "/admin", label: "Home", icon: "🏠", section: "admin" }] },
+/**
+ * Every page with the section it belongs to; an account sees only its own.
+ * Four stand at the top on their own, the rest are grouped by what they
+ * are about. Papers, Full Mocks and CBT tests are made on their own pages,
+ * reached from the Test Bank, which is marked while one of them is open.
+ */
+const NAV: { title: string; items: { href: string; label: string; icon: string; section: Section; also?: string[] }[] }[] = [
   {
-    title: "Students",
+    title: "",
     items: [
+      { href: "/admin", label: "Home", icon: "🏠", section: "admin" },
+      { href: "/admin/series", label: "Test Series", icon: "🗂️", section: "admin" },
+      { href: "/admin/bank", label: "Test Bank", icon: "🗃️", section: "papers", also: ["/admin/papers", "/admin/mocks", "/admin/cbt"] },
       { href: "/admin/students", label: "Students", icon: "🎓", section: "students" },
-      { href: "/admin/packages", label: "Packages", icon: "🎟️", section: "admin" },
-      { href: "/admin/coupons", label: "Coupons", icon: "🏷️", section: "admin" },
-      { href: "/admin/orders", label: "Orders & payments", icon: "₹", section: "admin" },
     ],
   },
   {
-    title: "Content",
+    title: "Sales",
     items: [
-      { href: "/admin/series", label: "Test Series", icon: "🗂️", section: "admin" },
-      { href: "/admin/papers", label: "Test Papers", icon: "📝", section: "papers" },
-      { href: "/admin/mocks", label: "Full Mocks", icon: "🏁", section: "papers" },
-      { href: "/admin/cbt", label: "CBT Tests", icon: "📘", section: "papers" },
+      { href: "/admin/orders", label: "Orders & payments", icon: "₹", section: "admin" },
+      { href: "/admin/packages", label: "Packages", icon: "🎟️", section: "admin" },
+      { href: "/admin/coupons", label: "Coupons", icon: "🏷️", section: "admin" },
+    ],
+  },
+  {
+    title: "Results & review",
+    items: [
+      { href: "/admin/results", label: "Results", icon: "📊", section: "results" },
       { href: "/admin/reports", label: "Question reports", icon: "🚩", section: "papers" },
+      { href: "/admin/analytics", label: "Analytics", icon: "📈", section: "results" },
+    ],
+  },
+  {
+    title: "Website",
+    items: [
       { href: "/admin/blog", label: "Blog", icon: "✍️", section: "admin" },
       { href: "/admin/pictures", label: "Pictures", icon: "🖼️", section: "admin" },
     ],
   },
-  { title: "Results", items: [{ href: "/admin/results", label: "Results", icon: "📊", section: "results" }, { href: "/admin/analytics", label: "Analytics", icon: "📈", section: "results" }] },
   {
     title: "Settings",
     items: [
@@ -64,7 +78,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // a panel role and the second factor. Which SECTION the account may open
   // is checked again by each page, since a request can skip the layout.
   const profile = await requirePanel();
-  const groups: NavGroup[] = NAV.map((g) => ({ title: g.title, items: g.items.filter((item) => mayOpen(profile.role, item.section)) })).filter((g) => g.items.length > 0);
+  const groups: NavGroup[] = NAV.map((g) => ({ title: g.title, items: g.items.filter((item) => mayOpen(profile.role, item.section)).map(({ href, label, icon, also }) => ({ href, label, icon, also })) })).filter((g) => g.items.length > 0);
 
   return (
     <AdminShell profile={{ name: profile.full_name || ROLE_LABEL[profile.role], role: ROLE_LABEL[profile.role] }} groups={groups} canSearch={mayOpen(profile.role, "students")}>

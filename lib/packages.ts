@@ -1,13 +1,18 @@
 import { revalidateTag, unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { packageSections, seriesTree } from "@/lib/series/store";
+import { grantExpiry, lastDayAhead, onSale, todayInIndia } from "@/lib/package-validity";
+
+export { onSale, tillEnd, todayInIndia, validityText } from "@/lib/package-validity";
 
 /**
  * Packages: what a student buys, or is given by the institute, and what it
  * opens. A sectional package opens the practice papers of one exam's
- * series, a full package its Full Mocks, a combo both. A mock marked free
- * is open to every signed-in student, package or not.
+ * series, a full package its Full Mocks, a combo both. A custom package
+ * opens the sections ticked for it in the panel's Test Series pages. A
+ * mock marked free is open to every signed-in student, package or not.
  */
-export type PackageKind = "sectional" | "full" | "combo";
+export type PackageKind = "sectional" | "full" | "combo" | "custom";
 
 export interface Package {
   id: string;
@@ -22,6 +27,10 @@ export interface Package {
   description: string;
   isPublished: boolean;
   sortOrder: number;
+  /** The series it is sold under; null on a database the series SQL has not reached. */
+  seriesId: string | null;
+  /** Its last day (YYYY-MM-DD) when it runs till a date rather than for a number of days; null: none. */
+  validTill: string | null;
 }
 
 export interface Enrollment {
@@ -41,6 +50,7 @@ export const KIND_LABEL: Record<PackageKind, string> = {
   sectional: "Sectional tests",
   full: "Full Mock Tests",
   combo: "Sectional + Full Mock",
+  custom: "Selected sections",
 };
 
 const TAG = "packages";
@@ -66,7 +76,31 @@ interface PackageRow {
 
 const COLUMNS = "id, slug, exam, name, name_hi, kind, price_inr, mrp_inr, validity_days, description, is_published, sort_order";
 
-function toPackage(r: PackageRow): Package {
+/** What supabase/series.sql adds to a package. */
+interface PackageExtras {
+  seriesId: string | null;
+  validTill: string | null;
+}
+
+/**
+ * The columns the series SQL adds, read apart from the rest: a database
+ * that has not run it yet answers with an error here and loses nothing,
+ * where one list of columns would take every package down with it.
+ */
+async function extrasOf(onlyId?: string): Promise<Map<string, PackageExtras>> {
+  const map = new Map<string, PackageExtras>();
+  try {
+    const all = createAdminClient().from("packages").select("id, series_id, valid_till");
+    const { data, error } = await (onlyId ? all.eq("id", onlyId) : all);
+    if (error || !data) return map;
+    for (const r of data as { id: string; series_id: string | null; valid_till: string | null }[]) map.set(r.id, { seriesId: r.series_id ?? null, validTill: r.valid_till ?? null });
+  } catch {
+    // Without the columns a package simply has neither.
+  }
+  return map;
+}
+
+function toPackage(r: PackageRow, extras?: PackageExtras): Package {
   return {
     id: r.id,
     slug: r.slug,
@@ -80,6 +114,8 @@ function toPackage(r: PackageRow): Package {
     description: r.description ?? "",
     isPublished: r.is_published,
     sortOrder: Number(r.sort_order ?? 0),
+    seriesId: extras?.seriesId ?? null,
+    validTill: extras?.validTill ?? null,
   };
 }
 
@@ -88,9 +124,14 @@ export async function listPackages(exam?: string): Promise<Package[]> {
   return unstable_cache(
     async () => {
       try {
-        const { data, error } = await createAdminClient().from("packages").select(COLUMNS).eq("is_published", true).order("sort_order").order("created_at");
+        const [{ data, error }, extras] = await Promise.all([
+          createAdminClient().from("packages").select(COLUMNS).eq("is_published", true).order("sort_order").order("created_at"),
+          extrasOf(),
+        ]);
         if (error) return [];
-        return (data as PackageRow[]).map(toPackage);
+        const today = todayInIndia();
+        // A package whose last day has gone by is no longer on sale.
+        return (data as PackageRow[]).map((r) => toPackage(r, extras.get(r.id))).filter((p) => onSale(p, today));
       } catch {
         return [];
       }
@@ -102,15 +143,16 @@ export async function listPackages(exam?: string): Promise<Package[]> {
 
 /** Every package, for the admin. */
 export async function listAllPackages(): Promise<Package[]> {
-  const { data, error } = await createAdminClient().from("packages").select(COLUMNS).order("exam").order("sort_order").order("created_at");
+  const [{ data, error }, extras] = await Promise.all([createAdminClient().from("packages").select(COLUMNS).order("exam").order("sort_order").order("created_at"), extrasOf()]);
   if (error) return [];
-  return (data as PackageRow[]).map(toPackage);
+  return (data as PackageRow[]).map((r) => toPackage(r, extras.get(r.id)));
 }
 
 export async function loadPackage(slug: string): Promise<Package | null> {
   const { data, error } = await createAdminClient().from("packages").select(COLUMNS).eq("slug", slug).maybeSingle();
   if (error || !data) return null;
-  return toPackage(data as PackageRow);
+  const id = (data as PackageRow).id;
+  return toPackage(data as PackageRow, (await extrasOf(id)).get(id));
 }
 
 /**
@@ -157,10 +199,31 @@ export async function accessFor(userId: string, role: string): Promise<Access> {
   // No packages table yet: nothing is locked, as before packages existed.
   const enrollments = held ?? [];
   const access: Access = { sectional: new Set(), full: new Set(), enrollments, all: role === "admin" || held === null };
+  const custom: Enrollment[] = [];
   for (const e of enrollments) {
     if (!enrollmentActive(e)) continue;
     if (e.package.kind === "sectional" || e.package.kind === "combo") access.sectional.add(e.package.exam);
     if (e.package.kind === "full" || e.package.kind === "combo") access.full.add(e.package.exam);
+    if (e.package.kind === "custom") custom.push(e);
+  }
+  // A custom package opens the sections ticked for it: said here the way
+  // these pages ask, as the exam whose practice papers or Full Mocks it opens.
+  if (custom.length) {
+    const [tree, ticks] = await Promise.all([seriesTree(), packageSections()]).catch(() => [null, null] as const);
+    if (tree && ticks) {
+      const where = new Map<string, { exam: string; holds: string }>();
+      for (const series of tree) {
+        if (series.archived) continue;
+        for (const section of series.sections) if (!section.archived) where.set(section.id, { exam: series.slug, holds: section.holds });
+      }
+      for (const e of custom) {
+        for (const sectionId of ticks[e.package.id] ?? []) {
+          const at = where.get(sectionId);
+          if (at?.holds === "paper") access.sectional.add(at.exam);
+          if (at?.holds === "mock") access.full.add(at.exam);
+        }
+      }
+    }
   }
   return access;
 }
@@ -193,7 +256,7 @@ export async function grantEnrollment(
 ): Promise<void> {
   const supabase = createAdminClient();
   const days = opts.validityDays === undefined ? pkg.validityDays : opts.validityDays;
-  const fresh = opts.expiresAt !== undefined ? opts.expiresAt : days ? new Date(Date.now() + days * 86400000).toISOString() : null;
+  const when = (current: string | null | undefined) => grantExpiry({ now: Date.now(), days, validTill: pkg.validTill, explicit: opts.expiresAt, current });
   const { data: existing, error: readError } = await supabase.from("enrollments").select("id, expires_at, order_id, source").eq("user_id", userId).eq("package_id", pkg.id).maybeSingle();
   if (readError) throw new Error(readError.message);
   if (existing) {
@@ -201,13 +264,7 @@ export async function grantEnrollment(
     // caller got here first): one payment buys one validity.
     if (opts.orderId && existing.order_id === opts.orderId) return;
     if (opts.keepPurchase && existing.source === "purchase") throw new Error("The student bought this package online; only the admin changes it");
-    const current = existing.expires_at as string | null;
-    // Still running: add the new validity on top; lapsed or endless: as computed.
-    let expiresAt = fresh;
-    if (fresh && current && new Date(current).getTime() > Date.now() && days) {
-      expiresAt = new Date(new Date(current).getTime() + days * 86400000).toISOString();
-    }
-    if (current === null) expiresAt = null;
+    const expiresAt = when(existing.expires_at as string | null);
     const { error } = await supabase
       .from("enrollments")
       .update({ expires_at: expiresAt, source: opts.source, order_id: opts.orderId ?? null, note: opts.note ?? "" })
@@ -219,7 +276,7 @@ export async function grantEnrollment(
     user_id: userId,
     package_id: pkg.id,
     source: opts.source,
-    expires_at: fresh,
+    expires_at: when(undefined),
     order_id: opts.orderId ?? null,
     note: opts.note ?? "",
   });
@@ -323,13 +380,16 @@ export async function studentsWithoutPackage(): Promise<{ id: string; fullName: 
  */
 export async function grantToMany(students: { id: string; validUntil: string | null }[], pkg: Package, note: string): Promise<number> {
   const supabase = createAdminClient();
+  // A student with no end date of their own holds it without one, or till the package's last day.
+  const lastDay = lastDayAhead(pkg.validTill);
+  const open = lastDay === null ? null : new Date(lastDay).toISOString();
   let given = 0;
   for (let i = 0; i < students.length; i += 200) {
     const rows = students.slice(i, i + 200).map((s) => ({
       user_id: s.id,
       package_id: pkg.id,
       source: "institute",
-      expires_at: s.validUntil ? new Date(`${s.validUntil}T23:59:59+05:30`).toISOString() : null,
+      expires_at: s.validUntil ? new Date(`${s.validUntil}T23:59:59+05:30`).toISOString() : open,
       order_id: null,
       note,
     }));

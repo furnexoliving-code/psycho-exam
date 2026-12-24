@@ -334,7 +334,7 @@ export function StudentDetailView({
             </select>
           </label>
           <label className="block">
-            <span className="mb-1 block text-[11px] font-semibold text-gray-700">Till (blank: no expiry)</span>
+            <span className="mb-1 block text-[11px] font-semibold text-gray-700">Till (blank: no expiry, or the package&apos;s own last day)</span>
             <input name="expires_on" type="date" className="rounded border border-gray-400 px-2 py-1.5 text-[12px]" />
           </label>
           <label className="block">

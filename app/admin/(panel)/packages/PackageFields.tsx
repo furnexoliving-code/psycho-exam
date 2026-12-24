@@ -1,9 +1,13 @@
+import Link from "next/link";
 import { EXAMS, KIND_LABEL, type Package } from "@/lib/packages";
 
 const field = "w-full rounded border border-gray-400 px-3 py-2 text-[13px]";
+const LEGACY_KINDS = ["sectional", "full", "combo"] as const;
 
 /** The package form's fields, shared by the new and the edit forms. */
 export function PackageFields({ pkg }: { pkg?: Package }) {
+  // What it opens was ticked on its Test Series page: this form leaves that alone.
+  const onItsSeries = !!pkg && (pkg.kind === "custom" || !EXAMS.some((e) => e.id === pkg.exam));
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <label className="block">
@@ -20,22 +24,33 @@ export function PackageFields({ pkg }: { pkg?: Package }) {
           <input name="slug" placeholder="alp-sectional (blank: from the name)" className={field} />
         </label>
       )}
-      <label className="block">
-        <span className="mb-1 block text-[12px] font-semibold text-gray-700">Exam</span>
-        <select name="exam" defaultValue={pkg?.exam ?? "alp"} className={field}>
-          {EXAMS.map((e) => (
-            <option key={e.id} value={e.id}>{e.name}</option>
-          ))}
-        </select>
-      </label>
-      <label className="block">
-        <span className="mb-1 block text-[12px] font-semibold text-gray-700">Opens</span>
-        <select name="kind" defaultValue={pkg?.kind ?? "combo"} className={field}>
-          {(Object.keys(KIND_LABEL) as (keyof typeof KIND_LABEL)[]).map((k) => (
-            <option key={k} value={k}>{KIND_LABEL[k]}</option>
-          ))}
-        </select>
-      </label>
+      {onItsSeries && pkg ? (
+        <div className="rounded border border-indigo-200 bg-indigo-50 px-3 py-2 text-[12px] leading-relaxed text-indigo-950 sm:col-span-2">
+          <span className="font-semibold">Opens: {KIND_LABEL[pkg.kind]}.</span> What this package opens is ticked on its series page.{" "}
+          <Link href={`/admin/series/${pkg.exam}?tab=packages&open=${pkg.slug}#${pkg.slug}`} className="font-semibold underline">
+            Open its Packages &amp; prices
+          </Link>
+        </div>
+      ) : (
+        <>
+          <label className="block">
+            <span className="mb-1 block text-[12px] font-semibold text-gray-700">Exam</span>
+            <select name="exam" defaultValue={pkg?.exam ?? "alp"} className={field}>
+              {EXAMS.map((e) => (
+                <option key={e.id} value={e.id}>{e.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-[12px] font-semibold text-gray-700">Opens</span>
+            <select name="kind" defaultValue={pkg?.kind ?? "combo"} className={field}>
+              {LEGACY_KINDS.map((k) => (
+                <option key={k} value={k}>{KIND_LABEL[k]}</option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
       <label className="block">
         <span className="mb-1 block text-[12px] font-semibold text-gray-700">Price (₹)</span>
         <input name="price_inr" type="number" min={0} required defaultValue={pkg?.priceInr ?? 0} className={field} />

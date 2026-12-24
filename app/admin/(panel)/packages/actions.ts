@@ -14,14 +14,24 @@ function slugify(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
 }
 
-/** The fields of the package form, checked. */
-function fieldsOf(formData: FormData) {
+/**
+ * True for a package this form must not re-file: one whose sections were
+ * ticked by hand on its Test Series page, or one sold under a series this
+ * form does not list. Saving a kind or an exam over it from here would
+ * throw those ticks away.
+ */
+function setOnItsSeries(pkg: { kind: PackageKind; exam: string }): boolean {
+  return pkg.kind === "custom" || !EXAMS.some((e) => e.id === pkg.exam);
+}
+
+/** The fields of the package form, checked. `kept` is the package's own kind and exam when this form leaves them alone. */
+function fieldsOf(formData: FormData, kept?: { kind: PackageKind; exam: string }) {
   const name = String(formData.get("name") ?? "").trim();
   if (!name) throw new Error("The name cannot be blank");
-  const exam = String(formData.get("exam") ?? "alp");
-  if (!EXAMS.some((e) => e.id === exam)) throw new Error("Unknown exam");
-  const kind = String(formData.get("kind") ?? "") as PackageKind;
-  if (!KINDS.includes(kind)) throw new Error("Choose what the package opens");
+  const exam = kept ? kept.exam : String(formData.get("exam") ?? "alp");
+  if (!kept && !EXAMS.some((e) => e.id === exam)) throw new Error("Unknown exam");
+  const kind = kept ? kept.kind : (String(formData.get("kind") ?? "") as PackageKind);
+  if (!kept && !KINDS.includes(kind)) throw new Error("Choose what the package opens");
   const price = Number(formData.get("price_inr"));
   if (!Number.isInteger(price) || price < 0) throw new Error("The price must be a whole number of rupees (0 or more)");
   const mrpRaw = String(formData.get("mrp_inr") ?? "").trim();
@@ -64,7 +74,9 @@ export async function savePackage(_prev: SaveState | null, formData: FormData): 
   return attempt("Package", async () => {
     await requireAdmin();
     const slug = String(formData.get("slug") ?? "");
-    const fields = fieldsOf(formData);
+    const stored = await loadPackage(slug);
+    if (!stored) throw new Error("That package no longer exists");
+    const fields = fieldsOf(formData, setOnItsSeries(stored) ? { kind: stored.kind, exam: stored.exam } : undefined);
     const { data, error } = await createAdminClient()
       .from("packages")
       .update({ ...fields, updated_at: new Date().toISOString() })

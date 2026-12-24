@@ -4,7 +4,7 @@ import plan from "@/public/landing/plan.jpg";
 import exam from "@/public/landing/exam.jpg";
 import result from "@/public/landing/result.jpg";
 import mocks from "@/public/landing/mocks.jpg";
-import { KIND_LABEL, rupees, type Package } from "@/lib/packages";
+import { KIND_LABEL, rupees, validityText, type Package } from "@/lib/packages";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { FreeMockCta } from "@/components/FreeMockCta";
 import { LAUNCH } from "@/lib/launch";
@@ -481,7 +481,7 @@ export function LandingPage({ packages = [] }: { packages?: Package[] }) {
                     <span className="text-[36px] font-extrabold leading-none tracking-tight text-brand-navy">{rupees(p.priceInr)}</span>
                     {p.mrpInr && p.mrpInr > p.priceInr && <span className="text-[15px] text-slate-400 line-through">{rupees(p.mrpInr)}</span>}
                   </div>
-                  <p className="mt-1 text-[12.5px] font-semibold text-slate-500">{p.validityDays ? `${p.validityDays} days` : "No expiry"}</p>
+                  <p className="mt-1 text-[12.5px] font-semibold text-slate-500">{p.validTill ? `Valid ${validityText(p)}` : p.validityDays ? `${p.validityDays} days` : "No expiry"}</p>
                   <p className="mt-3 flex-1 text-[14px] leading-relaxed text-slate-700">{p.description}</p>
                   <Link href="/packages" className={`mt-5 rounded-xl px-4 py-3 text-center text-[14px] font-bold transition ${best ? "bg-brand-navy text-white hover:bg-brand-deep" : "border border-brand-line text-brand-navy hover:bg-brand-mist"}`}>
                     See details

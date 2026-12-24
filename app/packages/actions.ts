@@ -1,7 +1,7 @@
 "use server";
 
 import { requireUser } from "@/lib/auth";
-import { loadPackage } from "@/lib/packages";
+import { loadPackage, onSale } from "@/lib/packages";
 import { createOrder, loadOrder, setGatewayOrder, settleFromGateway, settlePaidOrder } from "@/lib/orders";
 import { captureRazorpayPayment, createRazorpayOrder, razorpayKeyId, verifyPaymentSignature } from "@/lib/razorpay";
 import { onlineBuyingFor } from "@/lib/payments";
@@ -17,7 +17,8 @@ export async function startCheckout(slug: string, couponCode = ""): Promise<Chec
   const who = await requireUser(`/packages`);
   if (!(await onlineBuyingFor(who.role))) return { ok: false, error: "Online payment is not switched on yet. Pay at the office or on WhatsApp." };
   const pkg = await loadPackage(slug);
-  if (!pkg || !pkg.isPublished) return { ok: false, error: "This package is not on sale." };
+  // Not on sale: unpublished, or its last day has gone by.
+  if (!pkg || !onSale(pkg)) return { ok: false, error: "This package is not on sale." };
   // The code is checked again here: the price the student saw is not trusted.
   let amountInr = pkg.priceInr;
   let discountInr = 0;

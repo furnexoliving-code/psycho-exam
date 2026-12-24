@@ -3,13 +3,14 @@ import { BuyButton } from "@/components/BuyButton";
 import { Icon } from "@/components/landing/icons";
 import { CONTACT } from "@/lib/contact";
 import { formatDate } from "@/lib/format-time";
-import { KIND_LABEL, rupees, type Enrollment, type Package } from "@/lib/packages";
+import { KIND_LABEL, rupees, validityText, type Enrollment, type Package } from "@/lib/packages";
 import { LAUNCH } from "@/lib/launch";
 
 const KIND_POINTS: Record<Package["kind"], string[]> = {
   sectional: ["All practice papers of the 5 tests", "Up to 3 attempts per paper", "Best T-Score per paper, weakest first", "Today's plan on the dashboard"],
   full: ["Every Full Mock Test", "All 5 tests in one sitting, hall order", "Scorecard out of 30, shareable", "Batch leaderboard"],
   combo: ["Everything in Sectional", "Everything in Full Mock", "The complete CBAT preparation", "Best value"],
+  custom: ["Every test in the sections this package opens"],
 };
 
 /** The page's opening words: the same for the visitor's dark band and the student's plain heading. */
@@ -166,7 +167,7 @@ export function PackagesView({ profile, packages, freeMock, online, held, paid, 
                   </span>
                 )}
               </div>
-              <p className="mt-1.5 text-[12.5px] font-semibold text-slate-500">{p.validityDays ? `Valid ${p.validityDays} days from purchase` : "No expiry"} · incl. all taxes</p>
+              <p className="mt-1.5 text-[12.5px] font-semibold text-slate-500">{p.validTill ? `Valid ${validityText(p)}` : p.validityDays ? `Valid ${p.validityDays} days from purchase` : "No expiry"} · incl. all taxes</p>
               <ul className="mt-5 flex-1 space-y-2.5 border-t border-brand-line pt-5 text-[14.5px] text-slate-700">
                 {KIND_POINTS[p.kind].map((pt) => (
                   <li key={pt} className="flex gap-2.5">

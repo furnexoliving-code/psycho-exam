@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "@/components/Link";
 import { CONTACT } from "@/lib/contact";
-import { KIND_LABEL, rupees, type Package } from "@/lib/packages";
+import { KIND_LABEL, rupees, validityText, type Package } from "@/lib/packages";
 import { FreeMockCta } from "@/components/FreeMockCta";
 import { Icon, type IconName } from "@/components/landing/icons";
 import { KIND_PAGES, NEXT_EXAM_LABEL, hallOf, kindUrl, mockGives, type Faq, type KindPage, type PlanRow, type Step } from "@/lib/seo/content";
@@ -222,7 +222,7 @@ export function PriceCard({ p, pushed = false, validity = false, saving = null, 
       <div className="mt-2.5 flex flex-wrap items-baseline gap-x-2">
         <span className="text-[30px] font-extrabold leading-none tracking-tight text-brand-navy">{rupees(p.priceInr)}</span>
         {p.mrpInr && p.mrpInr > p.priceInr && <span className="text-[14px] text-slate-400 line-through">{rupees(p.mrpInr)}</span>}
-        {validity && <span className="text-[12px] text-slate-500">· {p.validityDays ? `${p.validityDays} days` : "no expiry"}</span>}
+        {validity && <span className="text-[12px] text-slate-500">· {p.validTill ? validityText(p) : p.validityDays ? `${p.validityDays} days` : "no expiry"}</span>}
       </div>
       {saving !== null && saving > 0 && <p className="mt-1.5 text-[12.5px] font-semibold text-emerald-700">Save {rupees(saving)} against buying both separately</p>}
       {text && <p className="mt-2 text-[13.5px] leading-relaxed text-slate-600">{text}</p>}

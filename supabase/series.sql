@@ -441,6 +441,466 @@ as $$
    group by st.section_id
 $$;
 
+-- ---------------------------------------------------------------------------
+-- The panel's work on a series. Each is one step in the database, so a
+-- change is never left half done.
+-- ---------------------------------------------------------------------------
+
+/* Goes up when this file gains something the panel needs: the panel asks
+   for the file to be run again while the database's number is lower. */
+create or replace function public.series_version()
+returns integer
+language sql
+immutable
+as $$ select 2 $$;
+
+create or replace function public.series_slug(p_text text)
+returns text
+language sql
+immutable
+as $$ select left(btrim(regexp_replace(lower(coalesce(p_text, '')), '[^a-z0-9]+', '-', 'g'), '-'), 56) $$;
+
+-- A package of an old kind opens every practice (or Full Mock) section of
+-- its exam: said again whenever that exam's sections change.
+create or replace function public.series_refresh_packages(p_exam text)
+returns void
+language sql
+security definer set search_path = public
+as $$
+  update public.packages set kind = kind where coalesce(exam, 'alp') = p_exam and kind in ('sectional', 'full', 'combo')
+$$;
+
+-- A new series, in draft, with the usual sections of its kind. Returns its slug.
+create or replace function public.series_create(p_name text, p_name_hi text, p_heading text, p_kind text)
+returns text
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_base text := public.series_slug(p_name);
+  v_slug text;
+  v_n integer := 1;
+  v_id uuid;
+begin
+  if btrim(coalesce(p_name, '')) = '' then raise exception 'The series needs a name'; end if;
+  if p_kind is null or p_kind not in ('psycho', 'cbt') then raise exception 'Choose what kind of series it is'; end if;
+  if v_base = '' then v_base := 'series'; end if;
+  v_slug := v_base;
+  while exists (select 1 from public.test_series where slug = v_slug) loop
+    v_n := v_n + 1;
+    v_slug := v_base || '-' || v_n;
+  end loop;
+  insert into public.test_series (slug, name, name_hi, heading, kind, status, sort)
+  values (v_slug, btrim(p_name), btrim(coalesce(p_name_hi, '')), btrim(coalesce(p_heading, '')), p_kind, 'draft',
+          coalesce((select max(sort) from public.test_series), 0) + 1)
+  returning id into v_id;
+  insert into public.series_sections (series_id, slug, name, name_hi, holds, sort)
+  select v_id, v.slug, v.name, v.name_hi, v.holds, v.sort
+    from (values
+      ('psycho', 'practice', 'Practice Tests', 'प्रैक्टिस टेस्ट', 'paper', 1),
+      ('psycho', 'full', 'Full Mock Tests', 'फुल मॉक टेस्ट', 'mock', 2),
+      ('cbt', 'part-a', 'Part A', 'भाग A', 'cbt', 1),
+      ('cbt', 'part-b', 'Part B', 'भाग B', 'cbt', 2)
+    ) as v(kind, slug, name, name_hi, holds, sort)
+   where v.kind = p_kind;
+  return v_slug;
+end
+$$;
+
+-- A copy of a series, in draft: its sections and the tests in them, with
+-- their names, order and free marks. Opening days and packages are not
+-- copied. Returns the copy's slug.
+create or replace function public.series_duplicate(p_series uuid, p_name text)
+returns text
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_from public.test_series%rowtype;
+  v_base text := public.series_slug(p_name);
+  v_slug text;
+  v_n integer := 1;
+  v_id uuid;
+begin
+  select * into v_from from public.test_series where id = p_series;
+  if not found then raise exception 'That series no longer exists'; end if;
+  if btrim(coalesce(p_name, '')) = '' then raise exception 'The copy needs a name'; end if;
+  if v_base = '' then v_base := 'series'; end if;
+  v_slug := v_base;
+  while exists (select 1 from public.test_series where slug = v_slug) loop
+    v_n := v_n + 1;
+    v_slug := v_base || '-' || v_n;
+  end loop;
+  insert into public.test_series (slug, name, name_hi, heading, kind, status, audience, note, note_hi, sort)
+  values (v_slug, btrim(p_name), '', v_from.heading, v_from.kind, 'draft', v_from.audience, v_from.note, v_from.note_hi,
+          coalesce((select max(sort) from public.test_series), 0) + 1)
+  returning id into v_id;
+  insert into public.series_sections (series_id, slug, name, name_hi, holds, is_free, sort)
+  select v_id, s.slug, s.name, s.name_hi, s.holds, s.is_free, s.sort
+    from public.series_sections s
+   where s.series_id = p_series and s.archived_at is null;
+  insert into public.section_tests (section_id, paper_id, mock_id, cbt_id, title, title_hi, position, is_free)
+  select n.id, st.paper_id, st.mock_id, st.cbt_id, st.title, st.title_hi, st.position, st.is_free
+    from public.section_tests st
+    join public.series_sections o on o.id = st.section_id and o.series_id = p_series and o.archived_at is null
+    join public.series_sections n on n.series_id = v_id and n.slug = o.slug;
+  return v_slug;
+end
+$$;
+
+-- One place up or down in the list. Series are listed under their headings,
+-- so a series swaps with its neighbour under the same heading; at the edge
+-- of its heading, the whole heading moves past the next one.
+create or replace function public.series_move(p_id uuid, p_dir integer)
+returns void
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_head text;
+  v_heads text[];
+  v_members uuid[];
+  v_at integer;
+  v_h integer;
+  v_step integer := sign(coalesce(p_dir, 0))::integer;
+begin
+  select coalesce(heading, '') into v_head from public.test_series where id = p_id and archived_at is null;
+  if not found then raise exception 'That series no longer exists'; end if;
+  -- the headings, in the order of the first series of each
+  select array_agg(h order by first_at) into v_heads
+    from (select h, min(rn) as first_at
+            from (select coalesce(heading, '') as h, row_number() over (order by sort, created_at, id) as rn
+                    from public.test_series where archived_at is null) x
+           group by h) y;
+  select array_agg(id order by sort, created_at, id) into v_members
+    from public.test_series where archived_at is null and coalesce(heading, '') = v_head;
+  v_at := array_position(v_members, p_id);
+  v_h := array_position(v_heads, v_head);
+  if v_step <> 0 then
+    if v_at + v_step between 1 and cardinality(v_members) then
+      v_members[v_at] := v_members[v_at + v_step];
+      v_members[v_at + v_step] := p_id;
+    elsif v_h + v_step between 1 and cardinality(v_heads) then
+      v_heads[v_h] := v_heads[v_h + v_step];
+      v_heads[v_h + v_step] := v_head;
+    end if;
+  end if;
+  -- number them all afresh: heading by heading, each heading's series in order
+  update public.test_series t set sort = o.ord, updated_at = now()
+    from (select s.id,
+                 row_number() over (order by array_position(v_heads, coalesce(s.heading, '')),
+                                             coalesce(array_position(v_members, s.id), 0), s.sort, s.created_at, s.id)::integer as ord
+            from public.test_series s where s.archived_at is null) o
+   where t.id = o.id and t.sort is distinct from o.ord;
+end
+$$;
+
+-- A new section at the end of a series. Returns its id.
+create or replace function public.series_section_add(p_series uuid, p_name text, p_name_hi text, p_holds text)
+returns uuid
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_kind text;
+  v_exam text;
+  v_base text := public.series_slug(p_name);
+  v_slug text;
+  v_n integer := 1;
+  v_id uuid;
+begin
+  select kind, slug into v_kind, v_exam from public.test_series where id = p_series;
+  if v_kind is null then raise exception 'That series no longer exists'; end if;
+  if btrim(coalesce(p_name, '')) = '' then raise exception 'The section needs a name'; end if;
+  if p_holds is null or (v_kind = 'psycho' and p_holds not in ('paper', 'mock')) or (v_kind = 'cbt' and p_holds <> 'cbt') then
+    raise exception 'This series cannot hold that kind of test';
+  end if;
+  if v_base = '' then v_base := 'section'; end if;
+  v_slug := v_base;
+  while exists (select 1 from public.series_sections where series_id = p_series and slug = v_slug) loop
+    v_n := v_n + 1;
+    v_slug := v_base || '-' || v_n;
+  end loop;
+  insert into public.series_sections (series_id, slug, name, name_hi, holds, sort)
+  values (p_series, v_slug, btrim(p_name), btrim(coalesce(p_name_hi, '')), p_holds,
+          coalesce((select max(sort) from public.series_sections where series_id = p_series), 0) + 1)
+  returning id into v_id;
+  perform public.series_refresh_packages(v_exam);
+  return v_id;
+end
+$$;
+
+-- Puts a section away, or brings it back. Its tests stay in it.
+create or replace function public.series_section_archive(p_id uuid, p_on boolean)
+returns void
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_exam text;
+begin
+  update public.series_sections s
+     set archived_at = case when coalesce(p_on, true) then coalesce(s.archived_at, now()) end, updated_at = now()
+   where s.id = p_id
+  returning (select t.slug from public.test_series t where t.id = s.series_id) into v_exam;
+  if not found then raise exception 'That section no longer exists'; end if;
+  perform public.series_refresh_packages(v_exam);
+end
+$$;
+
+-- Moves a section one place up (-1) or down (+1) in its series.
+create or replace function public.series_section_move(p_id uuid, p_dir integer)
+returns void
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_series uuid;
+  v_ids uuid[];
+  v_at integer;
+  v_to integer;
+begin
+  select series_id into v_series from public.series_sections where id = p_id;
+  if v_series is null then raise exception 'That section no longer exists'; end if;
+  select array_agg(id order by sort, created_at, id) into v_ids from public.series_sections where series_id = v_series and archived_at is null;
+  v_at := array_position(v_ids, p_id);
+  if v_at is null then return; end if;
+  v_to := v_at + sign(coalesce(p_dir, 0))::integer;
+  if v_to >= 1 and v_to <= cardinality(v_ids) then
+    v_ids[v_at] := v_ids[v_to];
+    v_ids[v_to] := p_id;
+  end if;
+  update public.series_sections s set sort = o.ord, updated_at = now()
+    from unnest(v_ids) with ordinality o(id, ord)
+   where s.id = o.id and s.sort is distinct from o.ord;
+end
+$$;
+
+-- Places tests at the end of a section, in the order given. A test of the
+-- wrong kind, one already there, and a paper kept for Full Mocks only are
+-- passed over. Returns how many were placed.
+create or replace function public.series_add_tests(p_section uuid, p_tests uuid[])
+returns integer
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_holds text;
+  v_exam text;
+  v_max integer;
+  v_count integer;
+begin
+  select s.holds, t.slug into v_holds, v_exam
+    from public.series_sections s join public.test_series t on t.id = s.series_id
+   where s.id = p_section;
+  if v_holds is null then raise exception 'That section no longer exists'; end if;
+  select coalesce(max(position), 0) into v_max from public.section_tests where section_id = p_section;
+  with wanted as (
+    select w.id, min(w.ord) as ord from unnest(p_tests) with ordinality w(id, ord) group by w.id
+  ),
+  fit as (
+    select w.id, row_number() over (order by w.ord) as rn
+      from wanted w
+     where case v_holds
+             when 'paper' then exists (select 1 from public.watch_papers p where p.id = w.id and not coalesce(p.mock_only, false))
+             when 'mock' then exists (select 1 from public.mock_tests m where m.id = w.id)
+             else exists (select 1 from public.cbt_tests c where c.id = w.id)
+           end
+       and not exists (
+             select 1 from public.section_tests st
+              where st.section_id = p_section
+                and w.id = case v_holds when 'paper' then st.paper_id when 'mock' then st.mock_id else st.cbt_id end)
+  ),
+  placed as (
+    insert into public.section_tests (section_id, paper_id, mock_id, cbt_id, position, is_free)
+    select p_section,
+           case when v_holds = 'paper' then f.id end,
+           case when v_holds = 'mock' then f.id end,
+           case when v_holds = 'cbt' then f.id end,
+           v_max + f.rn,
+           /* Under the series the old pages list it in, it starts with the mark it carries there. */
+           case v_holds
+             when 'mock' then coalesce((select m.is_free from public.mock_tests m where m.id = f.id and coalesce(m.exam, 'alp') = v_exam), false)
+             when 'cbt' then v_exam = 'alp-cbt-2' and coalesce((select c.access = 'free' from public.cbt_tests c where c.id = f.id), false)
+             else false
+           end
+      from fit f
+    returning 1
+  )
+  select count(*) into v_count from placed;
+  return v_count;
+end
+$$;
+
+-- Takes tests out of their section. The tests themselves, and every result, stay.
+create or replace function public.series_remove_tests(p_ids uuid[])
+returns integer
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_count integer;
+begin
+  delete from public.section_tests where id = any(p_ids);
+  get diagnostics v_count = row_count;
+  return v_count;
+end
+$$;
+
+-- Moves a test to a place in its section (1 is the top), and numbers the
+-- section 1, 2, 3 again.
+create or replace function public.series_test_move(p_id uuid, p_to integer)
+returns void
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_section uuid;
+  v_ids uuid[];
+  v_n integer;
+  v_to integer;
+begin
+  select section_id into v_section from public.section_tests where id = p_id;
+  if v_section is null then raise exception 'That test is no longer in the section'; end if;
+  select coalesce(array_agg(id order by position, created_at, id), '{}') into v_ids
+    from public.section_tests where section_id = v_section and id <> p_id;
+  v_n := cardinality(v_ids) + 1;
+  v_to := greatest(1, least(v_n, coalesce(p_to, v_n)));
+  v_ids := v_ids[1:v_to - 1] || p_id || v_ids[v_to:];
+  update public.section_tests st set position = o.ord, updated_at = now()
+    from unnest(v_ids) with ordinality o(id, ord)
+   where st.id = o.id and st.position is distinct from o.ord;
+end
+$$;
+
+-- Puts several tests of one section at the places typed for them, in one
+-- go: p_to[i] is the place of p_ids[i]. The tests not named keep their order
+-- and close up around them. Returns how many were placed.
+create or replace function public.series_tests_place(p_ids uuid[], p_to integer[])
+returns integer
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_section uuid;
+  v_order uuid[];
+  v_id uuid;
+  v_at integer;
+  v_moved integer := 0;
+begin
+  if coalesce(cardinality(p_ids), 0) = 0 then return 0; end if;
+  if cardinality(p_ids) <> coalesce(cardinality(p_to), 0) then raise exception 'Each test needs a place'; end if;
+  select section_id into v_section from public.section_tests where id = p_ids[1];
+  if v_section is null then raise exception 'That test is no longer in the section'; end if;
+  select coalesce(array_agg(id order by position, created_at, id), '{}') into v_order
+    from public.section_tests where section_id = v_section and id <> all (p_ids);
+  -- each goes in at its place, the lowest place first; two given the same
+  -- place keep the order they were named in; a test named twice counts once
+  for v_id, v_at in
+    select m.id, m.at
+      from (select distinct on (u.id) u.id, u.at, u.n
+              from unnest(p_ids, p_to) with ordinality as u(id, at, n)
+              join public.section_tests st on st.id = u.id and st.section_id = v_section
+             order by u.id, u.n) m
+     order by m.at nulls last, m.n desc
+  loop
+    v_at := greatest(1, least(coalesce(v_at, cardinality(v_order) + 1), cardinality(v_order) + 1));
+    v_order := v_order[1:v_at - 1] || v_id || v_order[v_at:];
+    v_moved := v_moved + 1;
+  end loop;
+  update public.section_tests st set position = o.ord, updated_at = now()
+    from unnest(v_order) with ordinality o(id, ord)
+   where st.id = o.id and st.position is distinct from o.ord;
+  return v_moved;
+end
+$$;
+
+-- Marks placed tests free, or not. The mock's and the CBT test's own mark,
+-- which the old pages read, follows for the series they list it under.
+create or replace function public.series_set_free(p_ids uuid[], p_free boolean)
+returns integer
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_free boolean := coalesce(p_free, false);
+  v_count integer;
+begin
+  update public.section_tests set is_free = v_free, updated_at = now() where id = any(p_ids) and is_free is distinct from v_free;
+  get diagnostics v_count = row_count;
+  update public.mock_tests m set is_free = v_free
+    from public.section_tests st
+    join public.series_sections s on s.id = st.section_id
+    join public.test_series t on t.id = s.series_id
+   where st.id = any(p_ids) and st.mock_id = m.id and t.slug = coalesce(m.exam, 'alp') and m.is_free is distinct from v_free;
+  update public.cbt_tests c set access = case when v_free then 'free' else 'paid' end
+    from public.section_tests st
+    join public.series_sections s on s.id = st.section_id
+    join public.test_series t on t.id = s.series_id
+   where st.id = any(p_ids) and st.cbt_id = c.id and t.slug = 'alp-cbt-2'
+     and c.access is distinct from (case when v_free then 'free' else 'paid' end);
+  return v_count;
+end
+$$;
+
+-- The day placed tests open; null: open now.
+create or replace function public.series_set_opens(p_ids uuid[], p_at timestamptz)
+returns integer
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_count integer;
+begin
+  update public.section_tests set opens_at = p_at, updated_at = now() where id = any(p_ids) and opens_at is distinct from p_at;
+  get diagnostics v_count = row_count;
+  return v_count;
+end
+$$;
+
+-- What a package opens, said as sections. A choice the old kinds can say
+-- (all the practice sections of its own series, all its Full Mock sections,
+-- or both, and nothing else) keeps the package on that kind, so the old
+-- pages go on reading it; any other choice makes it custom. Returns the kind.
+create or replace function public.series_package_sections(p_package uuid, p_sections uuid[])
+returns text
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_exam text;
+  v_want uuid[];
+  v_paper uuid[];
+  v_mock uuid[];
+  v_kind text := 'custom';
+begin
+  select coalesce(exam, 'alp') into v_exam from public.packages where id = p_package;
+  if v_exam is null then raise exception 'That package no longer exists'; end if;
+  select coalesce(array_agg(distinct s.id order by s.id), '{}') into v_want
+    from public.series_sections s where s.id = any(coalesce(p_sections, '{}'));
+  select coalesce(array_agg(s.id order by s.id) filter (where s.holds = 'paper'), '{}'),
+         coalesce(array_agg(s.id order by s.id) filter (where s.holds = 'mock'), '{}')
+    into v_paper, v_mock
+    from public.series_sections s join public.test_series t on t.id = s.series_id
+   where t.slug = v_exam and s.archived_at is null;
+  if cardinality(v_paper) > 0 and v_want = v_paper then
+    v_kind := 'sectional';
+  elsif cardinality(v_mock) > 0 and v_want = v_mock then
+    v_kind := 'full';
+  elsif cardinality(v_paper) > 0 and cardinality(v_mock) > 0
+        and v_want = (select array_agg(x order by x) from unnest(v_paper || v_mock) as u(x)) then
+    v_kind := 'combo';
+  end if;
+  -- An old kind: the package's own trigger ticks its sections. Custom: ticked here.
+  update public.packages set kind = v_kind, updated_at = now() where id = p_package;
+  if v_kind = 'custom' then
+    delete from public.package_sections where package_id = p_package;
+    insert into public.package_sections (package_id, section_id) select p_package, x from unnest(v_want) as u(x);
+  end if;
+  return v_kind;
+end
+$$;
+
 revoke all on function public.series_home_section(text, text) from public, anon, authenticated;
 revoke all on function public.series_cbt_section(text) from public, anon, authenticated;
 revoke all on function public.series_place(uuid, text, uuid, boolean) from public, anon, authenticated;
@@ -450,11 +910,43 @@ revoke all on function public.series_sync_paper() from public, anon, authenticat
 revoke all on function public.series_sync_mock() from public, anon, authenticated;
 revoke all on function public.series_sync_cbt() from public, anon, authenticated;
 revoke all on function public.series_sync_package() from public, anon, authenticated;
+revoke all on function public.series_version() from public, anon, authenticated;
+revoke all on function public.series_slug(text) from public, anon, authenticated;
+revoke all on function public.series_refresh_packages(text) from public, anon, authenticated;
+revoke all on function public.series_create(text, text, text, text) from public, anon, authenticated;
+revoke all on function public.series_duplicate(uuid, text) from public, anon, authenticated;
+revoke all on function public.series_move(uuid, integer) from public, anon, authenticated;
+revoke all on function public.series_section_add(uuid, text, text, text) from public, anon, authenticated;
+revoke all on function public.series_section_archive(uuid, boolean) from public, anon, authenticated;
+revoke all on function public.series_section_move(uuid, integer) from public, anon, authenticated;
+revoke all on function public.series_add_tests(uuid, uuid[]) from public, anon, authenticated;
+revoke all on function public.series_remove_tests(uuid[]) from public, anon, authenticated;
+revoke all on function public.series_test_move(uuid, integer) from public, anon, authenticated;
+revoke all on function public.series_tests_place(uuid[], integer[]) from public, anon, authenticated;
+revoke all on function public.series_set_free(uuid[], boolean) from public, anon, authenticated;
+revoke all on function public.series_set_opens(uuid[], timestamptz) from public, anon, authenticated;
+revoke all on function public.series_package_sections(uuid, uuid[]) from public, anon, authenticated;
 grant execute on function public.series_home_section(text, text) to service_role;
 grant execute on function public.series_cbt_section(text) to service_role;
 grant execute on function public.series_place(uuid, text, uuid, boolean) to service_role;
 grant execute on function public.series_check() to service_role;
 grant execute on function public.series_section_counts() to service_role;
+grant execute on function public.series_version() to service_role;
+grant execute on function public.series_slug(text) to service_role;
+grant execute on function public.series_refresh_packages(text) to service_role;
+grant execute on function public.series_create(text, text, text, text) to service_role;
+grant execute on function public.series_duplicate(uuid, text) to service_role;
+grant execute on function public.series_move(uuid, integer) to service_role;
+grant execute on function public.series_section_add(uuid, text, text, text) to service_role;
+grant execute on function public.series_section_archive(uuid, boolean) to service_role;
+grant execute on function public.series_section_move(uuid, integer) to service_role;
+grant execute on function public.series_add_tests(uuid, uuid[]) to service_role;
+grant execute on function public.series_remove_tests(uuid[]) to service_role;
+grant execute on function public.series_test_move(uuid, integer) to service_role;
+grant execute on function public.series_tests_place(uuid[], integer[]) to service_role;
+grant execute on function public.series_set_free(uuid[], boolean) to service_role;
+grant execute on function public.series_set_opens(uuid[], timestamptz) to service_role;
+grant execute on function public.series_package_sections(uuid, uuid[]) to service_role;
 
 -- ---------------------------------------------------------------------------
 -- The series the portal has today, and where everything already made goes.

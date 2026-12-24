@@ -1,0 +1,91 @@
+import { AdminNotice } from "@/components/admin/AdminNotice";
+import type { Package } from "@/lib/packages";
+import type { LiveCheck } from "@/lib/series/panel";
+import type { SectionCount } from "@/lib/series/store";
+import type { TestSeries } from "@/lib/series/types";
+import { ResultsTab, SettingsTab, StudentsTab } from "./OtherTabs";
+import { PackagesTab } from "./PackagesTab";
+import { TestsTab, type TestsTabData } from "./TestsTab";
+import { Chip, Crumbs, SetupNotice, StatusChip, Tabs } from "./ui";
+
+export type SeriesTab = "tests" | "packages" | "students" | "results" | "settings";
+
+/** Everything the page of one series shows, read by the page and drawn here. */
+export interface SeriesPageData {
+  series: TestSeries;
+  tree: TestSeries[];
+  counts: Record<string, SectionCount>;
+  packages: Package[];
+  ticks: Record<string, string[]>;
+  /** False on a database that has the tables but not the newest functions. */
+  canEdit: boolean;
+  tab: SeriesTab;
+  saved?: string;
+  error?: string;
+  /** For the tab shown; the others are not read. */
+  tests?: TestsTabData;
+  holders?: Record<string, { all: number; running: number }>;
+  checklist?: LiveCheck[];
+  /** The package whose form starts open, on the packages tab. */
+  openPackage?: string;
+}
+
+export function SeriesPageView({ d }: { d: SeriesPageData }) {
+  const { series } = d;
+  const base = `/admin/series/${series.slug}`;
+  const sections = series.sections.filter((s) => !s.archived);
+  const total = sections.reduce((n, s) => n + (d.counts[s.id]?.tests ?? 0), 0);
+  const mine = d.packages.filter((p) => p.exam === series.slug);
+  const headings = [...new Set(d.tree.map((s) => s.heading).filter(Boolean))];
+
+  return (
+    <>
+      <Crumbs items={[{ href: "/admin/series", label: "Test Series" }, { label: series.heading || "Other" }]} />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h1 className="text-[22px] font-extrabold tracking-tight text-gray-900">{series.name}</h1>
+        {series.archived ? <Chip tone="gray">Put away</Chip> : <StatusChip status={series.status} />}
+        {series.audience === "own" && (
+          <Chip tone="navy" title="Only a student holding one of its packages sees this series">
+            Only its students
+          </Chip>
+        )}
+      </div>
+      {series.nameHi && (
+        <p className="text-[13px] text-gray-500" lang="hi">
+          {series.nameHi}
+        </p>
+      )}
+
+      <AdminNotice saved={d.saved} error={d.error} />
+      {!d.canEdit && <SetupNotice again />}
+      {series.archived && (
+        <p className="mt-3 max-w-2xl rounded-xl border border-gray-300 bg-gray-100 px-4 py-2.5 text-[13px] text-gray-700">
+          This series is put away: students do not see it. Bring it back from its Settings tab.
+        </p>
+      )}
+
+      <Tabs
+        label="Parts of this series"
+        tabs={[
+          { href: base, label: "Sections & tests", count: total, active: d.tab === "tests" },
+          { href: `${base}?tab=packages`, label: "Packages & prices", count: mine.length, active: d.tab === "packages" },
+          { href: `${base}?tab=students`, label: "Students", active: d.tab === "students" },
+          { href: `${base}?tab=results`, label: "Results", active: d.tab === "results" },
+          { href: `${base}?tab=settings`, label: "Settings", active: d.tab === "settings" },
+        ]}
+      />
+
+      {d.tab === "tests" && (
+        <p className="mt-3 max-w-3xl text-[12px] leading-relaxed text-gray-500">
+          <span aria-hidden="true">ℹ️ </span>
+          Student pages still work the old way. The names, order, opening days and free practice papers set here reach students when the student pages move to the series.
+        </p>
+      )}
+      {d.tab === "tests" && d.tests && <TestsTab series={series} counts={d.counts} canEdit={d.canEdit} d={d.tests} />}
+      {d.tab === "packages" && <PackagesTab series={series} tree={d.tree} canEdit={d.canEdit} d={{ packages: d.packages, ticks: d.ticks, holders: d.holders ?? {}, open: d.openPackage }} />}
+      {d.tab === "students" && <StudentsTab series={series} packages={d.packages} holders={d.holders ?? {}} />}
+      {d.tab === "results" && <ResultsTab series={series} />}
+      {d.tab === "settings" && <SettingsTab series={series} headings={headings} checklist={d.checklist ?? []} canEdit={d.canEdit} />}
+    </>
+  );
+}

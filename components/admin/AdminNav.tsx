@@ -7,9 +7,12 @@ export interface NavItem {
   href: string;
   label: string;
   icon: string;
+  /** Other addresses that belong under this item: it is marked on those pages too. */
+  also?: string[];
 }
 
 export interface NavGroup {
+  /** Blank for the items that stand on their own at the top. */
   title: string;
   items: NavItem[];
 }
@@ -21,15 +24,16 @@ export interface NavGroup {
  */
 export function AdminNav({ groups, onPick }: { groups: NavGroup[]; onPick?: () => void }) {
   const pathname = usePathname() ?? "";
-  const active = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`));
+  const under = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`));
+  const active = (item: NavItem) => under(item.href) || (item.also ?? []).some(under);
   return (
     <nav aria-label="Admin" className="space-y-4">
       {groups.map((g) => (
-        <div key={g.title}>
-          <p className="px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-gray-400">{g.title}</p>
-          <ul className="mt-1 space-y-0.5">
+        <div key={g.title || "top"}>
+          {g.title && <p className="px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-gray-400">{g.title}</p>}
+          <ul className={g.title ? "mt-1 space-y-0.5" : "space-y-0.5"}>
             {g.items.map((item) => {
-              const on = active(item.href);
+              const on = active(item);
               return (
                 <li key={item.href}>
                   <Link

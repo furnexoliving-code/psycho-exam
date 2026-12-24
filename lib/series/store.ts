@@ -10,6 +10,9 @@ import type { SeriesAudience, SeriesKind, SeriesSection, SeriesStatus, TestKind,
  */
 export const SERIES_TAG = "series";
 export const SERIES_SETUP = "Run supabase/series.sql in the Supabase SQL editor first";
+/** The version of supabase/series.sql the panel's pages need: series_version() in that file. */
+export const SERIES_VERSION = 2;
+export const SERIES_RUN_AGAIN = "Run supabase/series.sql in the Supabase SQL editor again: the panel needs its newest version";
 
 /** Call after anything in the series tables changes. */
 export function seriesChanged(): void {
@@ -143,6 +146,19 @@ export async function packageSections(): Promise<Record<string, string[]> | null
     if (e instanceof Error && e.message === SERIES_SETUP) return null;
     throw e;
   }
+}
+
+/** The version of supabase/series.sql the database has had; 1 for the first, null before any. */
+export async function seriesVersion(): Promise<number | null> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase.rpc("series_version");
+  if (!error) return Number(data ?? 0);
+  if (!notSetUp(error)) throw new Error(`Could not read the series version: ${error.message}`);
+  // No such function: the first version of the file, or none at all.
+  const { error: tableError } = await supabase.from("test_series").select("id", { count: "exact", head: true });
+  if (!tableError) return 1;
+  if (notSetUp(tableError)) return null;
+  throw new Error(`Could not read the series: ${tableError.message}`);
 }
 
 export interface SectionCount {
