@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { WatchTableExam } from "@/components/wt/WatchTableExam";
 import { FigureExam } from "@/components/wt/FigureExam";
 import { ExamChromeProvider } from "@/components/wt/ExamChrome";
@@ -19,6 +19,7 @@ import { currentMockStep, mockSummary as mockSummaryOf, type MockStep } from "@/
 import { photoUrlOf } from "@/lib/photo";
 import { accessFor, canPractice } from "@/lib/packages";
 import { gateOf, opensOn, studentScope } from "@/lib/series/student";
+import { otherKind } from "@/lib/exam/others";
 
 
 /** The window's title while a paper is open: the test's name, as the hall writes it. */
@@ -31,6 +32,8 @@ export async function generateMetadata({ params }: { params: Promise<{ paperId: 
         return bundled ? headerOf(bundled) : null;
       })();
   if (!header) return {};
+  // A paper of another exam is not an ALP test: it gets the site's plain title, never a battery's name.
+  if (otherKind(header.category)) return {};
   const battery = CATEGORIES.find((c) => c.id === header.category)?.battery ?? (header.kind === "figure" ? null : 2);
   const name = testNameOf(battery, header.displayName);
   return { title: `${battery ? `Test ${hallPosition(battery)} - ` : ""}${name} | KAUTILYA CLASSES` };
@@ -68,6 +71,13 @@ export default async function WatchTablePage({
 
   if (!paper) {
     if (preview) return <PreviewShut reason="This paper is not published, so students cannot open it." paperId={paperId} />;
+    notFound();
+  }
+  // A paper of another exam (Station Master) has its own screen, and for
+  // now only the editor's preview shows it: the two screens below would
+  // draw it as an ALP paper. For anybody else the paper is not there.
+  if (otherKind(paper.category)) {
+    if (editor) redirect("/admin/preview/" + paperId);
     notFound();
   }
   // A paper sat as a test of a Full Mock is open for that sitting whatever

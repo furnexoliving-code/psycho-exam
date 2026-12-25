@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { WatchTableDiagram } from "@/components/wt/WatchTableDiagram";
 import { requireEditor } from "@/lib/auth";
 import { loadPaperForAdmin } from "@/lib/wt/db";
+import { otherKind } from "@/lib/exam/others";
 import { createClient } from "@/lib/supabase/server";
 import { DIRECTIONS, DIRECTION_NAME, resolveFeatures, resolveResultView } from "@/lib/wt/types";
 import { deletePaper, duplicatePaper, saveDiagram, saveSettings } from "../actions";
@@ -11,6 +12,7 @@ import { SaveForm } from "@/components/admin/SaveForm";
 import { AdminNotice } from "@/components/admin/AdminNotice";
 import { PendingButton } from "@/components/admin/PendingButton";
 import { DiagramImageField } from "./DiagramImageField";
+import { HallPaperEditor } from "./HallPaperEditor";
 import { InstructionsEditor } from "./InstructionsEditor";
 import { QuestionsPanel } from "./QuestionsPanel";
 import { FigureQuestionsPanel } from "./FigureQuestionsPanel";
@@ -43,6 +45,8 @@ export default async function EditWatchPaper({
   const focusId = typeof asked === "string" ? asked : "";
   const paper = await loadPaperForAdmin(slug);
   if (!paper) notFound();
+  // A paper of another exam has its own page. Nothing below is drawn for it.
+  if (otherKind(paper.category)) return <HallPaperEditor slug={slug} isAdmin={isAdmin} error={noticeError} saved={noticeSaved} />;
 
   const supabase = await createClient();
   const { data: row } = await supabase

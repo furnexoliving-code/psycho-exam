@@ -20,9 +20,25 @@ export function PortalBanner({
   onInstructions,
   disabled = false,
   showInstructions = true,
+  tag = "RRB ALP · CBAT 2025",
+  strip = "RRB ALP Aptitude Test",
+  notice,
+  onGeneral,
 }: {
   /** Opens this test's own instructions: the Group Instructions button. */
   onInstructions?: () => void;
+  /**
+   * The three wordings that name the exam, for a paper of another exam:
+   * the small tag at the right, the yellow name in the dark bar, and the
+   * middle line of the masthead. Left out, they are the ALP screens' own.
+   * A middle line of another exam stands alone: the board's name and the
+   * two drawings belong to the ALP screens only.
+   */
+  tag?: string;
+  strip?: string;
+  notice?: string;
+  /** Another exam's own general instructions; left out, the Instructions button opens the ones kept here. */
+  onGeneral?: () => void;
   /** Kept for the callers that pass it; the hall screen has no such button. */
   onQuestionPaper?: () => void;
   /** Switched off per paper in the admin panel. */
@@ -51,18 +67,22 @@ export function PortalBanner({
           </div>
         </div>
 
-        <div className="mx-auto hidden items-center gap-3.5 md:flex">
-          <LionCapital />
-          <div className="leading-tight text-[#111]">
-            <div className="text-[12.5px] font-bold">
-              <span lang="hi">रेल भर्ती बोर्ड</span> / RAILWAY RECRUITMENT BOARDS
+        {notice === undefined ? (
+          <div className="mx-auto hidden items-center gap-3.5 md:flex">
+            <LionCapital />
+            <div className="leading-tight text-[#111]">
+              <div className="text-[12.5px] font-bold">
+                <span lang="hi">रेल भर्ती बोर्ड</span> / RAILWAY RECRUITMENT BOARDS
+              </div>
+              <div className="mt-0.5 text-[12.5px] font-bold tracking-wider">
+                <span lang="hi">सी ई एन आर आर बी - ०१/२०२५</span> - CEN RRB - 01/2025
+              </div>
             </div>
-            <div className="mt-0.5 text-[12.5px] font-bold tracking-wider">
-              <span lang="hi">सी ई एन आर आर बी - ०१/२०२५</span> - CEN RRB - 01/2025
-            </div>
+            <RailRoundel />
           </div>
-          <RailRoundel />
-        </div>
+        ) : (
+          <div className="mx-auto hidden px-4 text-center text-[13px] font-bold tracking-[0.18em] text-[#111] md:block">{notice}</div>
+        )}
 
         <div className="ml-auto hidden shrink-0 flex-col items-end sm:flex md:ml-0">
           <span className="text-[12px] font-extrabold tracking-wider text-[#0d2a6b]">
@@ -73,19 +93,19 @@ export function PortalBanner({
             style={{ background: "linear-gradient(90deg,#ff9933 33%,#ffffff 33% 66%,#138808 66%)" }}
             aria-hidden="true"
           />
-          <span className="text-[9px] font-bold tracking-[0.2em] text-[#c8102e]">RRB ALP · CBAT 2025</span>
+          <span className="text-[9px] font-bold tracking-[0.2em] text-[#c8102e]">{tag}</span>
         </div>
       </div>
 
       <div className="flex h-[30px] items-center gap-3 bg-[#333333] px-3.5">
-        <span className="truncate text-[13px] font-bold text-[#ffd500]">RRB ALP Aptitude Test</span>
+        <span className="truncate text-[13px] font-bold text-[#ffd500]">{strip}</span>
         <div className="ml-auto flex shrink-0 items-center gap-3 sm:gap-5">
           {showInstructions && (
             <BarButton onClick={onInstructions} disabled={disabled}>
               Group Instructions
             </BarButton>
           )}
-          <BarButton onClick={() => setGeneralOpen(true)}>Instructions</BarButton>
+          <BarButton onClick={onGeneral ?? (() => setGeneralOpen(true))}>Instructions</BarButton>
         </div>
       </div>
 

@@ -88,20 +88,28 @@ alter table public.profiles add column if not exists signup_ip text;
 
 -- The ALP packages. Prices and validity are starting values: change them in
 -- the admin panel (Packages).
-insert into public.packages (slug, exam, name, name_hi, kind, price_inr, mrp_inr, validity_days, description, is_published, sort_order)
-values
-  ('alp-sectional', 'alp', 'ALP Sectional Tests', 'ALP सेक्शनल टेस्ट', 'sectional', 499, 999, 180,
-   'Every practice paper of all 5 tests: Memory, Following Directions, Depth Perception, Power of Observation, Perceptual Speed. Up to 3 attempts per paper. New papers every week.', true, 1),
-  ('alp-full', 'alp', 'ALP Full Mock Tests', 'ALP फुल मॉक टेस्ट', 'full', 399, 799, 180,
-   'Every Full Mock Test: all 5 tests in one sitting, in the hall''s order, with the real timing and break screens. Scorecard out of 30 and a batch leaderboard.', true, 2),
-  ('alp-combo', 'alp', 'ALP Sectional + Full Mock', 'ALP सेक्शनल + फुल मॉक', 'combo', 699, 1499, 180,
-   'Everything: all practice papers of the 5 tests and every Full Mock Test, with Today''s plan on the dashboard. The complete preparation for the CBAT.', true, 3)
-on conflict (slug) do nothing;
-
--- Every student already on the portal keeps everything, from the institute.
+--
+-- Every student who was on the portal BEFORE packages existed keeps
+-- everything, from the institute. That gift is made ONCE, by the very
+-- statement that makes the combo package: on a database where the package is
+-- already there (every later run of this file) nobody is given anything.
+-- As two separate statements, a later run gave the combo, with no end date,
+-- to every student who had signed up since.
+with made as (
+  insert into public.packages (slug, exam, name, name_hi, kind, price_inr, mrp_inr, validity_days, description, is_published, sort_order)
+  values
+    ('alp-sectional', 'alp', 'ALP Sectional Tests', 'ALP सेक्शनल टेस्ट', 'sectional', 499, 999, 180,
+     'Every practice paper of all 5 tests: Memory, Following Directions, Depth Perception, Power of Observation, Perceptual Speed. Up to 3 attempts per paper. New papers every week.', true, 1),
+    ('alp-full', 'alp', 'ALP Full Mock Tests', 'ALP फुल मॉक टेस्ट', 'full', 399, 799, 180,
+     'Every Full Mock Test: all 5 tests in one sitting, in the hall''s order, with the real timing and break screens. Scorecard out of 30 and a batch leaderboard.', true, 2),
+    ('alp-combo', 'alp', 'ALP Sectional + Full Mock', 'ALP सेक्शनल + फुल मॉक', 'combo', 699, 1499, 180,
+     'Everything: all practice papers of the 5 tests and every Full Mock Test, with Today''s plan on the dashboard. The complete preparation for the CBAT.', true, 3)
+  on conflict (slug) do nothing
+  returning id, slug
+)
 insert into public.enrollments (user_id, package_id, source, note)
-select p.id, k.id, 'institute', 'Kautilya Classes student (before packages)'
+select p.id, m.id, 'institute', 'Kautilya Classes student (before packages)'
 from public.profiles p
-cross join public.packages k
-where p.role = 'student' and k.slug = 'alp-combo'
+cross join made m
+where p.role = 'student' and m.slug = 'alp-combo'
 on conflict (user_id, package_id) do nothing;

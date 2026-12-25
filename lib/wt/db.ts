@@ -1,4 +1,5 @@
 import { revalidateTag, unstable_cache } from "next/cache";
+import { otherKind } from "@/lib/exam/others";
 import { rehostDeep } from "@/lib/images/host";
 import { requireEditor } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -329,7 +330,7 @@ export async function listPapersForAdmin(): Promise<PaperSummary[]> {
  * Counts come from a grouped view rather than one row per question: the
  * dashboard used to pull every question of every paper to count them.
  */
-export async function listPublishedPapers(category?: string): Promise<PaperSummary[]> {
+async function readPublishedPapers(category?: string): Promise<PaperSummary[]> {
   return unstable_cache(
     async () => {
       const supabase = createAdminClient();
@@ -356,6 +357,20 @@ export async function listPublishedPapers(category?: string): Promise<PaperSumma
     ["published-papers", category ?? "all"],
     { tags: [PAPERS_TAG], revalidate: CACHE_SECONDS },
   )();
+}
+
+/**
+ * The published papers of ALP, in the same order as the read above. Every
+ * page of today asks this, so a paper of another exam can never show among
+ * ALP's tests, not even one published by a slip.
+ */
+export async function listPublishedPapers(category?: string): Promise<PaperSummary[]> {
+  return (await readPublishedPapers(category)).filter((p) => !otherKind(p.category));
+}
+
+/** The published papers of every exam: the read above, whole. For the pages of the other exams. */
+export async function listPublishedPapersOfEveryExam(category?: string): Promise<PaperSummary[]> {
+  return readPublishedPapers(category);
 }
 
 interface PaperRowLite {

@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { homeCounts, ledgerCounts, profileCounts, withoutPackageCount } from "@/lib/admin-home";
 import { formatDateTime, formatDayMonth, indianDay } from "@/lib/format-time";
 import { TICK_LATE_MS, portalHealth, runTick } from "@/lib/health";
+import { isAlpKind } from "@/lib/exam";
 import { listPapersForAdmin } from "@/lib/wt/db";
 import { REVIEW_VERSION, reviewVersion } from "@/lib/wt/counters";
 import { listMocksForAdmin, mockStatus } from "@/lib/wt/mock";
@@ -52,7 +53,7 @@ export default async function AdminHome() {
     .then(async (tree) => (tree ? { tree, counts: (await sectionCounts()) ?? {} } : null))
     .catch(() => undefined);
 
-  const [papers, mocks, log, exam, students, attemptsToday, attemptsWeek, counts, satToday, openSittings, mocksToday, mocksQualifiedToday, reportCount, withoutPackage, paidToday, health, seriesData] =
+  const [everyPaper, mocks, log, exam, students, attemptsToday, attemptsWeek, counts, satToday, openSittings, mocksToday, mocksQualifiedToday, reportCount, withoutPackage, paidToday, health, seriesData] =
     await Promise.all([
       listPapersForAdmin(),
       listMocksForAdmin(),
@@ -86,6 +87,9 @@ export default async function AdminHome() {
   const live = mocks.filter((m) => mockStatus(m) === "live");
   const scheduled = mocks.filter((m) => mockStatus(m) === "scheduled");
   const closed = mocks.filter((m) => mockStatus(m) === "closed");
+  // The counts of this page are ALP's, as they were before another exam had papers. Station Master's drafts get a line of their own.
+  const papers = everyPaper.filter((p) => isAlpKind(p.category));
+  const otherDrafts = everyPaper.filter((p) => !isAlpKind(p.category) && !p.isPublished);
   const drafts = papers.filter((p) => !p.isPublished);
   const empty = papers.filter((p) => p.isPublished && p.questionCount === 0);
 
@@ -108,6 +112,7 @@ export default async function AdminHome() {
   if (empty.length) attention.push({ text: `${empty.length} published paper${empty.length === 1 ? " has" : "s have"} no questions: ${empty.slice(0, 3).map((p) => p.displayName).join(", ")}${empty.length > 3 ? " …" : ""}`, href: "/admin/papers", label: "Papers →", tone: "warn" });
   if (students.expiring7 > 0) attention.push({ text: `${students.expiring7} account${students.expiring7 === 1 ? "" : "s"} expire${students.expiring7 === 1 ? "s" : ""} within 7 days`, href: "/admin/students", label: "Students →", tone: "info" });
   if (drafts.length) attention.push({ text: `${drafts.length} paper${drafts.length === 1 ? " is" : "s are"} still a draft`, href: "/admin/papers", label: "Papers →", tone: "info" });
+  if (otherDrafts.length) attention.push({ text: `${otherDrafts.length} Station Master paper${otherDrafts.length === 1 ? " is a draft" : "s are drafts"}: students cannot see ${otherDrafts.length === 1 ? "it" : "them"} yet`, href: "/admin/papers?exam=asm", label: "Papers →", tone: "info" });
   const emptyMocks = mocks.filter((m) => m.isPublished && m.paperIds.length < 5);
   if (emptyMocks.length) attention.push({ text: `${emptyMocks.map((m) => m.name).join(", ")}: fewer than 5 tests`, href: "/admin/mocks", label: "Mocks →", tone: "warn" });
   if ((openSittings.count ?? 0) > 0) attention.push({ text: `${openSittings.count} Full Mock sitting${openSittings.count === 1 ? "" : "s"} in progress right now`, href: "/admin/mocks", label: "Mocks →", tone: "info" });

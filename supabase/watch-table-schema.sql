@@ -409,9 +409,22 @@ grant execute on function public.watch_cohort(uuid, integer, uuid, integer)
 -- deleted the example got it straight back. Null now means never set; an
 -- empty list is a choice.
 -- ---------------------------------------------------------------------------
-alter table public.watch_papers alter column example_text drop not null;
-alter table public.watch_papers alter column example_text set default null;
-update public.watch_papers set example_text = null where example_text = '[]'::jsonb;
+--
+-- The empty lists of before are turned into "never set" ONCE: while the
+-- column still refuses null, which only a database from before this step
+-- does. Done again on a later run, the update brought the sample's wording
+-- back to every paper whose example is an empty list on purpose.
+do $example_text$
+begin
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'watch_papers'
+                and column_name = 'example_text' and is_nullable = 'NO') then
+    alter table public.watch_papers alter column example_text drop not null;
+    alter table public.watch_papers alter column example_text set default null;
+    update public.watch_papers set example_text = null where example_text = '[]'::jsonb;
+  end if;
+end
+$example_text$;
 
 -- ---------------------------------------------------------------------------
 -- Accounts are the institute's to change, not the student's (added later)
@@ -646,10 +659,11 @@ grant select on public.watch_questions_public to anon, authenticated;
 -- Position Test of the railway's mock for CEN 01/2025) run on its
 -- schedule, a study screen before each part's questions.
 -- ---------------------------------------------------------------------------
+-- The last five kinds (asm_...) are the Station Master test's: supabase/station-master.sql is what adds them, and they are listed here so that a later run of this file does not refuse a Station Master paper.
 alter table public.watch_papers drop constraint if exists watch_papers_category_ck;
 alter table public.watch_papers
   add constraint watch_papers_category_ck
-  check (category in ('watch', 'letter', 'number', 'figure', 'memory', 'depth', 'observation', 'yesno', 'find6', 'find9', 'octagonal', 'circle', 'brick', 'similarity', 'similarity2', 'house', 'fignum', 'railway', 'figfig', 'vehicle', 'signal', 'letter2', 'figure2'));
+  check (category in ('watch', 'letter', 'number', 'figure', 'memory', 'depth', 'observation', 'yesno', 'find6', 'find9', 'octagonal', 'circle', 'brick', 'similarity', 'similarity2', 'house', 'fignum', 'railway', 'figfig', 'vehicle', 'signal', 'letter2', 'figure2', 'asm_intelligence', 'asm_attention', 'asm_spatial', 'asm_ordering', 'asm_personality'));
 
 -- ---------------------------------------------------------------------------
 -- Portal settings (added later)
@@ -971,22 +985,30 @@ alter table public.profiles add column if not exists signup_ip text;
 
 -- The ALP packages. Prices and validity are starting values: change them in
 -- the admin panel (Packages).
-insert into public.packages (slug, exam, name, name_hi, kind, price_inr, mrp_inr, validity_days, description, is_published, sort_order)
-values
-  ('alp-sectional', 'alp', 'ALP Sectional Tests', 'ALP सेक्शनल टेस्ट', 'sectional', 499, 999, 180,
-   'Every practice paper of all 5 tests: Memory, Following Directions, Depth Perception, Power of Observation, Perceptual Speed. Up to 3 attempts per paper. New papers every week.', true, 1),
-  ('alp-full', 'alp', 'ALP Full Mock Tests', 'ALP फुल मॉक टेस्ट', 'full', 399, 799, 180,
-   'Every Full Mock Test: all 5 tests in one sitting, in the hall''s order, with the real timing and break screens. Scorecard out of 30 and a batch leaderboard.', true, 2),
-  ('alp-combo', 'alp', 'ALP Sectional + Full Mock', 'ALP सेक्शनल + फुल मॉक', 'combo', 699, 1499, 180,
-   'Everything: all practice papers of the 5 tests and every Full Mock Test, with Today''s plan on the dashboard. The complete preparation for the CBAT.', true, 3)
-on conflict (slug) do nothing;
-
--- Every student already on the portal keeps everything, from the institute.
+--
+-- Every student who was on the portal BEFORE packages existed keeps
+-- everything, from the institute. That gift is made ONCE, by the very
+-- statement that makes the combo package: on a database where the package is
+-- already there (every later run of this file) nobody is given anything.
+-- As two separate statements, a later run gave the combo, with no end date,
+-- to every student who had signed up since.
+with made as (
+  insert into public.packages (slug, exam, name, name_hi, kind, price_inr, mrp_inr, validity_days, description, is_published, sort_order)
+  values
+    ('alp-sectional', 'alp', 'ALP Sectional Tests', 'ALP सेक्शनल टेस्ट', 'sectional', 499, 999, 180,
+     'Every practice paper of all 5 tests: Memory, Following Directions, Depth Perception, Power of Observation, Perceptual Speed. Up to 3 attempts per paper. New papers every week.', true, 1),
+    ('alp-full', 'alp', 'ALP Full Mock Tests', 'ALP फुल मॉक टेस्ट', 'full', 399, 799, 180,
+     'Every Full Mock Test: all 5 tests in one sitting, in the hall''s order, with the real timing and break screens. Scorecard out of 30 and a batch leaderboard.', true, 2),
+    ('alp-combo', 'alp', 'ALP Sectional + Full Mock', 'ALP सेक्शनल + फुल मॉक', 'combo', 699, 1499, 180,
+     'Everything: all practice papers of the 5 tests and every Full Mock Test, with Today''s plan on the dashboard. The complete preparation for the CBAT.', true, 3)
+  on conflict (slug) do nothing
+  returning id, slug
+)
 insert into public.enrollments (user_id, package_id, source, note)
-select p.id, k.id, 'institute', 'Kautilya Classes student (before packages)'
+select p.id, m.id, 'institute', 'Kautilya Classes student (before packages)'
 from public.profiles p
-cross join public.packages k
-where p.role = 'student' and k.slug = 'alp-combo'
+cross join made m
+where p.role = 'student' and m.slug = 'alp-combo'
 on conflict (user_id, package_id) do nothing;
 
 -- ---------------------------------------------------------------------------

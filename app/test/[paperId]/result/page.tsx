@@ -6,6 +6,7 @@ import { headerOf, loadPaperHeader, loadPaperHeaderLive } from "@/lib/wt/db";
 import { getBundledPaper } from "@/lib/wt/paper";
 import { ResultView } from "./ResultView";
 import { listPublishedPapers } from "@/lib/wt/db";
+import { otherKind } from "@/lib/exam/others";
 import { groupPapers } from "@/lib/wt/series";
 import { hiddenBatteries, openToStudents } from "@/lib/wt/visibility";
 import { NoPrint } from "@/components/NoPrint";
@@ -23,6 +24,8 @@ export async function generateMetadata({ params }: { params: Promise<{ paperId: 
         return bundled ? headerOf(bundled) : null;
       })();
   if (!header) return {};
+  // A paper of another exam has no result page here: no battery's name in the title of a page that is not there.
+  if (otherKind(header.category)) return {};
   const battery = CATEGORIES.find((c) => c.id === header.category)?.battery ?? (header.kind === "figure" ? null : 2);
   const name = testNameOf(battery, header.displayName);
   return { title: `${battery ? `Test ${hallPosition(battery)} - ` : ""}${name} · Result | KAUTILYA CLASSES` };
@@ -50,6 +53,9 @@ export default async function ResultPage({
       })();
 
   if (!paper) notFound();
+  // A paper of another exam (Station Master) has no result page yet: this one
+  // would draw it as an ALP paper. Until its own page exists it is not there.
+  if (otherKind(paper.category)) notFound();
 
   // Where to go next: the next paper of the same kind of test, and that
   // kind's page under Practice. Read from the published list; a result
