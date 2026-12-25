@@ -46,7 +46,7 @@ export function HealthCard({ h }: { h: HealthData }) {
             <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-gray-600">The database did not answer about itself just now. Open this page again in a minute; nothing else on the portal is affected.</p>
           ) : (
             <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-gray-600">
-              Run <strong>supabase/review.sql</strong> in the Supabase SQL editor (it is safe to run twice). It gives: a rank and a T-score at every submit without reading every attempt of the paper · this card (database size, the
+              Run <strong>supabase/review.sql</strong> in the Supabase SQL editor, at a quiet hour (it deletes nothing, but students handing in a test wait while it runs). It gives: a rank and a T-score at every submit without reading every attempt of the paper · this card (database size, the
               night job) · Full Mock sittings left open closed each night · question-wise review of CBT-2 tests. Until then the portal works exactly as before.
             </p>
           )}

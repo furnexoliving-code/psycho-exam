@@ -10,7 +10,7 @@ import { latestMockResult, loadMock, mockLeaderboard, mockMinutes, mockStanding 
 import { MockScorecard } from "@/components/MockScorecard";
 import { ScorecardOffer } from "@/components/ScorecardOffer";
 import { accessFor, canPractice, listPackages } from "@/lib/packages";
-import { papersIn, studentScope } from "@/lib/series/student";
+import { packageShelves, papersIn, studentScope } from "@/lib/series/student";
 import { listPublishedPapers } from "@/lib/wt/db";
 import { batteryOf } from "@/lib/wt/series";
 import { hiddenBatteries, openToStudents } from "@/lib/wt/visibility";
@@ -38,7 +38,15 @@ export default async function MockResultPage({ params }: { params: Promise<{ slu
   // the weakest test by name, and how many papers the portal has for it.
   let offer: React.ReactNode = null;
   if (result && !holdsPapers && (!scope || series)) {
-    const [packages, published, hidden] = await Promise.all([listPackages(series?.slug ?? "alp"), listPublishedPapers(), hiddenBatteries()]);
+    // The packages on sale that open this series' practice papers, in the
+    // order of the packages page (the student's own series first): the card
+    // never names a package that would not open the papers it counts.
+    const paperSections = new Set((series?.sections ?? []).filter((x) => !x.archived && x.holds === "paper").map((x) => x.id));
+    const [packages, published, hidden] = await Promise.all([
+      scope ? packageShelves(scope).then((x) => x.shelves.flatMap((shelf) => shelf.packages).filter((p) => (scope.ticks[p.id] ?? []).some((id) => paperSections.has(id)))) : listPackages("alp"),
+      listPublishedPapers(),
+      hiddenBatteries(),
+    ]);
     const onOffer = published.filter((p) => !p.mockOnly && openToStudents(p.category, hidden));
     const papers = scope && series ? (await papersIn(scope, series, onOffer)).rows.map((r) => r.test) : onOffer;
     const measured = result.tests.filter((t) => t.tScore !== null);

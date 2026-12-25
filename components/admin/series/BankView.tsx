@@ -40,6 +40,8 @@ export interface BankData {
   /** The database has the newest functions, and the account is the admin's: placing works. */
   canPlace: boolean;
   isAdmin: boolean;
+  /** True once the student pages read the series (the switch on the Test Series page). */
+  studentsLive: boolean;
 }
 
 /** Where each kind of test is made and edited: its own page, as before. */
@@ -62,7 +64,9 @@ export function BankView({ d }: { d: BankData }) {
         <div className="min-w-0 flex-1">
           <h1 className="text-[22px] font-extrabold tracking-tight text-gray-900">Test Bank</h1>
           <p className="mt-0.5 max-w-3xl text-[13px] text-gray-600">
-            Every test, made once. A test reaches students only through a series it is placed in, and the same test can be placed in several. This page shows where each one sits.
+            {d.studentsLive
+              ? "Every test, made once. A test reaches students only through a live series it is placed in, and the same test can be placed in several. This page shows where each one sits."
+              : "Every test, made once. The same test can be placed in several series, and this page shows where each one sits. Student pages still work the old way, so today every published test is on them, placed or not; once they read the series, a test reaches students only through a live series it is placed in."}
           </p>
         </div>
         <Link href={WORKSHOP[d.kind].href} className={btnPrimary}>
@@ -143,7 +147,7 @@ export function BankView({ d }: { d: BankData }) {
                       </Link>
                     ))}
                     {r.placed.length === 0 && !r.mockOnly && (
-                      <Chip tone="red" title="No student can reach this test until it is placed in a series">
+                      <Chip tone="red" title={d.studentsLive ? "No student can reach this test until it is placed in a live series" : "Once the student pages read the series, no student can reach this test until it is placed in a live one"}>
                         In no series
                       </Chip>
                     )}

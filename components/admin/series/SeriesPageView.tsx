@@ -42,6 +42,8 @@ export function SeriesPageView({ d }: { d: SeriesPageData }) {
   const total = sections.reduce((n, s) => n + (d.counts[s.id]?.tests ?? 0), 0);
   const mine = d.packages.filter((p) => p.exam === series.slug);
   const headings = [...new Set(d.tree.map((s) => s.heading).filter(Boolean))];
+  // The one CBT series where a Free tick also changes the test's own mark today (supabase/series.sql, series_set_free).
+  const cbtHome = d.tree.find((s) => s.slug === "alp-cbt-2")?.name ?? null;
 
   return (
     <>
@@ -65,7 +67,9 @@ export function SeriesPageView({ d }: { d: SeriesPageData }) {
       {!d.canEdit && <SetupNotice again />}
       {series.archived && (
         <p className="mt-3 max-w-2xl rounded-xl border border-gray-300 bg-gray-100 px-4 py-2.5 text-[13px] text-gray-700">
-          This series is put away: students do not see it. Bring it back from its Settings tab.
+          {d.studentsLive
+            ? "This series is put away: students do not see it. Bring it back from its Settings tab."
+            : "This series is put away: students will not see it once their pages read the series. Today the student pages still work the old way, and its published tests are on them as before; only a package marked “Selected sections” no longer counts its sections. Bring it back from its Settings tab."}
         </p>
       )}
 
@@ -87,24 +91,28 @@ export function SeriesPageView({ d }: { d: SeriesPageData }) {
             series.status === "live" ? (
               "Students see this series as it is set here: a change reaches them at once."
             ) : (
-              "Students do not see this series yet: make it live in Settings when it is ready."
+              "Students cannot open this series yet: make it live in Settings when it is ready."
             )
           ) : (
             <>
-              Student pages still work the old way. The names, order, opening days and free practice papers set here reach students when the student pages move to the series (the switch is on the{" "}
+              Student pages still work the old way. The names, order, opening days and free practice papers set here reach students when the student pages move to the series
+              {series.archived || series.status !== "live" ? " and this series is Live" : ""} (the switch is on the{" "}
               <Link href="/admin/series" className="font-semibold text-[#0d2a6b] underline">
                 Test Series
               </Link>{" "}
-              page).
+              page). <strong className="font-semibold text-gray-700">Two things reach them today:</strong> a Free tick (or Make free, Make paid) on a Full Mock, in the series of the mock&apos;s own exam
+              {cbtHome ? `, or on a CBT test, in “${cbtHome}”,` : ""} opens or locks that test for students at once; and putting a section away, where a package marked “Selected sections” opens it.
             </>
           )}
         </p>
       )}
-      {d.tab === "tests" && d.tests && <TestsTab series={series} counts={d.counts} canEdit={d.canEdit} d={d.tests} />}
-      {d.tab === "packages" && <PackagesTab series={series} tree={d.tree} canEdit={d.canEdit} d={{ packages: d.packages, ticks: d.ticks, holders: d.holders ?? {}, open: d.openPackage }} />}
+      {d.tab === "tests" && d.tests && <TestsTab series={series} counts={d.counts} canEdit={d.canEdit} studentsLive={d.studentsLive === true} d={d.tests} />}
+      {d.tab === "packages" && (
+        <PackagesTab series={series} tree={d.tree} canEdit={d.canEdit} studentsLive={d.studentsLive === true} d={{ packages: d.packages, ticks: d.ticks, holders: d.holders ?? {}, open: d.openPackage }} />
+      )}
       {d.tab === "students" && <StudentsTab series={series} packages={d.packages} holders={d.holders ?? {}} preparing={d.preparing ?? null} asked={d.studentsLive === true} />}
       {d.tab === "results" && <ResultsTab series={series} />}
-      {d.tab === "settings" && <SettingsTab series={series} headings={headings} checklist={d.checklist ?? []} canEdit={d.canEdit} />}
+      {d.tab === "settings" && <SettingsTab series={series} headings={headings} checklist={d.checklist ?? []} canEdit={d.canEdit} studentsLive={d.studentsLive === true} />}
     </>
   );
 }

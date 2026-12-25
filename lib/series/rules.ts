@@ -177,6 +177,40 @@ export function seriesTests<T>(
   return [...out.values()];
 }
 
+/**
+ * A test is as open as its most open place: a row locked in this series
+ * that another series the student has entered opens (their package there,
+ * or free there) is open in this list too, so nobody is offered a package
+ * for a test they can already sit. `others` are those other series, each
+ * with the tests placed in it.
+ */
+export function raiseLocked<T extends { id: string }>(
+  offered: Offered<T>[],
+  kind: TestKind,
+  others: readonly { series: Pick<TestSeries, "status" | "audience" | "archived" | "sections">; placements: readonly Placement[] }[],
+  access: SeriesAccess,
+  now: number = Date.now(),
+): void {
+  if (!offered.some((o) => o.door === "locked")) return;
+  const elsewhere = new Map<string, Door>();
+  for (const other of others) {
+    const sections = new Map(other.series.sections.map((x) => [x.id, x]));
+    for (const p of other.placements) {
+      const section = sections.get(p.sectionId);
+      if (p.kind !== kind || !section) continue;
+      const door = doorOf(p, section, other.series, access, now);
+      if (door === "open" || (door === "free" && elsewhere.get(p.testId) !== "open")) elsewhere.set(p.testId, door);
+    }
+  }
+  for (const o of offered) {
+    if (o.door !== "locked") continue;
+    const door = elsewhere.get(o.test.id);
+    if (!door) continue;
+    o.door = door;
+    if (door === "free") o.free = true;
+  }
+}
+
 /** What a student finds at one test, over every place it sits in. */
 export interface TestDoor {
   door: Door;
@@ -222,6 +256,11 @@ export interface OfferPackage {
   priceInr: number;
   /** The series it is sold under. */
   exam: string;
+}
+
+/** The series a package belongs to: the one it was made in, else the one its exam names. */
+export function homeOf<S extends Pick<TestSeries, "id" | "slug">>(p: { seriesId: string | null; exam: string }, tree: readonly S[]): S | null {
+  return (p.seriesId ? tree.find((s) => s.id === p.seriesId) : null) ?? tree.find((s) => s.slug === p.exam) ?? null;
 }
 
 /**

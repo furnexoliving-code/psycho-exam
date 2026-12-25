@@ -25,7 +25,11 @@
 -- Nobody reads these tables from a browser. The server reads them with
 -- its own key, after it has checked who is asking: there are no policies.
 --
--- Safe to run again: nothing here drops a table or a row.
+-- Safe to run again: nothing here drops a table or a row. Run it at a
+-- quiet hour: it takes a full lock, for a moment each, on watch_attempts,
+-- cbt_attempts, mock_sittings and cbt_questions, and on this file's own
+-- tables, and sets no lock timeout, so a student starting or
+-- handing in a test waits while it runs.
 -- ---------------------------------------------------------------------------
 
 /* The column of series.sql this file leans on, for a database that has not run it. */

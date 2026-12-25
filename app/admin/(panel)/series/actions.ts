@@ -11,9 +11,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { packagesChanged } from "@/lib/packages";
 import * as series from "@/lib/series/admin";
 import { planRows, rowsWas } from "@/lib/series/panel";
-import { SERIES_VERSION, loadSeriesTree, seriesVersion } from "@/lib/series/store";
+import { moveCheck, readinessMark } from "@/lib/series/move-check";
+import { SERIES_VERSION, loadSeriesTree, seriesChanged, seriesCheck, seriesVersion } from "@/lib/series/store";
 import { AS_COOKIE, PREVIEW_COOKIE } from "@/lib/series/student";
-import { saveSeriesSettings } from "@/lib/settings";
+import { saveSeriesSettings, seriesSettings } from "@/lib/settings";
 import type { SeriesAudience, SeriesKind, SeriesStatus, TestKind } from "@/lib/series/types";
 
 const BASE = "/admin/series";
@@ -82,7 +83,21 @@ export async function studentPagesAction(_prev: SaveState | null, fd: FormData):
       jar.delete(AS_COOKIE);
     } else if (what === "live") {
       if (((await seriesVersion()) ?? 0) < SERIES_VERSION) throw new Error("Run supabase/series.sql again in the Supabase SQL editor first");
+      // The button carries the mark of the page it was pressed on. The move goes through only while the
+      // checks still find what that page showed: a test published, a status changed or an opening day
+      // gone by since then is put before the admin first.
+      const tree = await loadSeriesTree();
+      const [check, move] = await Promise.all([seriesCheck(), tree ? moveCheck(tree) : null]);
+      // Never moved blind: a check that cannot be made holds the move back.
+      if (!check || !move) throw new Error("nothing was moved. What the move would change could not be worked out just now: open this page again in a minute and try once more");
+      if (readinessMark(check, move) !== text(fd, "seen", 40)) {
+        revalidatePath(BASE);
+        throw new Error("nothing was moved. What the move would change is no longer what this page showed. Read the list at the bottom of the page again, then press the button once more");
+      }
       await saveSeriesSettings({ students: true });
+      // The check read the database itself; the student pages read copies kept for a few minutes.
+      // From the first minute they must show what the check saw.
+      seriesChanged();
       jar.delete(PREVIEW_COOKIE);
       await logAction("Student pages", "Moved to the test series");
     } else if (what === "back") {
@@ -136,7 +151,9 @@ export async function saveSeriesAction(_prev: SaveState | null, fd: FormData): P
     await series.saveSeries(seriesId, { name, nameHi: text(fd, "name_hi", 120), heading: text(fd, "heading", 80), status, audience, note: text(fd, "note", 300), noteHi: text(fd, "note_hi", 300) });
     await logAction("Series saved", `${name} · ${status}${audience === "own" ? " · only its students" : ""}`);
     refresh(fd);
-    return status === "live" ? "saved and live" : status === "soon" ? "saved, shown as coming soon" : "saved as a draft";
+    const said = status === "live" ? "saved and live" : status === "soon" ? "saved, shown as coming soon" : "saved as a draft";
+    // On the old way the student pages read no series: the status is kept, and shows once they move.
+    return (await seriesSettings()).students ? said : `${said}. Student pages still work the old way, so students see no change yet`;
   });
 }
 

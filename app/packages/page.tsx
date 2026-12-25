@@ -54,7 +54,7 @@ export default async function PackagesPage({ searchParams }: { searchParams: Pro
   const seriesMocks = scope?.current ? await mocksIn(scope, scope.current, mocks) : null;
   const freeMock = scope ? (seriesMocks?.rows.find((r) => r.free && (r.door === "free" || r.door === "open"))?.test ?? null) : (mocks.find((m) => m.isFree) ?? null);
   const online = await onlineBuyingFor(profile?.role ?? null);
-  const held = new Map((scope ? scope.enrollments : (mine?.access?.enrollments ?? [])).filter(enrollmentActive).map((e) => [e.package.id, e]));
+  const held = new Map((scope ? scope.enrollments : (mine?.access?.enrollments ?? [])).filter((e) => enrollmentActive(e)).map((e) => [e.package.id, e]));
   // The opening words name the ALP series unless the page lists another, or several.
   const head =
     shelved && !(shelved.shelves.length === 1 && shelved.shelves[0].slug === "alp") && shelved.shelves.length > 0

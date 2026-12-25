@@ -5,7 +5,7 @@ import { seriesSettings } from "@/lib/settings";
 import type { PaperSummary } from "@/lib/wt/db";
 import type { MockTest } from "@/lib/wt/mock";
 import type { CbtTest } from "@/lib/cbt/types";
-import { doorOf, mayTake, openSections, pickCurrent, pickOffer, placedTitle, seriesListedFor, seriesOpenTo, seriesTests, testDoor, type Door, type Offered, type SeriesAccess } from "./rules";
+import { homeOf, mayTake, openSections, pickCurrent, pickOffer, placedTitle, raiseLocked, seriesListedFor, seriesOpenTo, seriesTests, testDoor, type Door, type Offered, type SeriesAccess } from "./rules";
 import { packageSections, seriesPlacements, seriesTree, testPlacements } from "./store";
 import type { Placement, TestKind, TestSeries } from "./types";
 
@@ -111,11 +111,6 @@ export interface Offer {
   /** "₹499" */
   price: string;
   href: string;
-}
-
-/** The series a package belongs to: the one it was made in, else the one its exam names. */
-function homeOf(p: Pick<Package, "seriesId" | "exam">, tree: readonly TestSeries[]): TestSeries | null {
-  return (p.seriesId ? tree.find((s) => s.id === p.seriesId) : null) ?? tree.find((s) => s.slug === p.exam) ?? null;
 }
 
 /** The packages on sale that this student may be shown: those of a live series they may enter. */
@@ -259,28 +254,12 @@ export async function testsIn<T extends { id: string }>(
   const byId = new Map(tests.map((t) => [t.id, t]));
   const offered = seriesTests(series, kind, placements, byId, scope.access, now);
   // A test is as open as its most open place: one locked here that another
-  // of this student's series opens (their package there, or free there) is
-  // open in this list too, so nobody is offered a package for a test they
-  // can already sit.
+  // of this student's series opens is open in this list too. The other
+  // series are read only when something here is locked.
   if (offered.some((o) => o.door === "locked")) {
-    const elsewhere = new Map<string, Door>();
-    for (const other of scope.entered) {
-      if (other.id === series.id) continue;
-      const sections = new Map(other.sections.map((x) => [x.id, x]));
-      for (const p of await seriesPlacements(other)) {
-        const section = sections.get(p.sectionId);
-        if (p.kind !== kind || !section) continue;
-        const door = doorOf(p, section, other, scope.access, now);
-        if (door === "open" || (door === "free" && elsewhere.get(p.testId) !== "open")) elsewhere.set(p.testId, door);
-      }
-    }
-    for (const o of offered) {
-      if (o.door !== "locked") continue;
-      const door = elsewhere.get(o.test.id);
-      if (!door) continue;
-      o.door = door;
-      if (door === "free") o.free = true;
-    }
+    const others: { series: TestSeries; placements: Placement[] }[] = [];
+    for (const other of scope.entered) if (other.id !== series.id) others.push({ series: other, placements: await seriesPlacements(other) });
+    raiseLocked(offered, kind, others, scope.access, now);
   }
   const rows: SeriesTests<T>["rows"] = [];
   const soon: SeriesTests<T>["soon"] = [];

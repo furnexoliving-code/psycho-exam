@@ -6,7 +6,7 @@ import type { LiveCheck } from "@/lib/series/panel";
 import { publicPlaceOf } from "@/lib/series/public-map";
 import { STATUS_LABEL, type SeriesStatus, type TestSeries } from "@/lib/series/types";
 import { ActForm, AskButton } from "./RowsForm";
-import { Chip, btn, btnPrimary, card, field, labelText } from "./ui";
+import { Chip, btn, btnPrimary, card, field, labelText, putAwayAsk } from "./ui";
 
 // ---------------------------------------------------------------------------
 // Students
@@ -152,7 +152,7 @@ export function ResultsTab({ series }: { series: TestSeries }) {
 const STATUS_HELP: Record<SeriesStatus, string> = {
   draft: "Only the panel sees it. Use it while you are still putting the series together.",
   soon: "Students see its name with “Coming soon”, and cannot open any test.",
-  live: "Students see it and can take its tests: free ones at once, the rest with a package.",
+  live: "Students see it and can take its tests: free ones at once, the rest with a package. A test with an opening day waits for its day.",
 };
 
 const LEVEL = {
@@ -161,7 +161,7 @@ const LEVEL = {
   stop: { mark: "✕", tone: "text-red-700" },
 } as const;
 
-export function SettingsTab({ series, headings, checklist, canEdit }: { series: TestSeries; headings: string[]; checklist: LiveCheck[]; canEdit: boolean }) {
+export function SettingsTab({ series, headings, checklist, canEdit, studentsLive }: { series: TestSeries; headings: string[]; checklist: LiveCheck[]; canEdit: boolean; studentsLive: boolean }) {
   const hidden = { series: series.id, series_slug: series.slug, series_name: series.name };
   const toLookAt = checklist.filter((c) => c.level !== "ok").length;
   // Where the website names this series, if it does: what it says there follows the choice made here.
@@ -197,8 +197,18 @@ export function SettingsTab({ series, headings, checklist, canEdit }: { series: 
           </label>
         </div>
 
+        {!studentsLive && (
+          <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] leading-relaxed text-amber-900">
+            Student pages still work the old way: what is saved in this form shows to students, and on the website, only once the student pages move to the series (the switch is on the{" "}
+            <Link href="/admin/series" className="font-semibold underline">
+              Test Series
+            </Link>{" "}
+            page). Until then they see every published test as before, whatever is chosen here.
+          </p>
+        )}
+
         <fieldset className="mt-5">
-          <legend className={labelText}>Who can see it now</legend>
+          <legend className={labelText}>{studentsLive ? "Who can see it now" : "Who can see it, once the student pages read the series"}</legend>
           <div className="grid gap-2 sm:grid-cols-3">
             {(["draft", "soon", "live"] as const).map((status) => (
               <label key={status} className="flex cursor-pointer items-start gap-2 rounded-xl border border-gray-200 px-3 py-2.5 text-[13px] text-gray-800 transition has-[:checked]:border-[#0d2a6b] has-[:checked]:bg-[#f5f8ff] has-[:checked]:shadow-sm">
@@ -225,7 +235,7 @@ export function SettingsTab({ series, headings, checklist, canEdit }: { series: 
         <label className="mt-4 flex items-start gap-2 text-[13px] text-gray-800">
           <input type="checkbox" name="own" defaultChecked={series.audience === "own"} className="mt-0.5 h-4 w-4 accent-[#0d2a6b]" />
           <span>
-            <strong>Only its own students see it</strong>: hidden from everyone who does not hold one of its packages. Leave unticked for a series anyone may find, try free and buy.
+            <strong>Only its own students see it</strong>: hidden from everyone who does not hold a package that opens one of its sections. Leave unticked for a series anyone may find, try free and buy.
           </span>
         </label>
 
@@ -282,7 +292,7 @@ export function SettingsTab({ series, headings, checklist, canEdit }: { series: 
                   Bring this series back
                 </button>
               ) : (
-                <AskButton value="away" ask={`Put "${series.name}" away? Students will no longer see it. Its tests, packages and results are kept, and you can bring it back.`} className={btn}>
+                <AskButton value="away" ask={putAwayAsk("series", series.name, studentsLive)} className={btn}>
                   Put this series away
                 </AskButton>
               )}

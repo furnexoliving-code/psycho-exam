@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { AdminNotice } from "@/components/admin/AdminNotice";
 import { createSeriesAction, seriesCardAction, studentPagesAction } from "@/app/admin/(panel)/series/actions";
+import { LAUNCH } from "@/lib/launch";
+import type { MoveCheck } from "@/lib/series/move-check";
 import type { SectionCount, SeriesCheck } from "@/lib/series/store";
 import { HOLDS_LABEL, type TestSeries } from "@/lib/series/types";
 import { ActForm, AskButton } from "./RowsForm";
-import { Chip, SetupNotice, StatusChip, btn, btnIcon, btnPrimary, card, field, labelText } from "./ui";
+import { Chip, SetupNotice, StatusChip, btn, btnIcon, btnPrimary, card, field, labelText, putAwayAsk } from "./ui";
 
 /** Everything the list of series shows, read by the page and drawn here. */
 export interface SeriesListData {
@@ -14,6 +16,10 @@ export interface SeriesListData {
   /** Every package: the series it is sold under and whether it is on sale. */
   packages: { seriesSlug: string; onSale: boolean }[];
   check: SeriesCheck | null;
+  /** What moving the student pages would change; null once they have moved, and when it could not be worked out. */
+  move: MoveCheck | null;
+  /** What the two checks found, in short: the Move button sends it back, and the press is refused once they find something else. */
+  mark: string;
   /** False on a database that has the tables but not the newest functions. */
   canEdit: boolean;
   /** How the student pages stand: reading the series (live), and whether this admin's own preview is on. */
@@ -113,7 +119,9 @@ export function SeriesListView({ d }: { d: SeriesListData }) {
               <button type="submit" className={btnPrimary}>
                 Create the series
               </button>
-              <span className="text-[12px] text-gray-500">It starts as a draft: students see nothing until you make it live.</span>
+              <span className="text-[12px] text-gray-500">
+                {d.pages.live ? "It starts as a draft: students see nothing of it until you make it live." : "It starts as a draft: students see nothing of it until you make it live and move the student pages to the series."}
+              </span>
             </div>
           </ActForm>
         </details>
@@ -155,11 +163,13 @@ export function SeriesListView({ d }: { d: SeriesListData }) {
               </li>
             ))}
           </ul>
-          <p className="mt-1.5 text-[11.5px] text-gray-500">A series that is put away is hidden from students and from this list. Its tests, packages and results are kept, and it comes back as a draft.</p>
+          <p className="mt-1.5 text-[11.5px] text-gray-500">
+            A series that is put away is off this list{d.pages.live ? " and hidden from students" : ", and hidden from students once their pages read the series"}. Its tests, packages and results are kept, and it comes back as a draft.
+          </p>
         </details>
       )}
 
-      {d.check && !d.pages.live && <CheckCard check={d.check} />}
+      {!d.pages.live && (d.check || d.move) && <CheckCard d={d} />}
     </>
   );
 }
@@ -170,8 +180,9 @@ export function SeriesListView({ d }: { d: SeriesListData }) {
  */
 function StudentPagesCard({ d }: { d: SeriesListData }) {
   const { live, preview } = d.pages;
-  const differs = (d.check?.differs ?? []).filter((x) => x.count > 0);
-  const changes = differs.reduce((n, x) => n + x.count, 0);
+  const found = readiness(d);
+  // The one CBT series where a Free tick also changes the test's own mark today (supabase/series.sql, series_set_free).
+  const cbtHome = d.tree.find((s) => s.slug === "alp-cbt-2")?.name ?? null;
   return (
     <section className={`${card} mt-4 overflow-hidden`} aria-labelledby="student-pages">
       <div className={`h-1 ${live ? "bg-green-500" : "bg-[#ff9933]"}`} aria-hidden="true" />
@@ -188,19 +199,33 @@ function StudentPagesCard({ d }: { d: SeriesListData }) {
               website follows as well: a series that is Live and open to everyone is shown as “Available now” on the home page and on its own page, the others as “Coming soon”.
             </p>
           ) : (
-            <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-gray-600">
-              Students still see the pages the old way: every published paper and Full Mock, opened by the kind of package. Names, order, opening days, free papers and new series set here are not shown to them yet. Look at the pages
-              yourself first, then move everyone. You can go back at any time; nothing is deleted either way.
-            </p>
+            <>
+              <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-gray-600">
+                Students still see the pages the old way: every published practice paper{LAUNCH.cbt ? ", Full Mock and CBT test" : " and Full Mock"}, opened by the kind of package a student holds
+                {LAUNCH.cbt ? "" : " (published CBT tests too, at the address /cbt, which no menu or link leads to yet)"}. Names, order, opening days, free practice papers, a series’ status and new series set here are not shown
+                to them yet. Look at the pages yourself first, then move everyone. You can go back at any time; nothing is deleted either way.
+              </p>
+              <p className="mt-1.5 max-w-3xl text-[12.5px] leading-relaxed text-gray-600">
+                <strong className="font-semibold text-gray-800">Three things set here reach students today, before any move:</strong> a Free tick on a Full Mock (in the series of its own exam){cbtHome ? ` or on a CBT test (in “${cbtHome}”)` : ""}, anything saved on a package (its name, price, On sale and last day on the packages page, and what it opens: on the old pages by exam, not section by section, as its Packages tab says), and
+                putting a series or a section away where a package marked “Selected sections” opens it.
+              </p>
+            </>
           )}
-          {!live && d.check && (
-            <p className={`mt-1.5 text-[12.5px] font-semibold ${changes === 0 ? "text-green-800" : "text-amber-900"}`}>
-              {changes === 0 ? "✓ Nothing changes for today's students on the day you move: the series match the old pages." : `${differs.length === 1 ? "1 kind of thing" : `${differs.length} kinds of things`} will change for students when you move. The list is at the bottom of this page.`}
+          {/* A database that needs the file run again says so at the top of the page and beside the button, not here. */}
+          {!live && (found.known || (d.canEdit && (d.check || d.move))) && (
+            <p className={`mt-1.5 text-[12.5px] font-semibold ${found.clean ? "text-green-800" : "text-amber-900"}`}>
+              {!found.known
+                ? "What the move would change could not be worked out just now, so the move is held back. Open this page again in a minute."
+                : found.clean
+                  ? "✓ Checked just now: if you move now, every student sees and can take the same tests as today. What changes is the look; it is described at the bottom of this page."
+                  : found.rows > 0
+                    ? `${things(found.rows)} would change for students if you moved now${found.setup > 0 ? `; the series’ set-up also differs from the old columns in ${found.setup === 1 ? "1 way" : `${found.setup} ways`}` : ""}. The list is at the bottom of this page${found.choice ? ", with what it does not cover" : ""}.`
+                    : `Checked just now: if you move now, ${found.choice ? "a student with no package, and a holder of any one package, sees and can take the same tests as today, on the series their pages open on. More than one series would be open to the same student, so students holding more than one package were not checked together" : "every student sees and can take the same tests as today"}.${found.setup > 0 ? ` ${found.setup === 1 ? "1 difference is" : `${found.setup} differences are`} left in the set-up of the series.` : ""} The details are at the bottom of this page.`}
             </p>
           )}
         </div>
         {d.canEdit ? (
-          <ActForm action={studentPagesAction} className="flex flex-wrap items-center gap-2">
+          <ActForm action={studentPagesAction} hidden={{ seen: d.mark }} className="flex flex-wrap items-center gap-2">
             {!live && (
               <button type="submit" name="do" value="preview" className={btn} title="Opens the student dashboard reading the series, on this browser alone, for 8 hours">
                 👁 See it yourself first
@@ -215,14 +240,20 @@ function StudentPagesCard({ d }: { d: SeriesListData }) {
               <AskButton value="back" ask="Show students the old pages again? The series, their tests and packages all stay as they are; only what the student pages read changes." className={btn}>
                 Go back to the old way
               </AskButton>
-            ) : (
+            ) : found.known ? (
               <AskButton
                 value="live"
-                ask={changes === 0 ? "Move every student's pages to the test series now? Nothing changes for today's students, and you can go back at any time." : "Move every student's pages to the test series now? The differences listed at the bottom of the page reach students at once. You can go back at any time."}
+                ask={
+                  found.rows > 0
+                    ? `Move every student's pages to the test series now? The ${things(found.rows)} listed at the bottom of this page will change for students within a minute. You can go back at any time.`
+                    : `Move every student's pages to the test series now? Checked just now: ${found.choice ? "a student with no package, and a holder of any one package, keeps the tests they see and can take today, on the series their pages open on; students holding more than one package were not checked together" : "every student keeps the tests they see and can take today"}. The names, order and packages set here start to show within a minute.${found.setup > 0 ? ` The ${found.setup === 1 ? "1 set-up difference" : `${found.setup} set-up differences`} listed at the bottom of this page ${found.setup === 1 ? "stays" : "stay"} as ${found.setup === 1 ? "it is" : "they are"}.` : ""} You can go back at any time.`
+                }
                 className={btnPrimary}
               >
                 Move students to the series
               </AskButton>
+            ) : (
+              <span className="max-w-[13rem] text-[12px] leading-snug text-gray-500">The move is held back until the check can be made.</span>
             )}
           </ActForm>
         ) : (
@@ -232,6 +263,24 @@ function StudentPagesCard({ d }: { d: SeriesListData }) {
     </section>
   );
 }
+
+/**
+ * What the two checks found, put together: `known` only when both could be
+ * made, `rows` the things students would notice, `setup` the kinds of
+ * difference the database counts in the series' set-up (they reach
+ * students only when they are also among the rows), `clean` when there is
+ * neither.
+ */
+function readiness(d: SeriesListData): { known: boolean; clean: boolean; rows: number; setup: number; choice: boolean } {
+  const known = d.check !== null && d.move !== null;
+  const rows = d.move?.rows.length ?? 0;
+  const setup = (d.check?.differs ?? []).filter((x) => x.count > 0).length;
+  const choice = d.move?.choice === true;
+  // More than one series open to the same student: the check then speaks for a holder of one package only, so no tick.
+  return { known, clean: known && rows === 0 && setup === 0 && !choice, rows, setup, choice };
+}
+
+const things = (n: number) => (n === 1 ? "1 thing" : `${n} things`);
 
 function SeriesCard({ series: s, d, first, last }: { series: TestSeries; d: SeriesListData; first: boolean; last: boolean }) {
   const sections = s.sections.filter((x) => !x.archived);
@@ -323,7 +372,7 @@ function SeriesCard({ series: s, d, first, last }: { series: TestSeries; d: Seri
               <p className="basis-full text-[11.5px] text-gray-500">Sections and their tests are copied, with names, order and free marks. Opening days and packages are not.</p>
             </ActForm>
             <ActForm action={seriesCardAction} hidden={hidden} className="flex flex-wrap items-end gap-2">
-              <AskButton value="away" ask={`Put "${s.name}" away? Students will no longer see it. Its tests, packages and results are kept, and you can bring it back.`} className={btn}>
+              <AskButton value="away" ask={putAwayAsk("series", s.name, d.pages.live)} className={btn}>
                 Put away
               </AskButton>
             </ActForm>
@@ -345,41 +394,111 @@ function Tile({ label, value, note }: { label: string; value: number; note?: str
 }
 
 /**
- * Whether the tests and packages as the student pages offer them today
- * match these tables. Students still get the old way, so a difference is
- * something that will change for them when the pages move over.
+ * What moving the student pages would change, in full. Two lists: what
+ * students would notice (worked out with the rules their pages use), and
+ * where the series' set-up differs from the old columns (counted by the
+ * database). Green only when both are empty and both could be made.
  */
-function CheckCard({ check }: { check: SeriesCheck }) {
-  if (check.clean) {
+function CheckCard({ d }: { d: SeriesListData }) {
+  const found = readiness(d);
+  const setup = (d.check?.differs ?? []).filter((x) => x.count > 0);
+  const rows = d.move?.rows ?? [];
+  const enrollments = d.check?.totals.activeEnrollments ?? 0;
+  // The sign-up question is asked once more than one series is on offer to everyone; the check says so, and the Move button's mark carries it.
+  const asked = d.move?.asked === true;
+
+  if (found.clean && d.move) {
+    const held = d.move.heldPackages;
     return (
-      <div className="mt-8 rounded-xl border border-green-300 bg-green-50 px-4 py-3">
-        <div className="text-[13.5px] font-bold text-green-900">✓ Old way and new structure agree</div>
-        <p className="mt-0.5 text-[12.5px] text-green-800">
-          Every test sits where the student pages offer it today, and every package opens exactly what it opens today, for{" "}
-          {check.totals.activeEnrollments === 1 ? "the 1 running enrollment" : `all ${check.totals.activeEnrollments.toLocaleString("en-IN")} running enrollments`}.
+      <div className="mt-8 rounded-xl border border-green-300 bg-green-50 px-4 py-3" id="move-check">
+        <div className="text-[13.5px] font-bold text-green-900">✓ The move takes nothing away and adds nothing</div>
+        <p className="mt-0.5 max-w-3xl text-[12.5px] leading-relaxed text-green-800">
+          Worked out just now with the rules the student pages use, for a student with no package{held === 0 ? " (nobody holds a package now, so no holder was looked at)" : held === 1 ? " and for a holder of the 1 package somebody holds" : ` and for a holder of each of the ${held} packages somebody holds`}
+          {enrollments > 0 && ` (${enrollments.toLocaleString("en-IN")} running ${enrollments === 1 ? "enrollment" : "enrollments"})`}: every practice paper, Full Mock and CBT test on the student pages today stays on the same
+          student’s lists, and opens for the same students. The packages page lists the same packages{LAUNCH.freeMock ? " and keeps its free Full Mock box" : ""}, and the website says what it says today.
+        </p>
+        <p className="mt-1.5 max-w-3xl text-[12.5px] leading-relaxed text-green-800">
+          <strong className="font-semibold">What does change is the look:</strong> tests take the names and order set here, a test added in the last 7 days carries a “New” tag, a lock names the package that opens it, packages are listed
+          series by series, and a package of selected sections names the sections it opens{asked ? "; students are asked at sign-up, and on their profile, which exam they are preparing for." : "."}
         </p>
       </div>
     );
   }
-  const differs = check.differs.filter((x) => x.count > 0);
+
   return (
-    <div className="mt-8 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
-      <div className="text-[13.5px] font-bold text-amber-950">The series differ from what students get today</div>
-      <p className="mt-0.5 text-[12.5px] text-amber-900">Student pages still work the old way. These are the things that will change for students when they move to the series set here:</p>
-      <table className="mt-2 w-full max-w-2xl table-fixed text-[12.5px] text-amber-950">
-        <colgroup>
-          <col />
-          <col className="w-20" />
-        </colgroup>
-        <tbody>
-          {differs.map((x) => (
-            <tr key={x.label} className="border-t border-amber-200">
-              <td className="py-1 pr-3">{x.label}</td>
-              <td className="py-1 text-right font-bold tabular-nums">{x.count.toLocaleString("en-IN")}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="mt-8 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3" id="move-check">
+      <div className="text-[13.5px] font-bold text-amber-950">{d.move ? "If you moved the student pages now" : "What the move would change could not be worked out"}</div>
+      {!d.move && (
+        <p className="mt-0.5 max-w-3xl text-[12.5px] leading-relaxed text-amber-900">
+          The tests and packages could not all be read just now, so nothing is said here about what students would notice. Open this page again in a minute; the move is held back until this list shows.
+        </p>
+      )}
+      {d.move && rows.length > 0 && (
+        <>
+          <p className="mt-0.5 max-w-3xl text-[12.5px] leading-relaxed text-amber-900">
+            Student pages still work the old way. Worked out just now with the rules those pages use, these are the things students would notice on the day you move:
+          </p>
+          <ul className="mt-2 max-w-3xl divide-y divide-amber-200 border-t border-amber-200 text-[12.5px] text-amber-950">
+            {rows.map((x) => (
+              <li key={x.key} className="flex items-start gap-3 py-1.5">
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold">{x.label}</div>
+                  {x.what && (
+                    <div className="text-amber-900">
+                      {x.what}
+                      {x.examples.length > 0 && `: ${x.examples.map((name) => `“${name}”`).join(", ")}`}
+                      {x.count !== null && x.count > x.examples.length && ` and ${(x.count - x.examples.length).toLocaleString("en-IN")} more`}
+                    </div>
+                  )}
+                  {x.note && <div className="text-amber-800">{x.note}</div>}
+                </div>
+                {x.count !== null && <div className="shrink-0 pt-px text-right font-bold tabular-nums">{x.count.toLocaleString("en-IN")}</div>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {d.move && rows.length === 0 && (setup.length > 0 || d.move.choice) && (
+        <p className="mt-0.5 max-w-3xl text-[12.5px] leading-relaxed text-amber-900">
+          {d.move.choice
+            ? "Worked out just now with the rules the student pages use: a student with no package, and a holder of any one package, would see and take the same tests as today, on the series their pages open on."
+            : "Students would see and take the same tests as today."}
+          {setup.length > 0 &&
+            (setup.some((x) => x.key === "packages_differ" || x.key === "students_differ")
+              ? " What is left is in the set-up of the series, below. No test changes for anyone on the day you move. But a package whose ticked sections differ from its kind goes by its ticks from that day: the lines on the dashboard, the Full Mocks page and the Full Mock scorecard that speak of packages follow the ticks at once, and so does the next paid test published in such a section. The rest can show later: when such a test is published, when a series that is not Live today is made Live, or when a kind of test hidden from students today is opened."
+              : " What is left is in the set-up of the series, below. None of it shows on the day you move; it can show later: when such a test is published, when a series that is not Live today is made Live, or when a kind of test hidden from students today is opened.")}
+        </p>
+      )}
+      {d.move?.choice && (
+        <p className="mt-1.5 max-w-3xl text-[12.5px] leading-relaxed text-amber-900">
+          <strong className="font-semibold text-amber-950">More than one series would be open to the same student.</strong> Their pages open on one of them (the series of their own package first), and that is the series this check
+          looked at; another psycho-test series is one tap away at the top of their pages, and the CBT page shows one series only. A student who picked another series during an earlier move would open on that one. Two things are
+          not covered here: a student holding more than one package (two packages together can open the pages on another series than either does alone, and the green free Full Mock box on the packages page can go with that), and
+          the lines on the dashboard, the Full Mocks page and the Full Mock scorecard that speak of packages (they go by the series the pages open on).
+        </p>
+      )}
+      {!d.check && (
+        <p className="mt-1.5 max-w-3xl text-[12.5px] leading-relaxed text-amber-900">The database’s own count of the series’ set-up could not be read: run supabase/series.sql again, then open this page again.</p>
+      )}
+      {setup.length > 0 && (
+        <>
+          <p className={`${d.move && rows.length === 0 ? "mt-1.5" : "mt-3"} max-w-3xl text-[12.5px] font-semibold text-amber-950`}>Where the series’ set-up differs from the old columns (counted by the database)</p>
+          <table className="mt-1 w-full max-w-3xl table-fixed text-[12.5px] text-amber-950">
+            <colgroup>
+              <col />
+              <col className="w-20" />
+            </colgroup>
+            <tbody>
+              {setup.map((x) => (
+                <tr key={x.label} className="border-t border-amber-200">
+                  <td className="py-1 pr-3">{x.label}</td>
+                  <td className="py-1 text-right font-bold tabular-nums">{x.count.toLocaleString("en-IN")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
     </div>
   );
 }

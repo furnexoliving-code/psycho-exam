@@ -6,7 +6,7 @@ import { query } from "@/lib/series/panel";
 import type { SectionCount } from "@/lib/series/store";
 import { HOLDS_LABEL, type SeriesSection, type TestKind, type TestSeries } from "@/lib/series/types";
 import { ActForm, AskButton, RowsForm } from "./RowsForm";
-import { Chip, Pager, btn, btnDanger, btnIcon, btnPrimary, card, field, fieldInline, fieldSmall, labelText, needsTicks } from "./ui";
+import { Chip, Pager, btn, btnDanger, btnIcon, btnPrimary, card, field, fieldInline, fieldSmall, labelText, needsTicks, putAwayAsk } from "./ui";
 
 /** A test where it sits in the section, with what the page needs to draw its row. */
 export interface TestRow {
@@ -46,7 +46,7 @@ export interface TestsTabData {
 
 const NOUN: Record<TestKind, [string, string]> = { paper: ["paper", "papers"], mock: ["Full Mock", "Full Mocks"], cbt: ["CBT test", "CBT tests"] };
 
-export function TestsTab({ series, counts, canEdit, d }: { series: TestSeries; counts: Record<string, SectionCount>; canEdit: boolean; d: TestsTabData }) {
+export function TestsTab({ series, counts, canEdit, studentsLive, d }: { series: TestSeries; counts: Record<string, SectionCount>; canEdit: boolean; studentsLive: boolean; d: TestsTabData }) {
   const sections = series.sections.filter((s) => !s.archived);
   const away = series.sections.filter((s) => s.archived);
   const base = `/admin/series/${series.slug}`;
@@ -107,7 +107,7 @@ export function TestsTab({ series, counts, canEdit, d }: { series: TestSeries; c
       </div>
 
       {d.section ? (
-        <SectionCard series={series} section={d.section} sections={sections} counts={counts} canEdit={canEdit} d={d} />
+        <SectionCard series={series} section={d.section} sections={sections} counts={counts} canEdit={canEdit} studentsLive={studentsLive} d={d} />
       ) : (
         <p className={`${card} mt-4 px-4 py-8 text-center text-[13px] text-gray-500`}>This series has no section yet. Add one with “+ Section”.</p>
       )}
@@ -135,7 +135,23 @@ export function TestsTab({ series, counts, canEdit, d }: { series: TestSeries; c
   );
 }
 
-function SectionCard({ series, section, sections, counts, canEdit, d }: { series: TestSeries; section: SeriesSection; sections: SeriesSection[]; counts: Record<string, SectionCount>; canEdit: boolean; d: TestsTabData }) {
+function SectionCard({
+  series,
+  section,
+  sections,
+  counts,
+  canEdit,
+  studentsLive,
+  d,
+}: {
+  series: TestSeries;
+  section: SeriesSection;
+  sections: SeriesSection[];
+  counts: Record<string, SectionCount>;
+  canEdit: boolean;
+  studentsLive: boolean;
+  d: TestsTabData;
+}) {
   const base = `/admin/series/${series.slug}`;
   const c = counts[section.id] ?? { tests: 0, free: 0, later: 0 };
   const [one, many] = NOUN[section.holds];
@@ -209,7 +225,8 @@ function SectionCard({ series, section, sections, counts, canEdit, d }: { series
               <label className="flex items-start gap-2 text-[13px] text-gray-800 sm:col-span-2">
                 <input type="checkbox" name="is_free" defaultChecked={section.isFree} className="mt-0.5 h-4 w-4" />
                 <span>
-                  <strong>Whole section free</strong>: every test in it is free for any signed-in student, the ones added later too.
+                  <strong>Whole section free</strong>: every test in it is free for any signed-in student, the ones added later too. A test with an opening day still waits for its day.
+                  {!studentsLive && " This tick counts once the student pages read the series."}
                 </span>
               </label>
               <div className="sm:col-span-2">
@@ -229,7 +246,7 @@ function SectionCard({ series, section, sections, counts, canEdit, d }: { series
                 </button>
               </ActForm>
               <ActForm action={sectionAction} hidden={{ ...hidden, name: section.name }}>
-                <AskButton value="away" ask={`Put the section "${section.name}" away? Students will no longer see it. Its tests stay in it and you can bring it back.`} className={btn}>
+                <AskButton value="away" ask={putAwayAsk("section", section.name, studentsLive)} className={btn}>
                   Put this section away
                 </AskButton>
               </ActForm>
@@ -439,7 +456,8 @@ function SectionCard({ series, section, sections, counts, canEdit, d }: { series
         <footer className="flex flex-wrap items-center gap-3 px-4 py-3">
           <Pager page={d.rows.page} pages={d.rows.pages} hrefOf={hrefOf} />
           <p className="ml-auto max-w-xl text-right text-[11.5px] leading-relaxed text-gray-500">
-            Blank name: the test&apos;s own name is shown. Blank opening day: open as soon as the series is live. Times are Indian time.
+            Blank name: the test&apos;s own name is shown. Blank opening day: open as soon as the series is live. A day still to come keeps the test closed until then, for package holders and free tests too
+            {studentsLive ? "." : " (it counts once the student pages read the series)."} Times are Indian time.
           </p>
         </footer>
       )}

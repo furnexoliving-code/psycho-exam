@@ -1,5 +1,6 @@
 import { requireAdmin } from "@/lib/auth";
 import { listAllPackages, onSale } from "@/lib/packages";
+import { moveCheck, readinessMark } from "@/lib/series/move-check";
 import { SERIES_VERSION, loadSeriesTree, sectionCounts, seriesCheck, seriesVersion } from "@/lib/series/store";
 import { PREVIEW_COOKIE } from "@/lib/series/student";
 import { seriesSettings } from "@/lib/settings";
@@ -23,6 +24,9 @@ export default async function SeriesAdminPage({ searchParams }: { searchParams: 
     );
   }
 
+  // What moving the student pages would change: worked out only while they still work the old way.
+  const move = pages.students ? null : await moveCheck(tree);
+
   return (
     <SeriesListView
       d={{
@@ -30,6 +34,8 @@ export default async function SeriesAdminPage({ searchParams }: { searchParams: 
         counts,
         packages: packages.map((p) => ({ seriesSlug: p.exam, onSale: onSale(p) })),
         check,
+        move,
+        mark: readinessMark(check, move),
         canEdit: (version ?? 0) >= SERIES_VERSION,
         pages: { live: pages.students, preview: jar.get(PREVIEW_COOKIE)?.value === "1" },
         saved: search.saved,

@@ -10,16 +10,26 @@
 -- place in the order, free or not, and the day it opens. A package opens
 -- sections, of one series or of several.
 --
--- Nothing a student sees changes when this is run: the pages go on reading
--- the packages' kind and exam until they are moved over. Until then the
--- triggers below keep these tables in step with the old columns, so the
--- two always say the same thing, and series_check() counts where they do
--- not.
+-- Nothing a student sees changes because this is run (their pages may
+-- wait while it runs): the pages go on reading the packages' kind and exam
+-- until they are moved over. Until then the triggers below carry a new
+-- paper, mock, CBT test or package, a free mark and a package's kind over
+-- to these tables. series_check() counts where placements, free marks and
+-- ticks differ from the old columns; it does not look at a series' status,
+-- at opening days or at who would see what. The panel works that out
+-- itself (lib/series/move.ts) before any page is moved over.
 --
 -- Nobody reads these tables from a browser. The server reads them with its
 -- own key, after it has checked who is asking: there are no policies.
 --
--- Safe to run again: nothing here drops a table or a row.
+-- Safe to run again: nothing here drops a table or a row, and what the
+-- panel has set (names, order, status, free marks, ticks) is left as it
+-- is. Run it at a quiet hour: it takes a full lock, for a moment each, on
+-- watch_papers, mock_tests, cbt_tests, packages, profiles and
+-- cbt_questions, and on this file's own four tables (test_series,
+-- series_sections, section_tests, package_sections), and sets no lock
+-- timeout, so student pages wait while it runs. A kind of test with no
+-- placement left at all is placed afresh.
 -- ---------------------------------------------------------------------------
 
 /* The columns of the older files this one leans on; already there on a
@@ -343,8 +353,11 @@ create trigger series_sync_package after insert or update of kind, exam on publi
   for each row execute function public.series_sync_package();
 
 -- ---------------------------------------------------------------------------
--- Where the old way and these tables disagree. Every figure but the totals
--- should be 0; the panel shows them before any page is moved over.
+-- Where placements, free marks and package ticks differ from the old
+-- columns. Every figure but the totals should be 0. A series' status,
+-- opening days, who a series is shown to and which packages open the paid
+-- CBT tests are not counted here: the panel works those out itself
+-- (lib/series/move.ts) and shows both lists before any page is moved over.
 -- ---------------------------------------------------------------------------
 create or replace function public.series_check()
 returns jsonb
@@ -973,8 +986,10 @@ select t.id, v.slug, v.name, v.name_hi, v.holds, v.sort
 on conflict (series_id, slug) do nothing;
 
 -- Every test made so far goes where the old pages offer it, in the order
--- they show it. Each kind is placed once: on a later run, a test taken out
--- of its section by hand stays out.
+-- they show it. Each kind is placed only while no test of that kind is
+-- placed anywhere: on a later run a test taken out of its section by hand
+-- stays out, unless every test of its kind has been taken out, when all of
+-- that kind are placed again.
 do $$
 begin
   if not exists (select 1 from public.section_tests where paper_id is not null) then

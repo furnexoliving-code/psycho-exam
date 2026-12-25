@@ -102,13 +102,29 @@ export function Tabs({ tabs, label }: { tabs: Tab[]; label: string }) {
   );
 }
 
+/**
+ * The question asked before a series or a section is put away, true to
+ * the way the student pages work now: while they work the old way they
+ * read no series, so putting one away changes nothing on them, but for a
+ * package of selected sections (lib/package-access.ts opensOldWay: a
+ * section put away is no longer counted for it, and the old pages open by
+ * exam, so its holders can lose the whole exam's papers or mocks).
+ */
+export function putAwayAsk(what: "series" | "section", name: string, studentsLive: boolean): string {
+  const kept = what === "series" ? "Its tests, packages and results are kept, and you can bring it back." : "Its tests stay in it and you can bring it back.";
+  const it = what === "series" ? `"${name}"` : `the section "${name}"`;
+  if (studentsLive) return `Put ${it} away? Students will no longer see it. ${kept}`;
+  const one = what === "section";
+  return `Put ${it} away? Student pages still work the old way, so nothing changes on them now, with one exception: a package marked “Selected sections” that opens ${one ? "this section" : "its sections"} stops counting ${one ? "it" : "them"} at once, and its holders can lose every practice paper or every Full Mock of this series’ exam, and the paid CBT tests. Once the student pages read the series, students will not see it. ${kept}`;
+}
+
 /** A message for a database the newest SQL has not been run on. */
 export function SetupNotice({ again }: { again: boolean }) {
   return (
     <p className="mt-4 max-w-2xl rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[13px] leading-relaxed text-amber-900" role="alert">
       {again ? (
         <>
-          This page needs the newest <strong>supabase/series.sql</strong>. Run the file in the Supabase SQL editor again (it is safe to run twice), then open this page again.
+          This page needs the newest <strong>supabase/series.sql</strong>. Run the file in the Supabase SQL editor again, at a quiet hour (it deletes nothing, but student pages wait while it runs), then open this page again.
         </>
       ) : (
         <>

@@ -1,5 +1,6 @@
 import { revalidateTag, unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { canPractice, canSitMock, opensOldWay } from "@/lib/package-access";
 import { packageSections, seriesTree } from "@/lib/series/store";
 import { grantExpiry, lastDayAhead, onSale, todayInIndia } from "@/lib/package-validity";
 
@@ -198,43 +199,13 @@ export async function accessFor(userId: string, role: string): Promise<Access> {
   const held = role === "admin" ? [] : await enrollmentsOf(userId);
   // No packages table yet: nothing is locked, as before packages existed.
   const enrollments = held ?? [];
-  const access: Access = { sectional: new Set(), full: new Set(), enrollments, all: role === "admin" || held === null };
-  const custom: Enrollment[] = [];
-  for (const e of enrollments) {
-    if (!enrollmentActive(e)) continue;
-    if (e.package.kind === "sectional" || e.package.kind === "combo") access.sectional.add(e.package.exam);
-    if (e.package.kind === "full" || e.package.kind === "combo") access.full.add(e.package.exam);
-    if (e.package.kind === "custom") custom.push(e);
-  }
-  // A custom package opens the sections ticked for it: said here the way
-  // these pages ask, as the exam whose practice papers or Full Mocks it opens.
-  if (custom.length) {
-    const [tree, ticks] = await Promise.all([seriesTree(), packageSections()]).catch(() => [null, null] as const);
-    if (tree && ticks) {
-      const where = new Map<string, { exam: string; holds: string }>();
-      for (const series of tree) {
-        if (series.archived) continue;
-        for (const section of series.sections) if (!section.archived) where.set(section.id, { exam: series.slug, holds: section.holds });
-      }
-      for (const e of custom) {
-        for (const sectionId of ticks[e.package.id] ?? []) {
-          const at = where.get(sectionId);
-          if (at?.holds === "paper") access.sectional.add(at.exam);
-          if (at?.holds === "mock") access.full.add(at.exam);
-        }
-      }
-    }
-  }
-  return access;
+  const running = enrollments.filter((e) => enrollmentActive(e)).map((e) => e.package);
+  // A custom package opens the sections ticked for it; the series are read only for a holder of one.
+  const [tree, ticks] = running.some((p) => p.kind === "custom") ? await Promise.all([seriesTree(), packageSections()]).catch(() => [null, null] as const) : ([null, null] as const);
+  return { ...opensOldWay(running, tree, ticks), enrollments, all: role === "admin" || held === null };
 }
 
-export function canPractice(access: Access, exam: string): boolean {
-  return access.all || access.sectional.has(exam);
-}
-
-export function canSitMock(access: Access, mock: { exam: string; isFree: boolean }): boolean {
-  return access.all || mock.isFree || access.full.has(mock.exam);
-}
+export { canPractice, canSitMock };
 
 /**
  * Gives a student a package. An enrollment they already hold is extended or

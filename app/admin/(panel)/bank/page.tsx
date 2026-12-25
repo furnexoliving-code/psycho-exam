@@ -3,6 +3,7 @@ import { bankTests, placedEverywhere, testKey, type PlacedAt } from "@/lib/serie
 import { found, paged } from "@/lib/series/panel";
 import { SERIES_VERSION, loadSeriesTree, seriesVersion } from "@/lib/series/store";
 import type { TestKind } from "@/lib/series/types";
+import { seriesSettings } from "@/lib/settings";
 import { BankView, type BankRow, type BankShow } from "@/components/admin/series/BankView";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
   const profile = await requireEditor("/admin/bank");
   const kind: TestKind = KINDS.includes(search.kind as TestKind) ? (search.kind as TestKind) : "paper";
 
-  const [papers, mocks, cbt, tree, version] = await Promise.all([bankTests("paper"), bankTests("mock"), bankTests("cbt"), loadSeriesTree(), seriesVersion()]);
+  const [papers, mocks, cbt, tree, version, pages] = await Promise.all([bankTests("paper"), bankTests("mock"), bankTests("cbt"), loadSeriesTree(), seriesVersion(), seriesSettings()]);
   const everywhere = tree ? await placedEverywhere(tree) : new Map<string, PlacedAt[]>();
   const bank = kind === "paper" ? papers : kind === "mock" ? mocks : cbt;
 
@@ -54,6 +55,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
         ready: tree !== null,
         canPlace: isAdmin && tree !== null && (version ?? 0) >= SERIES_VERSION,
         isAdmin,
+        studentsLive: pages.students,
       }}
     />
   );

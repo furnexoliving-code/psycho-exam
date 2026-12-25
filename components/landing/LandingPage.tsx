@@ -74,7 +74,7 @@ export const SERIES: PublicSeries[] = [
     title: "RRB ALP Psycho Test",
     hi: "असिस्टेंट लोको पायलट",
     exam: "CBAT · 5 test batteries",
-    status: "live",
+    status: PUBLIC_SERIES["alp"].written,
     note: {
       live: "Practice papers for every kind of question, Full Mock Tests in the hall's order, and the T-Score of each test.",
       soon: "The five test batteries of the Assistant Loco Pilot CBAT, on the exam-hall screen. Test series coming soon.",
@@ -91,7 +91,7 @@ export const SERIES: PublicSeries[] = [
     title: "Station Master & Traffic Assistant",
     hi: "स्टेशन मास्टर · ट्रैफिक असिस्टेंट",
     exam: "RRB NTPC · CBAT",
-    status: "soon",
+    status: PUBLIC_SERIES["station-master"].written,
     note: {
       live: "The Station Master battery, on the same exam-hall screen. The test series is open: sign in to see its tests.",
       soon: "The Station Master battery, on the same exam-hall screen. Test series coming soon.",
@@ -108,7 +108,7 @@ export const SERIES: PublicSeries[] = [
     title: "Section Controller",
     hi: "सेक्शन कंट्रोलर",
     exam: "RRB · CBAT",
-    status: "soon",
+    status: PUBLIC_SERIES["section-controller"].written,
     note: {
       live: "The second-stage aptitude test for Section Controller. The test series is open: sign in to see its tests.",
       soon: "The second-stage aptitude test for Section Controller. Test series coming soon.",
@@ -125,7 +125,7 @@ export const SERIES: PublicSeries[] = [
     title: "Metro Train Operator & Station Controller",
     hi: "मेट्रो ट्रेन ऑपरेटर · स्टेशन कंट्रोलर",
     exam: "Metro rail · psycho test",
-    status: "soon",
+    status: PUBLIC_SERIES["train-operator"].written,
     note: {
       live: "The psycho test of the metro rail recruitments. The test series is open: sign in to see its tests.",
       soon: "The psycho test of the metro rail recruitments. Test series coming soon.",

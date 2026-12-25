@@ -1,7 +1,8 @@
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import type { Profile } from "@/lib/auth";
-import { accessFor, type Access } from "@/lib/packages";
+import { holdsPackage } from "@/lib/package-access";
+import { accessFor } from "@/lib/packages";
 import { gateOf, studentScope } from "@/lib/series/student";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { REVIEW_VERSION, reviewVersion } from "@/lib/wt/counters";
@@ -431,10 +432,7 @@ interface StandingRow {
 /* Who may sit a test.                                                      */
 /* ------------------------------------------------------------------------ */
 
-/** True when what the student holds opens the paid tests: any package still running. The admin opens everything. */
-export function holdsPackage(access: Access): boolean {
-  return access.all || access.sectional.size > 0 || access.full.size > 0;
-}
+export { holdsPackage };
 
 /**
  * Whether this student may sit the test. A free test is open to every

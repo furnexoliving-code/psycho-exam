@@ -16,7 +16,7 @@ export interface PackagesTabData {
   open?: string;
 }
 
-export function PackagesTab({ series, tree, canEdit, d }: { series: TestSeries; tree: TestSeries[]; canEdit: boolean; d: PackagesTabData }) {
+export function PackagesTab({ series, tree, canEdit, studentsLive, d }: { series: TestSeries; tree: TestSeries[]; canEdit: boolean; studentsLive: boolean; d: PackagesTabData }) {
   const mine = d.packages.filter((p) => p.exam === series.slug);
   const ownSections = new Set(series.sections.map((s) => s.id));
   const guests = d.packages.filter((p) => p.exam !== series.slug && (d.ticks[p.id] ?? []).some((id) => ownSections.has(id)));
@@ -28,6 +28,17 @@ export function PackagesTab({ series, tree, canEdit, d }: { series: TestSeries; 
         A package is what a student buys or the institute gives: a price, how long it lasts, and the sections it opens. One package can open sections of more than one series, so the same
         tests need not be sold twice. Press Edit on a package to change it.
       </p>
+      <p className="mt-1.5 max-w-3xl text-[12.5px] leading-relaxed text-gray-600">
+        <strong className="font-semibold text-gray-800">A package saved here changes for students at once{studentsLive ? "" : ", on the old pages too"}:</strong> its name, price, On sale and last day as the packages page shows them, and
+        what it opens, also for the students who hold it now. A student who already holds it keeps the end date they have: a new last day neither shortens nor lengthens it.
+      </p>
+      {!studentsLive && (
+        <p className="mt-1.5 max-w-3xl text-[12.5px] leading-relaxed text-gray-600">
+          <strong className="font-semibold text-gray-800">On the old pages a package opens tests by exam, not section by section.</strong> A ticked practice section opens every practice paper made for that series’ own exam, a ticked Full
+          Mock section every Full Mock made for it, and a package that opens either also opens every paid CBT test. A ticked CBT section opens no test there; nor does a section of a series that holds copies of another exam’s tests open
+          those copies. The old packages page lists only the packages made for the ALP exam. Section by section starts when the student pages read the series.
+        </p>
+      )}
 
       <div className="mt-3 space-y-4">
         {mine.map((p) => (
@@ -193,7 +204,7 @@ function Fields({ series, tree, pkg, ticked }: { series: TestSeries; tree: TestS
           <input name="valid_till" type="date" defaultValue={pkg?.validTill ?? ""} className={field} />
         </label>
         <p className="-mt-1.5 text-[11.5px] leading-relaxed text-gray-500 sm:col-span-2">
-          Fill days, a last day, both or neither. With both, whichever comes first ends it. After the last day the package is no longer sold.
+          Fill days, a last day, both or neither. With both, whichever comes first ends it. After the last day the package is no longer sold. Students who already hold it keep the end date they have.
         </p>
         <label className="block sm:col-span-2">
           <span className={labelText}>Description (shown on the packages page)</span>

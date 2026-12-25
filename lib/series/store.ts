@@ -12,7 +12,7 @@ export const SERIES_TAG = "series";
 export const SERIES_SETUP = "Run supabase/series.sql in the Supabase SQL editor first";
 /** The version of supabase/series.sql the panel's pages need: series_version() in that file. */
 export const SERIES_VERSION = 2;
-export const SERIES_RUN_AGAIN = "Run supabase/series.sql in the Supabase SQL editor again: the panel needs its newest version";
+export const SERIES_RUN_AGAIN = "Run supabase/series.sql in the Supabase SQL editor again, at a quiet hour: the panel needs its newest version";
 
 /**
  * What the pages students open are filed under as well: a paper, a Full
@@ -297,23 +297,29 @@ export async function sectionCounts(): Promise<Record<string, SectionCount> | nu
   return counts;
 }
 
-/** Where the old way of opening tests and the series tables disagree: every figure of `differs` should be 0. */
+/**
+ * Where the series tables differ from the old columns, as supabase/series.sql
+ * counts it: placements, free marks and the ticks of the three old kinds of
+ * package. Every figure of `differs` should be 0. It does not look at a
+ * series' status, at opening days or at who would see what: that is
+ * lib/series/move-check.ts.
+ */
 export interface SeriesCheck {
   totals: { series: number; sections: number; papers: number; mocks: number; cbt: number; packages: number; activeEnrollments: number };
-  differs: { label: string; count: number }[];
+  differs: { key: string; label: string; count: number }[];
   clean: boolean;
 }
 
 const DIFFERENCES: [key: string, label: string][] = [
-  ["papers_missing", "Practice papers the old pages offer that sit in no practice section"],
-  ["papers_extra", "Papers kept for Full Mocks only that sit in a practice section"],
-  ["papers_free", "Practice papers marked free (the old pages have no free papers)"],
-  ["mocks_missing", "Full Mocks that sit in no Full Mock section"],
-  ["mocks_free_differ", "Full Mocks whose free mark differs"],
-  ["cbt_missing", "CBT tests that sit in no section"],
-  ["cbt_free_differ", "CBT tests whose free mark differs"],
-  ["packages_differ", "Packages that would open something else"],
-  ["students_differ", "Students whose access would change"],
+  ["papers_missing", "Practice papers, published or not, that sit in no practice section of their own exam's series"],
+  ["papers_extra", "Papers kept for Full Mocks only that are placed in a section"],
+  ["papers_free", "Places where a practice paper is marked free (the old pages have no free papers)"],
+  ["mocks_missing", "Full Mocks, published or not, that sit in no Full Mock section of their own exam's series"],
+  ["mocks_free_differ", "Full Mocks whose free mark in their own exam's series differs from their own"],
+  ["cbt_missing", "CBT tests, published or not, that sit in no section"],
+  ["cbt_free_differ", "CBT tests whose free mark in the ALP CBT-2 series differs from their own"],
+  ["packages_differ", "Packages of the three old kinds whose ticked sections differ from their kind"],
+  ["students_differ", "Students who hold one of those packages now"],
 ];
 
 export async function seriesCheck(): Promise<SeriesCheck | null> {
@@ -322,9 +328,12 @@ export async function seriesCheck(): Promise<SeriesCheck | null> {
     if (notSetUp(error)) return null;
     throw new Error(`Could not run the check: ${error.message}`);
   }
-  const c = (data ?? {}) as Record<string, number>;
+  // An answer that is no object, or lacks one of the nine counts (an older run of the file), is not read as zeros.
+  if (data === null || typeof data !== "object" || Array.isArray(data)) throw new Error("Could not run the check: the database sent no counts");
+  const c = data as Record<string, unknown>;
+  if (DIFFERENCES.some(([key]) => typeof c[key] !== "number" || !Number.isFinite(c[key]))) return null;
   const n = (key: string) => Number(c[key] ?? 0);
-  const differs = DIFFERENCES.map(([key, label]) => ({ label, count: n(key) }));
+  const differs = DIFFERENCES.map(([key, label]) => ({ key, label, count: n(key) }));
   return {
     totals: { series: n("series"), sections: n("sections"), papers: n("placed_papers"), mocks: n("placed_mocks"), cbt: n("placed_cbt"), packages: n("packages"), activeEnrollments: n("active_enrollments") },
     differs,

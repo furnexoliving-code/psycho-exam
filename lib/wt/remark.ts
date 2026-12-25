@@ -61,7 +61,7 @@ export interface PaperRemarkStep {
 
 const BATCH = 300;
 /** Said when the database has no such function: the file was never run, or an earlier one was. */
-const NEEDS_FILE = "Marking a paper's attempts again needs the newest supabase/review.sql. Run that file in the Supabase SQL editor (it is safe to run again), then try once more.";
+const NEEDS_FILE = "Marking a paper's attempts again needs the newest supabase/review.sql. Run that file in the Supabase SQL editor at a quiet hour (it deletes nothing, but students handing in a test wait while it runs), then try once more.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface PageRow {
