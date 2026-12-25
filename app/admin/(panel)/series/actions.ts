@@ -187,7 +187,8 @@ export async function sectionAction(_prev: SaveState | null, fd: FormData): Prom
 /**
  * The table of a section: every press saves what was typed in the rows
  * (names, opening days, free ticks, places), then does the button's own
- * work on the ticked rows, so nothing typed is lost to a button.
+ * work on the ticked rows, so nothing typed is lost to a button, and a
+ * row sent to another section goes as it was just typed.
  */
 export async function rowsAction(_prev: SaveState | null, fd: FormData): Promise<SaveState> {
   return attempt("Tests", async () => {
@@ -226,6 +227,20 @@ export async function rowsAction(_prev: SaveState | null, fd: FormData): Promise
           done.push(`${await series.setOpens(picked, fromIndianLocalInput(plan.bulkOpens))} given an opening day`);
         } else if (work === "clear") {
           done.push(`${await series.setOpens(picked, null)} opened now`);
+        } else if (work === "copy" || work === "move") {
+          const sent = await series.sendTests(id(fd, "section"), picked, plan.sendTo, work === "move");
+          const n = work === "move" ? sent.left : sent.arrived;
+          if (n) await logAction(work === "move" ? "Tests moved to another section" : "Tests copied to another section", `${n} from ${text(fd, "section_name", 80)} (${text(fd, "series_name", 120)}) to ${sent.to}`);
+          done.push(
+            [
+              `${n} ${work === "move" ? "moved" : "copied"} to ${sent.to}`,
+              sent.already ? `${sent.already} ${sent.already === 1 ? "was" : "were"} there already` : "",
+              sent.refused ? `${sent.refused} could not be placed there` : "",
+              sent.ownMark ? `${sent.ownMark} ${sent.ownMark === 1 ? "keeps the free mark it has" : "keep the free mark they have"} in that series` : "",
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          );
         } else {
           const n = await series.removeTests(picked);
           await logAction("Tests taken out of a section", `${n} from ${text(fd, "section_name", 80)} (${text(fd, "series_name", 120)})`);

@@ -71,7 +71,9 @@ const PLAN_TRACK = "mr-1.5 inline-block h-1.5 w-[70px] overflow-hidden rounded-f
 
 export function DashboardView({ profile, now, today, notices, papers, hidden, progress, mocks, mockResults, inMock, exam, mocksToday, allowances, leaders = [], leadersSlot, access = { sectional: true, full: true }, cbt = false }: DashboardInput) {
   const stages = { pass: exam.passT, average: STAGES.average, target: exam.targetT };
-  const daysLeft = exam.examDate ? daysUntil(exam.examDate, today) : null;
+  // A date that has gone by is not one to count down to: the page then reads as it does with no date set.
+  const examDate = exam.examDate && daysUntil(exam.examDate, today) >= 0 ? exam.examDate : null;
+  const daysLeft = examDate ? daysUntil(examDate, today) : null;
 
   const visibleBatteries = BATTERIES.filter((b) => !hidden.includes(b.id));
   const inPlay = progress.filter((p) => visibleBatteries.some((b) => b.id === p.battery));
@@ -211,12 +213,12 @@ export function DashboardView({ profile, now, today, notices, papers, hidden, pr
             <div className="flex min-w-0 flex-col">
               <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-brand-gold sm:text-[11px] sm:tracking-[0.18em]">
                 RRB ALP CBAT
-                {exam.examDate && (
+                {examDate && (
                   <>
                     {" "}
                     &nbsp;·&nbsp;{" "}
                     <span className="whitespace-nowrap">
-                      EXAM DATE <b className="text-[12px] text-white">{formatDate(exam.examDate).toUpperCase()}</b>
+                      EXAM DATE <b className="text-[12px] text-white">{formatDate(examDate).toUpperCase()}</b>
                     </span>
                   </>
                 )}
@@ -260,7 +262,7 @@ export function DashboardView({ profile, now, today, notices, papers, hidden, pr
 
               <div className="order-2 mt-4 sm:order-none">
                 <StatRow count={4}>
-                  <HeroStat emoji="📅" tone="navy" big={daysLeft === null ? "—" : daysLeft < 0 ? "0" : String(daysLeft)} label={daysLeft !== null && daysLeft === 0 ? "exam day is today" : "days to the exam"} />
+                  <HeroStat emoji="📅" tone="navy" big={daysLeft === null ? "—" : String(daysLeft)} label={daysLeft === 0 ? "exam day is today" : "days to the exam"} />
                   <HeroStat emoji="✅" tone="green" big={String(passed)} suffix={`/${inPlay.length}`} label="tests passed" sub={`T-Score ${stages.pass}+`} />
                   <HeroStat emoji="🎯" tone="teal" big={String(atTarget)} suffix={`/${inPlay.length}`} label="tests at target" sub={`T-Score ${stages.target}+`} />
                   <HeroStat
@@ -688,7 +690,7 @@ export function DashboardView({ profile, now, today, notices, papers, hidden, pr
                     points={trend.map((r) => ({ label: r.mockName.replace(/full mock/i, "M").trim(), value: r.composite as number, at: new Date(r.submittedAt).getTime() }))}
                     bar={stages.pass}
                     target={stages.target}
-                    examAt={exam.examDate ? new Date(`${exam.examDate}T09:00:00+05:30`).getTime() : null}
+                    examAt={examDate ? new Date(`${examDate}T09:00:00+05:30`).getTime() : null}
                   />
                 </div>
               )}

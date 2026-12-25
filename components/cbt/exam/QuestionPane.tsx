@@ -40,8 +40,10 @@ export function QuestionPane({
         <img src={question.image} alt="Figure for this question" loading="lazy" decoding="async" className="mt-3 h-auto max-w-full" />
       )}
 
-      {/* Keyed by the question, so the browser never carries one question's chosen circle over to the next. */}
-      <fieldset key={question.id} className="mt-4 space-y-2.5">
+      {/* Keyed by the question, so the browser never carries one question's chosen circle over to the next.
+          min-w-0: a fieldset by itself never gets narrower than its longest word, so one option with a long number or
+          formula typed without a space would make the whole page wider than a phone. */}
+      <fieldset key={question.id} className="mt-4 min-w-0 space-y-2.5">
         <legend className="sr-only">Options</legend>
         {OPTION_LETTERS.map((letter, i) => (
           <label

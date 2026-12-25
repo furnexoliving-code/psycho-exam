@@ -98,7 +98,7 @@ export function BulkStudents({
   const busy = progress?.running ?? false;
 
   return (
-    <section className="mt-6 rounded border border-gray-300 bg-white p-5">
+    <section id="bulk" className="mt-6 scroll-mt-20 rounded border border-gray-300 bg-white p-5">
       <h2 className="text-[15px] font-bold text-gray-900">Add many students at once</h2>
       <p className="mt-1 text-[12px] text-gray-600">
         Paste straight out of Excel, or choose a CSV file. Three columns: name,

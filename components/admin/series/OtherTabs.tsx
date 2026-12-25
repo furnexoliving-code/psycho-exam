@@ -3,6 +3,7 @@ import { saveSeriesAction, seriesCardAction } from "@/app/admin/(panel)/series/a
 import type { Package } from "@/lib/packages";
 import { onSale, rupees } from "@/lib/packages";
 import type { LiveCheck } from "@/lib/series/panel";
+import { publicPlaceOf } from "@/lib/series/public-map";
 import { STATUS_LABEL, type SeriesStatus, type TestSeries } from "@/lib/series/types";
 import { ActForm, AskButton } from "./RowsForm";
 import { Chip, btn, btnPrimary, card, field, labelText } from "./ui";
@@ -163,6 +164,8 @@ const LEVEL = {
 export function SettingsTab({ series, headings, checklist, canEdit }: { series: TestSeries; headings: string[]; checklist: LiveCheck[]; canEdit: boolean }) {
   const hidden = { series: series.id, series_slug: series.slug, series_name: series.name };
   const toLookAt = checklist.filter((c) => c.level !== "ok").length;
+  // Where the website names this series, if it does: what it says there follows the choice made here.
+  const website = publicPlaceOf(series.slug);
   return (
     <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
       <ActForm action={saveSeriesAction} hidden={hidden} className={`${card} px-4 py-4`}>
@@ -208,6 +211,16 @@ export function SettingsTab({ series, headings, checklist, canEdit }: { series: 
             ))}
           </div>
         </fieldset>
+
+        {website && (
+          <p className="mt-2 text-[12px] leading-relaxed text-gray-500">
+            <span aria-hidden="true">🌐</span> On the website this series has a card on the home page{website.pageFollows ? " and a page of its own (" : " (its guide is "}
+            <a href={website.page} target="_blank" rel="noopener" className="font-semibold text-[#0d2a6b] underline underline-offset-2">
+              {website.page}
+            </a>
+            ). While the student pages read the series, {website.pageFollows ? "both say" : "the card says"} what is chosen here: “Live”, open to everyone, is shown as “Available now”; anything else as “Coming soon”.
+          </p>
+        )}
 
         <label className="mt-4 flex items-start gap-2 text-[13px] text-gray-800">
           <input type="checkbox" name="own" defaultChecked={series.audience === "own"} className="mt-0.5 h-4 w-4 accent-[#0d2a6b]" />

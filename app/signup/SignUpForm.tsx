@@ -23,10 +23,13 @@ export function SignUpForm({ next, channels = [], prep = [] }: { next: string; c
   }, [state]);
 
   useEffect(() => {
-    if (state?.ok) {
-      router.push(next);
-      router.refresh();
-    }
+    if (!state?.ok) return;
+    router.push(next);
+    router.refresh();
+    // The router can lose this step when Next.js redirects at the same moment, and the form then stays on "Please wait…".
+    // Still here after ten seconds: load the page the plain way.
+    const plain = window.setTimeout(() => window.location.assign(next), 10000);
+    return () => window.clearTimeout(plain);
   }, [state, next, router]);
 
   return (

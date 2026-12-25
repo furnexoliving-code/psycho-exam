@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LandingPage, FAQ } from "@/components/landing/LandingPage";
 import { listPackages } from "@/lib/packages";
+import { publicStatuses } from "@/lib/series/public";
 
 /** Prices change rarely; the page is rebuilt every few minutes at most. */
 export const revalidate = 300;
@@ -41,7 +42,8 @@ export const metadata: Metadata = {
 };
 
 export default async function Home() {
-  const packages = await listPackages("alp");
+  // Which series are open: as written on the page, or the panel's word once it speaks for the public pages.
+  const [packages, statuses] = await Promise.all([listPackages("alp"), publicStatuses(revalidate)]);
   const jsonLd = [
     {
       "@context": "https://schema.org",
@@ -68,7 +70,7 @@ export default async function Home() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <LandingPage packages={packages} />
+      <LandingPage packages={packages} statuses={statuses} />
     </>
   );
 }

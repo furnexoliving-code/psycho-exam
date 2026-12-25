@@ -176,6 +176,30 @@ export async function bankTests(kind: TestKind): Promise<BankTest[]> {
   }));
 }
 
+/**
+ * How many questions of each CBT test have no solution in either
+ * language, by test id (a test with none is left out). For the list an
+ * admin reads before a series goes live. Null where the CBT tables are
+ * not there.
+ */
+export async function unsolvedQuestions(testIds: string[]): Promise<Record<string, number> | null> {
+  const supabase = createAdminClient();
+  const counts: Record<string, number> = {};
+  for (let i = 0; i < testIds.length; i += 100) {
+    const batch = testIds.slice(i, i + 100);
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabase.from("cbt_questions").select("id, test_id").in("test_id", batch).eq("explain_en", "").eq("explain_hi", "").order("id").range(from, from + 999);
+      if (error) {
+        if (/does not exist|schema cache|could not find/i.test(error.message)) return null;
+        throw fail(error);
+      }
+      for (const r of data as { test_id: string }[]) counts[r.test_id] = (counts[r.test_id] ?? 0) + 1;
+      if (data.length < 1000) break;
+    }
+  }
+  return counts;
+}
+
 /** How many students hold each package: all, and those still running. One small count a figure. */
 export async function packageHolders(packageIds: string[]): Promise<Record<string, { all: number; running: number }>> {
   const supabase = createAdminClient();
@@ -344,6 +368,121 @@ export async function renameTest(placementId: string, title: string, titleHi: st
   const { error } = await createAdminClient().from("section_tests").update({ title, title_hi: titleHi, updated_at: new Date().toISOString() }).eq("id", placementId);
   if (error) throw fail(error);
   seriesChanged();
+}
+
+/** What became of tests sent to another section. */
+export interface Sent {
+  /** The section they went to; with its series' name when that is another series. */
+  to: string;
+  /** Placed there by this. */
+  arrived: number;
+  /** In that section before: left as they are there. */
+  already: number;
+  /** Not taken by that section (a paper since kept for Full Mocks only). */
+  refused: number;
+  /** Arrived with the free mark the site already shows for them in that series, which is not the one they had here. */
+  ownMark: number;
+  /** Taken out of the section they came from: a move. */
+  left: number;
+}
+
+/**
+ * The tests among these whose own free mark belongs to this series. A Full
+ * Mock and a CBT test carry such a mark, which the student pages read
+ * today, under one series (supabase/series.sql keeps it in step there).
+ */
+async function ownMarkIn(seriesSlug: string, kind: TestKind, testIds: string[]): Promise<Set<string>> {
+  if (kind === "paper" || !testIds.length) return new Set();
+  if (kind === "cbt") return new Set(seriesSlug === "alp-cbt-2" ? testIds : []);
+  const supabase = createAdminClient();
+  const own = new Set<string>();
+  for (let i = 0; i < testIds.length; i += 100) {
+    const { data, error } = await supabase.from("mock_tests").select("id, exam").in("id", testIds.slice(i, i + 100));
+    if (error) throw fail(error);
+    for (const m of (data ?? []) as { id: string; exam: string | null }[]) if ((m.exam ?? "alp") === seriesSlug) own.add(m.id);
+  }
+  return own;
+}
+
+/**
+ * Sends placed tests of one section to another that holds the same kind
+ * of test, in this series or in another. Each arrives at the end of it
+ * with its free mark and its opening day (a test not yet open does not
+ * open by being sent), and within one series with the name it goes by
+ * there. A test that section already has is left as it is there. A move
+ * then takes the tests out of the section they came from.
+ *
+ * One mark is not carried. Sent into the series its own free mark belongs
+ * to, a Full Mock or a CBT test keeps that mark: sending tests about never
+ * changes what is free on the site today.
+ *
+ * It is made of the steps a hand would take, in the order that loses
+ * nothing: placed there, marked, and only then taken out here. Should a
+ * step fail, the tests are in both sections, never in neither.
+ */
+export async function sendTests(fromSectionId: string, placementIds: string[], toSectionId: string, move: boolean): Promise<Sent> {
+  if (fromSectionId === toSectionId) throw new Error("They are in that section already");
+  const supabase = createAdminClient();
+  const { data: section, error: noSection } = await supabase.from("series_sections").select("id, name, holds, archived_at, series_id").eq("id", toSectionId).maybeSingle();
+  if (noSection) throw fail(noSection);
+  const target = section as { id: string; name: string; holds: TestKind; archived_at: string | null; series_id: string } | null;
+  if (!target || target.archived_at) throw new Error("That section is no longer there: reload the page and choose again");
+
+  const wanted = new Set(placementIds);
+  const here = (await loadPlacements(fromSectionId)).filter((p) => wanted.has(p.id));
+  if (!here.length) throw new Error("Those tests are no longer in this section: reload the page");
+  if (here[0].kind !== target.holds) throw new Error(`"${target.name}" holds another kind of test`);
+
+  const { data: from, error: noFrom } = await supabase.from("series_sections").select("series_id").eq("id", fromSectionId).maybeSingle();
+  if (noFrom) throw fail(noFrom);
+  const { data: its, error: noSeries } = await supabase.from("test_series").select("slug, name").eq("id", target.series_id).maybeSingle();
+  if (noSeries) throw fail(noSeries);
+  const series = its as { slug: string; name: string } | null;
+  const sameSeries = (from as { series_id: string } | null)?.series_id === target.series_id;
+  const to = sameSeries ? target.name : `${series?.name ?? "another series"} › ${target.name}`;
+
+  try {
+    const before = new Set((await loadPlacements(toSectionId)).map((p) => p.testId));
+    const fresh = here.filter((p) => !before.has(p.testId));
+    if (fresh.length) await call<number>("series_add_tests", { p_section: toSectionId, p_tests: fresh.map((p) => p.testId) });
+
+    // What arrived, each beside what it was here.
+    const there = new Map((await loadPlacements(toSectionId)).map((p) => [p.testId, p]));
+    const arrived = fresh.flatMap((was) => {
+      const now = there.get(was.testId);
+      return now ? [{ was, now }] : [];
+    });
+    if (sameSeries) {
+      for (const { was, now } of arrived) {
+        if (was.title === now.title && was.titleHi === now.titleHi) continue;
+        const { error } = await supabase.from("section_tests").update({ title: was.title, title_hi: was.titleHi, updated_at: new Date().toISOString() }).eq("id", now.id);
+        if (error) throw fail(error);
+      }
+    }
+    const own = await ownMarkIn(series?.slug ?? "", target.holds, arrived.map((a) => a.was.testId));
+    for (const free of [true, false]) {
+      const marks = arrived.filter((a) => !own.has(a.was.testId) && a.was.isFree === free && a.now.isFree !== free).map((a) => a.now.id);
+      if (marks.length) await inBatches(marks, async (batch) => Number((await call<number>("series_set_free", { p_ids: batch, p_free: free })) ?? 0));
+    }
+    const byDay = new Map<string, string[]>();
+    for (const a of arrived) if (a.was.opensAt !== null && a.was.opensAt !== a.now.opensAt) byDay.set(a.was.opensAt, [...(byDay.get(a.was.opensAt) ?? []), a.now.id]);
+    for (const [at, ids] of byDay) await inBatches(ids, async (batch) => Number((await call<number>("series_set_opens", { p_ids: batch, p_at: at })) ?? 0));
+
+    // Only what is in the other section now leaves this one.
+    const gone = move ? here.filter((p) => there.has(p.testId)).map((p) => p.id) : [];
+    const left = gone.length ? await inBatches(gone, async (batch) => Number((await call<number>("series_remove_tests", { p_ids: batch })) ?? 0)) : 0;
+    return {
+      to,
+      arrived: arrived.length,
+      already: here.length - fresh.length,
+      refused: fresh.length - arrived.length,
+      ownMark: arrived.filter((a) => own.has(a.was.testId) && a.was.isFree !== a.now.isFree).length,
+      left,
+    };
+  } finally {
+    // Whatever was done, the pages that read the series are asked afresh.
+    seriesChanged();
+  }
 }
 
 // ---------------------------------------------------------------------------

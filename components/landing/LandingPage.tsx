@@ -8,6 +8,8 @@ import { KIND_LABEL, rupees, validityText, type Package } from "@/lib/packages";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { FreeMockCta } from "@/components/FreeMockCta";
 import { LAUNCH } from "@/lib/launch";
+import type { PublicStatuses } from "@/lib/series/public";
+import { PUBLIC_SERIES, type PublicKey } from "@/lib/series/public-map";
 import { brand } from "@/lib/fonts/brand";
 import { Icon, type IconName } from "./icons";
 
@@ -39,53 +41,107 @@ export const TESTS: { n: number; slug: string; en: string; hi: string; what: str
  * The railway exams that have a psycho test, and where the portal stands
  * on each. One is live; the others are named so a candidate of any of
  * them knows this is the place, and can ask to be told when it opens.
- * `page` is the exam's own public page (lib/seo/exams.ts), where it has one.
+ *
+ * `status` is where each stands as this page is written. Once the student
+ * pages read the test series, the panel's word takes its place: a series
+ * made Live there shows as open here, with the words kept for that below
+ * (lib/series/public.ts).
  */
-export const SERIES: { slug: string; name: string; hi: string; exam: string; status: "live" | "soon"; note: string; icon: IconName; ask: string; page?: string }[] = [
+export interface PublicSeries {
+  slug: Exclude<PublicKey, "alp-cbt-2">;
+  name: string;
+  /** The heading of its card while it is open. */
+  title: string;
+  hi: string;
+  exam: string;
+  status: "live" | "soon";
+  /** What its card says while the series is open, and while it is on its way. */
+  note: { live: string; soon: string };
+  /** Its name in a sentence that lists the series. */
+  short: string;
+  icon: IconName;
+  /** The WhatsApp message of "Tell me when it opens". */
+  ask: string;
+  /** The exam's own public page, and what the open card calls the link to it. */
+  page: string;
+  guide: string;
+}
+
+export const SERIES: PublicSeries[] = [
   {
     slug: "alp",
     name: "RRB ALP",
+    title: "RRB ALP Psycho Test",
     hi: "असिस्टेंट लोको पायलट",
     exam: "CBAT · 5 test batteries",
     status: "live",
-    note: "Practice papers for every kind of question, Full Mock Tests in the hall's order, and the T-Score of each test.",
+    note: {
+      live: "Practice papers for every kind of question, Full Mock Tests in the hall's order, and the T-Score of each test.",
+      soon: "The five test batteries of the Assistant Loco Pilot CBAT, on the exam-hall screen. Test series coming soon.",
+    },
+    short: "Assistant Loco Pilot",
     icon: "train",
-    ask: "",
+    ask: "Namaste, mujhe RRB ALP psycho test series ki jaankari chahiye.",
+    page: PUBLIC_SERIES["alp"].page,
+    guide: "The ALP psycho test guide",
   },
   {
     slug: "station-master",
     name: "Station Master & Traffic Assistant",
+    title: "Station Master & Traffic Assistant",
     hi: "स्टेशन मास्टर · ट्रैफिक असिस्टेंट",
     exam: "RRB NTPC · CBAT",
     status: "soon",
-    note: "The Station Master battery, on the same exam-hall screen. Test series coming soon.",
+    note: {
+      live: "The Station Master battery, on the same exam-hall screen. The test series is open: sign in to see its tests.",
+      soon: "The Station Master battery, on the same exam-hall screen. Test series coming soon.",
+    },
+    short: "Station Master and Traffic Assistant",
     icon: "signal",
     ask: "Namaste, mujhe Station Master CBAT test series ki jaankari chahiye.",
-    page: "/rrb-station-master-psycho-test",
+    page: PUBLIC_SERIES["station-master"].page,
+    guide: "About this test",
   },
   {
     slug: "section-controller",
     name: "Section Controller",
+    title: "Section Controller",
     hi: "सेक्शन कंट्रोलर",
     exam: "RRB · CBAT",
     status: "soon",
-    note: "The second-stage aptitude test for Section Controller. Test series coming soon.",
+    note: {
+      live: "The second-stage aptitude test for Section Controller. The test series is open: sign in to see its tests.",
+      soon: "The second-stage aptitude test for Section Controller. Test series coming soon.",
+    },
+    short: "Section Controller",
     icon: "route",
     ask: "Namaste, mujhe Section Controller CBAT test series ki jaankari chahiye.",
-    page: "/rrb-section-controller-psycho-test",
+    page: PUBLIC_SERIES["section-controller"].page,
+    guide: "About this test",
   },
   {
     slug: "train-operator",
     name: "Metro Train Operator & Station Controller",
+    title: "Metro Train Operator & Station Controller",
     hi: "मेट्रो ट्रेन ऑपरेटर · स्टेशन कंट्रोलर",
     exam: "Metro rail · psycho test",
     status: "soon",
-    note: "The psycho test of the metro rail recruitments. Test series coming soon.",
+    note: {
+      live: "The psycho test of the metro rail recruitments. The test series is open: sign in to see its tests.",
+      soon: "The psycho test of the metro rail recruitments. Test series coming soon.",
+    },
+    short: "Metro Train Operator",
     icon: "metro",
     ask: "Namaste, mujhe Metro Train Operator psycho test series ki jaankari chahiye.",
-    page: "/metro-psycho-test",
+    page: PUBLIC_SERIES["train-operator"].page,
+    guide: "About this test",
   },
 ];
+
+/** The series as they stand: as written above, or as the panel says once it speaks for these pages. */
+export function seriesNow(statuses: PublicStatuses | null | undefined): PublicSeries[] {
+  return SERIES.map((s) => ({ ...s, status: statuses?.[s.slug] ?? s.status }));
+}
 
 export const FAQ = [
   {
@@ -125,9 +181,14 @@ const START = LAUNCH.signup ? { href: "/signup?next=/mocks", label: "Start with 
 
 const TRICOLOUR = "linear-gradient(90deg,#ff9933 33.3%,#ffffff 33.3% 66.6%,#138808 66.6%)";
 
-export function LandingPage({ packages = [] }: { packages?: Package[] }) {
-  const live = SERIES.filter((s) => s.status === "live");
-  const soon = SERIES.filter((s) => s.status === "soon");
+export function LandingPage({ packages = [], statuses = null }: { packages?: Package[]; statuses?: PublicStatuses | null }) {
+  const series = seriesNow(statuses);
+  const live = series.filter((s) => s.status === "live");
+  const soon = series.filter((s) => s.status === "soon");
+  // While every series stands as this page was written, its own sentences are kept word for word.
+  const asWritten = series.every((s, i) => s.status === SERIES[i].status);
+  const cbt2Open = statuses?.["alp-cbt-2"] === "live";
+  const soonColumns = ["", "", "sm:grid-cols-2", "sm:grid-cols-3", "sm:grid-cols-2 lg:grid-cols-4"][Math.min(soon.length, 4)];
   const steps: [string, string, string][] = [
     LAUNCH.signup
       ? ["Create your free account", "Your name, mobile number and a password: the number becomes your login ID, and one Full Mock is free at once. Kautilya Classes students get their login from the office.", "नाम, मोबाइल नंबर और पासवर्ड से अपना फ्री अकाउंट बनाएँ।"]
@@ -156,7 +217,9 @@ export function LandingPage({ packages = [] }: { packages?: Package[] }) {
               रेलवे साइको टेस्ट (CBAT) की तैयारी, असली परीक्षा जैसी स्क्रीन पर
             </p>
             <p className="mt-3 max-w-xl text-[15.5px] leading-relaxed text-slate-300">
-              One portal for every railway exam with a Computer Based Aptitude Test. The Assistant Loco Pilot series is live; Station Master, Traffic Assistant and Section Controller are next.
+              {asWritten
+                ? "One portal for every railway exam with a Computer Based Aptitude Test. The Assistant Loco Pilot series is live; Station Master, Traffic Assistant and Section Controller are next."
+                : `One portal for every railway exam with a Computer Based Aptitude Test.${live.length > 0 ? ` Open now: ${live.map((x) => x.short).join("; ")}.` : ""}${soon.length > 0 ? ` Coming next: ${soon.map((x) => x.short).join("; ")}.` : ""}`}
             </p>
             <ul className="mt-6 grid gap-2.5 text-[15px] text-slate-100 sm:grid-cols-2">
               {["All 5 tests of the ALP CBAT, in the hall's order", "Full Mock Tests with the real timing and breaks", "Instant result with the T-Score the railway uses", "Instructions in Hindi and English"].map((line) => (
@@ -247,39 +310,11 @@ export function LandingPage({ packages = [] }: { packages?: Package[] }) {
       <section id="test-series" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-16 md:py-20">
         <span id="exams" className="block scroll-mt-24" aria-hidden="true" />
         <SectionHead eyebrow="Exams · परीक्षाएँ" title="One portal for every railway psycho test" sub="Wherever the railway holds a Computer Based Aptitude Test, this is where it is practised. Pick your exam: each series has its own papers and Full Mock Tests, and a student sees only the series on their account." />
-        <div className="mt-10 grid gap-5 lg:grid-cols-[1.15fr_2fr]">
-          {live.map((s) => (
-            <div key={s.slug} className="rounded-3xl bg-gradient-to-br from-brand-saffron via-brand-royal to-brand-navy p-[1.5px] shadow-lift">
-              <div className="flex h-full flex-col rounded-[22px] bg-white p-7">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-navy text-white">
-                    <Icon name={s.icon} className="h-6 w-6" />
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[11.5px] font-bold uppercase tracking-wider text-emerald-700 ring-1 ring-emerald-600/20">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" /> Available now
-                  </span>
-                </div>
-                <h3 className="mt-5 text-[24px] font-extrabold leading-tight text-slate-900">
-                  <Link href="/rrb-alp-psycho-test" className="hover:text-brand-navy">
-                    {s.name} Psycho Test
-                  </Link>
-                </h3>
-                <p className="mt-1 text-[14px] text-slate-500" lang="hi">
-                  {s.hi} · {s.exam}
-                </p>
-                <p className="mt-3 flex-1 text-[15px] leading-relaxed text-slate-700">{s.note}</p>
-                <div className="mt-6 flex flex-wrap gap-2.5">
-                  <Link href="/rrb-alp-psycho-test" className="inline-flex items-center gap-1.5 rounded-xl bg-brand-navy px-4 py-2.5 text-[14px] font-bold text-white transition hover:bg-brand-deep">
-                    The ALP psycho test guide <Icon name="arrow" className="h-4 w-4" strokeWidth={2.2} />
-                  </Link>
-                  <Link href="/packages" className="rounded-xl border border-brand-line px-4 py-2.5 text-[14px] font-bold text-brand-navy transition hover:bg-brand-mist">
-                    Packages & prices
-                  </Link>
-                </div>
-              </div>
-            </div>
-          ))}
-          <div className="grid gap-5 sm:grid-cols-3">
+        {/* One open series beside those on their way, as the page was drawn; with more open, the open ones in a row of their own. */}
+        <div className={`mt-10 grid gap-5 ${live.length === 1 && soon.length > 0 ? "lg:grid-cols-[1.15fr_2fr]" : ""}`}>
+          {live.length === 1 ? <OpenSeriesCard s={live[0]} /> : live.length > 1 && <div className="grid gap-5 md:grid-cols-2">{live.map((s) => <OpenSeriesCard key={s.slug} s={s} />)}</div>}
+          {soon.length > 0 && (
+          <div className={`grid gap-5 ${soonColumns}`}>
             {soon.map((s) => (
               <div key={s.slug} className="flex flex-col rounded-3xl bg-brand-mist p-6 ring-1 ring-brand-line">
                 <div className="flex items-center justify-between gap-2">
@@ -289,33 +324,28 @@ export function LandingPage({ packages = [] }: { packages?: Package[] }) {
                   <span className="rounded-full bg-white px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wider text-slate-600 ring-1 ring-brand-line">Coming soon</span>
                 </div>
                 <h3 className="mt-4 text-[17px] font-extrabold leading-snug text-slate-900">
-                  {s.page ? (
-                    <Link href={s.page} className="hover:text-brand-navy">
-                      {s.name}
-                    </Link>
-                  ) : (
-                    s.name
-                  )}
+                  <Link href={s.page} className="hover:text-brand-navy">
+                    {s.name}
+                  </Link>
                 </h3>
                 <p className="mt-1 text-[13px] text-slate-500" lang="hi">
                   {s.hi}
                 </p>
                 <p className="mt-0.5 text-[12px] font-semibold uppercase tracking-wide text-brand-royal">{s.exam}</p>
-                <p className="mt-3 flex-1 text-[13.5px] leading-relaxed text-slate-700">{s.note}</p>
-                {s.page && (
-                  <Link href={s.page} className="mt-3 inline-flex items-center gap-1 text-[12.5px] font-bold text-brand-navy underline-offset-2 hover:underline">
-                    About this test <Icon name="arrow" className="h-3.5 w-3.5" strokeWidth={2.4} />
-                  </Link>
-                )}
+                <p className="mt-3 flex-1 text-[13.5px] leading-relaxed text-slate-700">{s.note.soon}</p>
+                <Link href={s.page} className="mt-3 inline-flex items-center gap-1 text-[12.5px] font-bold text-brand-navy underline-offset-2 hover:underline">
+                  About this test <Icon name="arrow" className="h-3.5 w-3.5" strokeWidth={2.4} />
+                </Link>
                 <a href={`${CONTACT.whatsapp}?text=${encodeURIComponent(s.ask)}`} className="mt-5 inline-flex items-center justify-center rounded-xl bg-white px-3.5 py-2.5 text-[13.5px] font-bold text-brand-navy ring-1 ring-brand-line transition hover:ring-brand-navy/40">
                   Tell me when it opens
                 </a>
               </div>
             ))}
           </div>
+          )}
         </div>
 
-        {/* The written stage, coming to the same portal */}
+        {/* The written stage on the same portal: on its way, or open once the panel says so. */}
         <div className="mt-5 flex flex-wrap items-center gap-5 rounded-3xl bg-white p-6 shadow-soft ring-1 ring-brand-line sm:p-7">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
             <Icon name="book" className="h-6 w-6" />
@@ -325,20 +355,36 @@ export function LandingPage({ packages = [] }: { packages?: Package[] }) {
               <Link href="/rrb-alp-cbt-2-mock-test" className="text-[18px] font-extrabold text-slate-900 hover:text-brand-navy">
                 ALP CBT 2 practice sessions
               </Link>
-              <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-amber-700 ring-1 ring-amber-600/20">Coming soon</span>
+              {cbt2Open ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-emerald-700 ring-1 ring-emerald-600/20">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" /> Available now
+                </span>
+              ) : (
+                <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-amber-700 ring-1 ring-amber-600/20">Coming soon</span>
+              )}
             </p>
-            <p className="mt-1 text-[14.5px] leading-relaxed text-slate-700">Timed practice for the second-stage CBT is coming to this portal, so the written exam and the psycho test are prepared in one place, on one login.</p>
+            <p className="mt-1 text-[14.5px] leading-relaxed text-slate-700">
+              {cbt2Open
+                ? "Timed practice for the second-stage CBT is open on this portal, so the written exam and the psycho test are prepared in one place, on one login."
+                : "Timed practice for the second-stage CBT is coming to this portal, so the written exam and the psycho test are prepared in one place, on one login."}
+            </p>
             <p className="text-[13px] text-slate-500" lang="hi">
-              ALP CBT 2 के प्रैक्टिस सेशन जल्द: लिखित परीक्षा और साइको टेस्ट की तैयारी एक ही जगह।
+              {cbt2Open ? "ALP CBT 2 के प्रैक्टिस सेशन अब खुले हैं: लिखित परीक्षा और साइको टेस्ट की तैयारी एक ही जगह।" : "ALP CBT 2 के प्रैक्टिस सेशन जल्द: लिखित परीक्षा और साइको टेस्ट की तैयारी एक ही जगह।"}
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
             <Link href="/rrb-alp-cbt-2-mock-test" className="rounded-xl border border-brand-line px-4 py-2.5 text-[14px] font-bold text-brand-navy transition hover:bg-brand-mist">
               About ALP CBT 2
             </Link>
-            <a href={`${CONTACT.whatsapp}?text=${encodeURIComponent("Namaste, mujhe ALP CBT 2 practice sessions ki jaankari chahiye.")}`} className="rounded-xl border border-brand-line px-4 py-2.5 text-[14px] font-bold text-brand-navy transition hover:bg-brand-mist">
-              Tell me when it opens
-            </a>
+            {cbt2Open ? (
+              <Link href={LAUNCH.signup ? "/signup?next=/cbt" : "/login?next=/cbt"} className="rounded-xl bg-brand-navy px-4 py-2.5 text-[14px] font-bold text-white transition hover:bg-brand-deep">
+                {LAUNCH.signup ? "Create a free account" : "Student Login"}
+              </Link>
+            ) : (
+              <a href={`${CONTACT.whatsapp}?text=${encodeURIComponent("Namaste, mujhe ALP CBT 2 practice sessions ki jaankari chahiye.")}`} className="rounded-xl border border-brand-line px-4 py-2.5 text-[14px] font-bold text-brand-navy transition hover:bg-brand-mist">
+                Tell me when it opens
+              </a>
+            )}
           </div>
         </div>
       </section>
@@ -568,6 +614,41 @@ const NAV: [string, string][] = [
   ["Articles", "/blog"],
   ["FAQ", "/#faq"],
 ];
+
+/** A series that is open: the wide card with its guide and the packages. */
+function OpenSeriesCard({ s }: { s: PublicSeries }) {
+  return (
+    <div className="rounded-3xl bg-gradient-to-br from-brand-saffron via-brand-royal to-brand-navy p-[1.5px] shadow-lift">
+      <div className="flex h-full flex-col rounded-[22px] bg-white p-7">
+        <div className="flex items-center justify-between gap-3">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-navy text-white">
+            <Icon name={s.icon} className="h-6 w-6" />
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[11.5px] font-bold uppercase tracking-wider text-emerald-700 ring-1 ring-emerald-600/20">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" /> Available now
+          </span>
+        </div>
+        <h3 className="mt-5 text-[24px] font-extrabold leading-tight text-slate-900">
+          <Link href={s.page} className="hover:text-brand-navy">
+            {s.title}
+          </Link>
+        </h3>
+        <p className="mt-1 text-[14px] text-slate-500" lang="hi">
+          {s.hi} · {s.exam}
+        </p>
+        <p className="mt-3 flex-1 text-[15px] leading-relaxed text-slate-700">{s.note.live}</p>
+        <div className="mt-6 flex flex-wrap gap-2.5">
+          <Link href={s.page} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-navy px-4 py-2.5 text-[14px] font-bold text-white transition hover:bg-brand-deep">
+            {s.guide} <Icon name="arrow" className="h-4 w-4" strokeWidth={2.2} />
+          </Link>
+          <Link href="/packages" className="rounded-xl border border-brand-line px-4 py-2.5 text-[14px] font-bold text-brand-navy transition hover:bg-brand-mist">
+            Packages & prices
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function PublicHeader() {
   return (

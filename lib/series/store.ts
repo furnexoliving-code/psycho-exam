@@ -121,6 +121,40 @@ export async function seriesTree(): Promise<TestSeries[] | null> {
   }
 }
 
+/** One line of the panel's own list of series: what it is called and where it stands. */
+export interface SeriesMenuItem {
+  slug: string;
+  name: string;
+  kind: SeriesKind;
+  status: SeriesStatus;
+  /** Kept for its own students: not offered to everyone. */
+  own: boolean;
+}
+
+/**
+ * The series for the panel's top bar. Kept for a minute and cleared with
+ * every change to a series, so the pages of the panel do not each ask the
+ * database for it. `null` while the tables are not there yet (kept as
+ * well: asked once a minute, not on every page); `undefined` when the
+ * read failed, so the bar leaves its place empty rather than take the
+ * page down with it.
+ */
+export async function seriesMenu(): Promise<SeriesMenuItem[] | null | undefined> {
+  try {
+    const kept = await unstable_cache(
+      async () => {
+        const tree = await loadSeriesTree();
+        return { items: tree === null ? null : tree.filter((s) => !s.archived).map((s): SeriesMenuItem => ({ slug: s.slug, name: s.name, kind: s.kind, status: s.status, own: s.audience === "own" })) };
+      },
+      ["series-menu"],
+      { tags: [SERIES_TAG], revalidate: 60 },
+    )();
+    return kept.items;
+  } catch {
+    return undefined;
+  }
+}
+
 async function readPackageSections(): Promise<Record<string, string[]> | null> {
   const supabase = createAdminClient();
   const map: Record<string, string[]> = {};

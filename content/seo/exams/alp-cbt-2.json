@@ -78,6 +78,63 @@
       "The portal is already the place to practise the next stage, the CBAT. It has all five tests of the psycho test, and Full Mocks that show your T-Score in each test. Every account gets one free Full Mock after login."
     ]
   },
+  "live": {
+    "title": "RRB ALP CBT 2 Mock Test: Practice Sets in English & Hindi",
+    "description": "RRB ALP CBT 2 practice sets in English and Hindi are open on this portal. See what to check in your RRB notice, and practise the CBAT that follows.",
+    "h1": "RRB ALP CBT 2 mock test: practice sets in English and Hindi",
+    "swap": [
+      [
+        "intro.0",
+        "Practice sets for CBT 2 are being added to this portal in English and Hindi. They are not open yet; they will open to every account when they are ready.",
+        "Practice sets for CBT 2 are open on this portal in English and Hindi. Sign in to see them."
+      ],
+      [
+        "introHi",
+        "इस पोर्टल पर CBT 2 के प्रैक्टिस सेट हिंदी और अंग्रेज़ी में जोड़े जा रहे हैं; ये अभी खुले नहीं हैं और तैयार होते ही हर अकाउंट के लिए खुलेंगे।",
+        "इस पोर्टल पर CBT 2 के प्रैक्टिस सेट हिंदी और अंग्रेज़ी में खुले हैं; लॉगइन करके इन्हें देखें।"
+      ],
+      [
+        "summaryHi",
+        "इस पोर्टल पर CBT 2 के प्रैक्टिस सेट हिंदी और अंग्रेज़ी में जोड़े जा रहे हैं;",
+        "इस पोर्टल पर CBT 2 के प्रैक्टिस सेट हिंदी और अंग्रेज़ी में खुले हैं;"
+      ],
+      [
+        "summaryHi",
+        "ये सेट अभी खुले नहीं हैं; तैयार होते ही हर अकाउंट के लिए खुलेंगे।",
+        "लॉगइन करके ये सेट देखें।"
+      ]
+    ],
+    "headings": {
+      "How to prepare for ALP CBT 2 while the practice sets are being added": "How to prepare for ALP CBT 2"
+    },
+    "faq": {
+      "Is the RRB ALP CBT 2 mock test open on this portal?": {
+        "a": "Yes. Practice sets for CBT 2 are open in English and Hindi. Sign in to see them."
+      },
+      "Will the ALP CBT 2 practice sets be in Hindi?": {
+        "q": "Are the ALP CBT 2 practice sets in Hindi?",
+        "a": "Yes. The sets are in English and Hindi, and the screen has a language switch."
+      },
+      "What will the CBT 2 practice screen look like?": {
+        "q": "What does the CBT 2 practice screen look like?",
+        "a": "It is a screen like the real exam: a question palette, Mark for Review, a language switch and marks cut for wrong answers."
+      },
+      "Is there negative marking in ALP CBT 2?": {
+        "a": "The practice sets on this portal cut marks for wrong answers. For the exact rule of your exam, read your notice (CEN). This page does not print the figure until it has been compared with the notice file."
+      },
+      "Can I practise the ALP psycho test (CBAT) here before the CBT 2 sets open?": {
+        "q": "Can I practise the ALP psycho test (CBAT) here as well?",
+        "a": "Yes. The portal has all five tests of the CBAT and Full Mocks that show your T-Score in each test."
+      }
+    },
+    "portal": {
+      "h": "CBT 2 practice sets on this portal: open now",
+      "paragraphs": [
+        "Practice sets for ALP CBT 2 are open on the Railway Psycho Test Portal of Kautilya Classes. They are in English and Hindi, on a screen like the real exam: a question palette, Mark for Review, a language switch and marks cut for wrong answers. Sign in to see them.",
+        "The portal is also the place to practise the next stage, the CBAT. It has all five tests of the psycho test, and Full Mocks that show your T-Score in each test."
+      ]
+    }
+  },
   "faq": [
     {
       "q": "Is the RRB ALP CBT 2 mock test open on this portal?",

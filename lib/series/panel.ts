@@ -56,10 +56,16 @@ export interface LiveCheckInput {
   drafts: Record<string, number>;
   /** Every package: whether it is on sale and the sections it opens. */
   packages: { onSale: boolean; sectionIds: string[] }[];
+  /**
+   * The placed CBT tests that have questions with no solution in either
+   * language, the test with the most first. Left out, or null: the series
+   * holds no CBT test, or they could not be counted, and nothing is said.
+   */
+  unsolved?: { name: string; questions: number }[] | null;
 }
 
 /** What to look at before a series is made live, the most serious first. */
-export function liveChecklist({ series, counts, drafts, packages }: LiveCheckInput): LiveCheck[] {
+export function liveChecklist({ series, counts, drafts, packages, unsolved }: LiveCheckInput): LiveCheck[] {
   const sections = series.sections.filter((s) => !s.archived);
   const filled = sections.filter((s) => (counts[s.id]?.tests ?? 0) > 0);
   const out: LiveCheck[] = [];
@@ -69,6 +75,9 @@ export function liveChecklist({ series, counts, drafts, packages }: LiveCheckInp
     return out;
   }
   out.push({ level: "ok", text: `${filled.reduce((n, s) => n + (counts[s.id]?.tests ?? 0), 0).toLocaleString("en-IN")} tests placed in ${filled.length} ${filled.length === 1 ? "section" : "sections"}.` });
+
+  const empty = sections.filter((s) => (counts[s.id]?.tests ?? 0) === 0);
+  if (empty.length) out.push({ level: "warn", text: `${empty.map((s) => s.name).join(", ")}: no test in ${empty.length === 1 ? "this section" : "these sections"} yet. Add tests, or put ${empty.length === 1 ? "the section" : "them"} away.` });
 
   const draftCount = filled.reduce((n, s) => n + (drafts[s.id] ?? 0), 0);
   if (draftCount) out.push({ level: "warn", text: `${draftCount} placed ${draftCount === 1 ? "test is" : "tests are"} still a draft on ${draftCount === 1 ? "its" : "their"} own page: students will not see ${draftCount === 1 ? "it" : "them"} until published.` });
@@ -89,6 +98,19 @@ export function liveChecklist({ series, counts, drafts, packages }: LiveCheckInp
   if (anyFree) out.push({ level: "ok", text: "There is at least one free test for a new student to try." });
   else out.push({ level: "warn", text: "No free test: a new student cannot try anything before paying." });
 
+  if (unsolved) {
+    const n = unsolved.reduce((sum, t) => sum + t.questions, 0);
+    if (n === 0) out.push({ level: "ok", text: "Every question of the placed CBT tests has a solution." });
+    else {
+      const most = unsolved.slice(0, 3).map((t) => `${t.name} (${t.questions.toLocaleString("en-IN")})`).join(", ");
+      const more = unsolved.length > 3 ? ` and ${unsolved.length - 3} more` : "";
+      out.push({
+        level: "warn",
+        text: `${n.toLocaleString("en-IN")} ${n === 1 ? "question" : "questions"} of the placed CBT tests ${n === 1 ? "has" : "have"} no solution written: after the test a student sees the right answer with no explanation. In: ${most}${more}.`,
+      });
+    }
+  }
+
   if (!series.nameHi.trim()) out.push({ level: "warn", text: "The Hindi name is blank: students reading in Hindi will see the English name." });
 
   const order = { stop: 0, warn: 1, ok: 2 } as const;
@@ -102,7 +124,7 @@ export function liveChecklist({ series, counts, drafts, packages }: LiveCheckInp
 /** What a row held when the page was drawn: [name, Hindi name, opening day as typed, free, place]. */
 export type RowsWas = Record<string, [string, string, string, boolean, number]>;
 
-export type BulkWork = "free" | "paid" | "opens" | "clear" | "remove";
+export type BulkWork = "free" | "paid" | "opens" | "clear" | "remove" | "copy" | "move";
 
 export interface RowsPlan {
   /** Rows whose name in the series was retyped. */
@@ -120,6 +142,8 @@ export interface RowsPlan {
   bulk: { work: BulkWork; ids: string[] } | null;
   /** The opening day typed beside "Set day". */
   bulkOpens: string;
+  /** The section chosen beside "Copy" and "Move": where the ticked rows are sent. */
+  sendTo: string;
   /** Why the button cannot be obeyed; the typed changes above are still to be saved. */
   refuse: string | null;
 }
@@ -150,7 +174,7 @@ export function rowsWas(raw: string): RowsWas {
 export function planRows(get: (name: string) => string | null, getAll: (name: string) => string[], was: RowsWas): RowsPlan {
   const rows = Object.keys(was);
   const text = (name: string, max: number) => (get(name) ?? "").trim().slice(0, max);
-  const plan: RowsPlan = { renames: [], opens: [], toFree: [], toPaid: [], moves: [], arrow: null, bulk: null, bulkOpens: text("bulk_opens", 20), refuse: null };
+  const plan: RowsPlan = { renames: [], opens: [], toFree: [], toPaid: [], moves: [], arrow: null, bulk: null, bulkOpens: text("bulk_opens", 20), sendTo: text("send_to", 40), refuse: null };
 
   const byDay = new Map<string, string[]>();
   for (const id of rows) {
@@ -175,9 +199,10 @@ export function planRows(get: (name: string) => string | null, getAll: (name: st
     const id = what.slice(what.indexOf(":") + 1);
     // A place typed for the same row has already said where it goes.
     if (id in was && !plan.moves.some((m) => m.id === id)) plan.arrow = { id, to: Math.max(1, was[id][4] + (what.startsWith("up:") ? -1 : 1)) };
-  } else if (what === "free" || what === "paid" || what === "opens" || what === "clear" || what === "remove") {
+  } else if (what === "free" || what === "paid" || what === "opens" || what === "clear" || what === "remove" || what === "copy" || what === "move") {
     if (!picked.length) plan.refuse = "Tick the tests first for that button";
     else if (what === "opens" && !plan.bulkOpens) plan.refuse = "Choose the day and time first";
+    else if ((what === "copy" || what === "move") && !UUID.test(plan.sendTo)) plan.refuse = "Choose the section to send them to first";
     else plan.bulk = { work: what, ids: picked };
   } else if (what !== "save") {
     plan.refuse = "Unknown button";

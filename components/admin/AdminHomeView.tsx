@@ -1,14 +1,17 @@
 import Link from "next/link";
 import { formatDateTime, formatDayMonth } from "@/lib/format-time";
 import { rupees } from "@/lib/packages";
-import { examOf, LIVE_EXAM } from "@/lib/exams";
+import type { SeriesKind, SeriesStatus } from "@/lib/series/types";
 import { HealthCard, type HealthData } from "./HealthCard";
+import { StatusChip } from "./series/ui";
 
 /** Everything the front page shows, worked out by the page and drawn here. */
 export interface HomeData {
   today: string;
   examDate: string | null;
   examIn: number | null;
+  /** The test series with what each holds; null before the series tables exist, undefined when they could not be read. */
+  series: { slug: string; name: string; kind: SeriesKind; status: SeriesStatus; own: boolean; sections: number; tests: number; free: number }[] | null | undefined;
   students: { total: number; active: number; newWeek: number; seenToday: number; satToday: number; withoutPackage: number; expiring7: number };
   papers: { total: number; published: number; drafts: number; empty: number };
   mocks: { total: number; live: number; scheduled: number; closed: number; openSittings: number; finishedToday: number; qualifiedToday: number };
@@ -24,22 +27,23 @@ export interface HomeData {
 }
 
 export function AdminHomeView({ d }: { d: HomeData }) {
-  const exam = examOf(LIVE_EXAM);
+  const liveSeries = d.series?.filter((s) => s.status === "live").length ?? 0;
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-extrabold tracking-tight text-gray-900">Home</h1>
           <p className="mt-0.5 text-[13px] text-gray-600">
-            <span className="rounded bg-[#0d2a6b] px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-white">{exam.name}</span>
-            <span className="ml-2">{exam.note} · every tile opens the page where it is managed.</span>
+            <span className="rounded bg-[#0d2a6b] px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-white">Railway Psycho Test Portal</span>{" "}
+            <span className="ml-1">The whole portal at a glance · every tile opens the page where it is managed.</span>
           </p>
         </div>
-        {d.examDate && d.examIn !== null && (
-          <div className="rounded-xl border border-[#fde68a] bg-[#fffbeb] px-4 py-2 text-right">
+        {/* A date still ahead counts down here; one gone by is a line under "Needs a look" instead. */}
+        {d.examDate && d.examIn !== null && d.examIn >= 0 && (
+          <Link href="/admin/team" className="rounded-xl border border-[#fde68a] bg-[#fffbeb] px-4 py-2 text-right transition hover:border-[#f59e0b]" title="Change the exam date in Settings">
             <div className="text-[10.5px] font-bold uppercase tracking-wide text-[#92400e]">Exam date · {formatDayMonth(d.examDate)}</div>
-            <div className="text-[20px] font-extrabold tabular-nums leading-tight text-[#b45309]">{d.examIn > 0 ? `${d.examIn} days to go` : d.examIn === 0 ? "today" : `${-d.examIn} days ago`}</div>
-          </div>
+            <div className="text-[20px] font-extrabold tabular-nums leading-tight text-[#b45309]">{d.examIn > 0 ? `${d.examIn} day${d.examIn === 1 ? "" : "s"} to go` : "today"}</div>
+          </Link>
         )}
       </div>
 
@@ -49,10 +53,49 @@ export function AdminHomeView({ d }: { d: HomeData }) {
         <Kpi href="/admin/papers" label="Test papers" value={d.papers.published} note={`published · ${d.papers.drafts} draft${d.papers.drafts === 1 ? "" : "s"}${d.papers.empty ? ` · ${d.papers.empty} empty` : ""}`} ink="text-[#6d28d9]" bar="bg-[#8b5cf6]" />
         <Kpi href="/admin/mocks" label="Full Mocks" value={d.mocks.total} note={`${d.mocks.live} live · ${d.mocks.scheduled} upcoming · ${d.mocks.closed} closed`} ink="text-[#be123c]" bar="bg-[#fb7185]" />
         <Kpi href="/admin/orders" label="Revenue this month" value={rupees(d.money.monthInr)} note={`${d.money.monthOrders} paid order${d.money.monthOrders === 1 ? "" : "s"} · ${d.money.todayOrders} today`} ink="text-[#15803d]" bar="bg-[#22c55e]" />
-        <Kpi href="/admin/students" label="Without a package" value={d.students.withoutPackage} note="active students who cannot open a test" ink={d.students.withoutPackage ? "text-[#c2410c]" : "text-gray-700"} bar={d.students.withoutPackage ? "bg-[#f97316]" : "bg-gray-300"} />
+        <Kpi href="/admin/students?pkg=none" label="Without a package" value={d.students.withoutPackage} note="active students on the free tests only" ink={d.students.withoutPackage ? "text-[#c2410c]" : "text-gray-700"} bar={d.students.withoutPackage ? "bg-[#f97316]" : "bg-gray-300"} />
         <Kpi href="/admin/students" label="Expiring in 7 days" value={d.students.expiring7} note="accounts whose validity ends this week" ink={d.students.expiring7 ? "text-[#b45309]" : "text-gray-700"} bar={d.students.expiring7 ? "bg-[#f59e0b]" : "bg-gray-300"} />
         <Kpi href="/admin/reports" label="Open question reports" value={d.reports} note="flagged by students as wrong" ink={d.reports ? "text-[#b91c1c]" : "text-gray-700"} bar={d.reports ? "bg-[#ef4444]" : "bg-gray-300"} />
       </div>
+
+      {d.series !== undefined && (
+        <section className="mt-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+          <h2 className="text-[14px] font-bold text-gray-900">
+            Test series
+            {d.series && <span className="font-normal text-gray-500"> · {d.series.length} in all, {liveSeries} live</span>}
+            <Link href="/admin/series" className="float-right text-[12px] font-semibold text-rrb-banner hover:underline">Test Series →</Link>
+          </h2>
+          {d.series === null ? (
+            <p className="mt-2 text-[13px] text-gray-600">
+              The test series are not set up in the database yet. <Link href="/admin/series" className="font-semibold text-[#0d2a6b] underline underline-offset-2">Open Test Series</Link> for the one step that sets them up.
+            </p>
+          ) : d.series.length === 0 ? (
+            <p className="mt-2 text-[13px] text-gray-500">No series yet. <Link href="/admin/series" className="font-semibold text-[#0d2a6b] underline underline-offset-2">Make the first one</Link>.</p>
+          ) : (
+            <ul className="mt-2.5 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+              {d.series.map((s) => (
+                <li key={s.slug}>
+                  <Link href={`/admin/series/${s.slug}`} className="flex h-full items-start gap-3 rounded-lg border border-gray-200 bg-gray-50/70 p-3 transition hover:border-[#0d2a6b] hover:bg-white hover:shadow-sm">
+                    <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[16px] ${s.status === "live" ? "bg-green-100" : s.status === "soon" ? "bg-amber-100" : "bg-gray-200"}`} aria-hidden="true">{s.kind === "cbt" ? "📝" : "🧠"}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13.5px] font-bold leading-snug text-gray-900">{s.name}</span>
+                      <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-gray-600">
+                        <StatusChip status={s.status} />
+                        {s.kind === "cbt" ? "CBT" : "Psycho test"}
+                        {s.own && " · only its own students"}
+                      </span>
+                      <span className="mt-1 block text-[11.5px] text-gray-600">
+                        <span className="font-semibold tabular-nums text-gray-800">{s.tests.toLocaleString("en-IN")}</span> test{s.tests === 1 ? "" : "s"} in {s.sections} section{s.sections === 1 ? "" : "s"}
+                        {s.free > 0 && <span className="font-semibold text-green-700"> · {s.free.toLocaleString("en-IN")} free</span>}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section className="mt-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
         <h2 className="text-[14px] font-bold text-gray-900">Today <span className="font-normal text-gray-500">· since midnight, India time</span></h2>
@@ -114,7 +157,7 @@ export function AdminHomeView({ d }: { d: HomeData }) {
 
       <section className="mt-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
         <h2 className="text-[14px] font-bold text-gray-900">
-          Paper coverage <span className="font-normal text-gray-500">· published papers per kind of test, in the hall&apos;s order</span>
+          RRB ALP psycho test · paper coverage <span className="font-normal text-gray-500">· published papers per kind of test, in the hall&apos;s order</span>
           <Link href="/admin/papers" className="float-right text-[12px] font-semibold text-rrb-banner hover:underline">Test Papers →</Link>
         </h2>
         <div className="mt-2 divide-y divide-gray-100">
@@ -145,8 +188,11 @@ export function AdminHomeView({ d }: { d: HomeData }) {
         <div className="mt-2 flex flex-wrap gap-2">
           <Action href="/admin/students" primary>+ Add a student</Action>
           <Action href="/admin/students#bulk">+ Add many (CSV)</Action>
+          <Action href="/admin/series">Test Series</Action>
+          <Action href="/admin/bank">Test Bank</Action>
           <Action href="/admin/papers">+ New test paper</Action>
           <Action href="/admin/mocks">+ New Full Mock</Action>
+          <Action href="/admin/cbt">+ New CBT test</Action>
           <Action href="/admin/packages">Packages &amp; prices</Action>
           <Action href="/admin/results">Results</Action>
           <Action href="/admin/analytics">Analytics</Action>

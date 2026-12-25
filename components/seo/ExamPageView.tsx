@@ -1,12 +1,13 @@
 import Link from "@/components/Link";
 import { PublicShell } from "@/components/landing/PublicShell";
 import { PageHero } from "@/components/landing/PageHero";
-import { SERIES } from "@/components/landing/LandingPage";
+import { seriesNow } from "@/components/landing/LandingPage";
 import { Icon, type IconName } from "@/components/landing/icons";
 import { ArticleLayout, BTN_LINE, BTN_SOLID, FaqList, H2, HindiSummary, Intro, JumpNav, LinkCards, Note, WhatsAppCard } from "@/components/seo/parts";
 import { LAUNCH } from "@/lib/launch";
 import { KIND_PAGES } from "@/lib/seo/content";
 import { EXAM_PAGES, examUrl, type ExamPage, type ExamSection } from "@/lib/seo/exams";
+import type { PublicStatuses } from "@/lib/series/public";
 
 /**
  * The public page of one exam beyond the ALP psycho test (lib/seo/exams.ts):
@@ -15,7 +16,10 @@ import { EXAM_PAGES, examUrl, type ExamPage, type ExamSection } from "@/lib/seo/
  * the official documents the facts were taken from.
  *
  * The words are the JSON's. The few lines written here say only what the
- * portal itself is: which series is open, and how to ask the team. The
+ * portal itself is: which series is open, and how to ask the team. Whether
+ * this exam's own series is open is the JSON's word, or the panel's once it
+ * speaks for the public pages: the page then arrives here already reading
+ * "open now" (lib/seo/exam-now.ts). The
  * column beside the text shows no package and no price, so the page needs
  * no database: the packages on sale are the ALP psycho test's, and a card
  * of them beside another exam's page would read as that exam's.
@@ -68,11 +72,14 @@ function hostOf(url: string): string {
 
 /** Where practice for the exam starts, once it is open. */
 function startOf(page: ExamPage): { href: string; label: string } {
-  if (page.slug === CBT2_SLUG && LAUNCH.cbt) return { href: "/cbt", label: "Start CBT-2 practice" };
-  return LAUNCH.signup ? { href: "/signup", label: "Create a free account" } : { href: "/login", label: "Student Login" };
+  const cbt2 = page.slug === CBT2_SLUG;
+  if (cbt2 && LAUNCH.cbt) return { href: "/cbt", label: "Start CBT-2 practice" };
+  // The second-stage CBT's sets have a page of their own on the portal: a new account lands on it.
+  const next = cbt2 ? "?next=/cbt" : "";
+  return LAUNCH.signup ? { href: `/signup${next}`, label: "Create a free account" } : { href: `/login${next}`, label: "Student Login" };
 }
 
-export function ExamPageView({ page }: { page: ExamPage }) {
+export function ExamPageView({ page, statuses = null }: { page: ExamPage; statuses?: PublicStatuses | null }) {
   const ids = sectionIds(page.sections);
   const cbt2 = page.slug === CBT2_SLUG;
   // Open when the page says so, or, for the second-stage CBT, when its practice section is switched on.
@@ -84,7 +91,7 @@ export function ExamPageView({ page }: { page: ExamPage }) {
     <PublicShell>
       <PageHero crumbs={[{ href: "/", label: "Home" }, { label: page.name }]} eyebrow="Exam guide · परीक्षा की जानकारी" title={page.h1} hi={page.hindi || undefined} />
 
-      <ArticleLayout aside={<ExamAside page={page} open={open} start={start} />}>
+      <ArticleLayout aside={<ExamAside page={page} open={open} start={start} statuses={statuses} />}>
         <Intro paragraphs={page.intro} hi={page.introHi || undefined} />
 
         {page.facts.length > 0 && (
@@ -285,8 +292,8 @@ function StatusPill({ open }: { open: boolean }) {
 }
 
 /** The column beside the text: this exam's place on the portal, then the series that is open today. */
-function ExamAside({ page, open, start }: { page: ExamPage; open: boolean; start: { href: string; label: string } }) {
-  const alp = SERIES.find((s) => s.slug === "alp" && s.status === "live");
+function ExamAside({ page, open, start, statuses }: { page: ExamPage; open: boolean; start: { href: string; label: string }; statuses: PublicStatuses | null }) {
+  const alp = seriesNow(statuses).find((s) => s.slug === "alp" && s.status === "live");
   return (
     <aside className="lg:sticky lg:top-24 lg:self-start">
       <div className="space-y-4">
@@ -304,11 +311,11 @@ function ExamAside({ page, open, start }: { page: ExamPage; open: boolean; start
         {alp && (
           <section className="rounded-3xl bg-white p-5 shadow-soft ring-1 ring-brand-line">
             <StatusPill open />
-            <h3 className="mt-2.5 text-[18px] font-extrabold leading-tight text-slate-900">{alp.name} Psycho Test</h3>
+            <h3 className="mt-2.5 text-[18px] font-extrabold leading-tight text-slate-900">{alp.title}</h3>
             <p className="mt-0.5 text-[12.5px] text-slate-500">
               <span lang="hi">{alp.hi}</span> · {alp.exam}
             </p>
-            <p className="mt-2 text-[13.5px] leading-relaxed text-slate-700">{alp.note}</p>
+            <p className="mt-2 text-[13.5px] leading-relaxed text-slate-700">{alp.note.live}</p>
             <Link href={ALP_GUIDE} className={`mt-4 ${BTN_SOLID}`}>
               The ALP psycho test guide
             </Link>

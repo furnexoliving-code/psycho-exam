@@ -176,6 +176,21 @@
    "If you want to be told when the Station Master series opens, message our team on WhatsApp."
   ]
  },
+ "live": {
+  "swap": [
+   [
+    "summaryHi",
+    "इस पोर्टल पर अभी RRB ALP CBAT की पूरी प्रैक्टिस उपलब्ध है और स्टेशन मास्टर की सीरीज़ तैयार हो रही है; वह अभी खुली नहीं है।",
+    "इस पोर्टल पर स्टेशन मास्टर की सीरीज़ अब खुली है; लॉगइन करके उसके टेस्ट देखें।"
+   ]
+  ],
+  "portal": {
+   "h": "Station Master CBAT practice on this portal: open now",
+   "paragraphs": [
+    "The Station Master series is open on the Railway Psycho Test Portal of Kautilya Classes. Sign in to see the tests in it."
+   ]
+  }
+ },
  "faq": [
   {
    "q": "Station Master aptitude test kya hota hai?",

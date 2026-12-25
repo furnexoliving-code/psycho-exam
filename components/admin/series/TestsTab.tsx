@@ -40,6 +40,8 @@ export interface TestsTabData {
   battery: number | null;
   /** The packages that open the section shown. */
   openedBy: { slug: string; name: string; onSale: boolean; seriesSlug: string }[];
+  /** The other sections that hold the same kind of test, where ticked tests can be sent; `series` is blank for this series' own. */
+  sendTo: { id: string; name: string; series: string }[];
 }
 
 const NOUN: Record<TestKind, [string, string]> = { paper: ["paper", "papers"], mock: ["Full Mock", "Full Mocks"], cbt: ["CBT test", "CBT tests"] };
@@ -283,6 +285,7 @@ function SectionCard({ series, section, sections, counts, canEdit, d }: { series
             hidden={{
               series_slug: series.slug,
               series_name: series.name,
+              section: section.id,
               section_name: section.name,
               was: JSON.stringify(Object.fromEntries(d.rows.rows.map((r) => [r.id, [r.title, r.titleHi, r.opens, r.isFree, r.position]]))),
             }}
@@ -313,9 +316,54 @@ function SectionCard({ series, section, sections, counts, canEdit, d }: { series
                   <button type="submit" name="do" value="clear" className={`${btn} ${needsTicks}`} title="Remove the opening day of the ticked tests">
                     Open now
                   </button>
-                  <AskButton value="remove" ask="Take the ticked tests out of this section? The tests themselves, and every result on them, are kept in the Test Bank." className={`${btnDanger} ${needsTicks}`}>
-                    Take out
-                  </AskButton>
+                  {/* Where the ticked tests go: kept together, so the bar breaks before this group and not inside it. */}
+                  <span className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:inline-flex sm:w-auto">
+                    {d.sendTo.length > 0 && (
+                      <span className="flex w-full min-w-0 flex-wrap items-center gap-1 sm:inline-flex sm:w-auto">
+                        {/* Another series' section is named with its series: once chosen, the list shows only that line. */}
+                        <select name="send_to" defaultValue="" aria-label="The section to send the ticked tests to" className={`${fieldInline} w-full min-w-0 sm:w-auto sm:max-w-[20rem]`}>
+                          <option value="">Send to…</option>
+                          {d.sendTo.some((s) => !s.series) && (
+                            <optgroup label="This series">
+                              {d.sendTo
+                                .filter((s) => !s.series)
+                                .map((s) => (
+                                  <option key={s.id} value={s.id}>
+                                    {s.name}
+                                  </option>
+                                ))}
+                            </optgroup>
+                          )}
+                          {d.sendTo.some((s) => s.series) && (
+                            <optgroup label="Other series">
+                              {d.sendTo
+                                .filter((s) => s.series)
+                                .map((s) => (
+                                  <option key={s.id} value={s.id}>
+                                    {s.series} › {s.name}
+                                  </option>
+                                ))}
+                            </optgroup>
+                          )}
+                        </select>
+                        <button type="submit" name="do" value="copy" className={`${btn} ${needsTicks}`} title="Place the ticked tests in that section as well, with their free mark and opening day; within this series with their names too">
+                          Copy
+                        </button>
+                        <AskButton
+                          value="move"
+                          unless="send_to"
+                          ask="Move the ticked tests to the chosen section? They are taken out of this one. The tests themselves, and every result on them, are kept."
+                          className={`${btn} ${needsTicks}`}
+                          title="Place the ticked tests in that section, as Copy does, and take them out of this one"
+                        >
+                          Move
+                        </AskButton>
+                      </span>
+                    )}
+                    <AskButton value="remove" ask="Take the ticked tests out of this section? The tests themselves, and every result on them, are kept in the Test Bank." className={`${btnDanger} ${needsTicks}`}>
+                      Take out
+                    </AskButton>
+                  </span>
                 </>
               ) : undefined
             }

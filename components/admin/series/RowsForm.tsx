@@ -94,8 +94,29 @@ export function RowsForm({
   );
 }
 
-/** A button of a form that asks before it goes. */
-export function AskButton({ name = "do", value, ask, className, children, title }: { name?: string; value: string; ask: string; className?: string; children: React.ReactNode; title?: string }) {
+/**
+ * A button of a form that asks before it goes. With `unless`, the name of
+ * a field the press needs, it does not ask while that field is blank: the
+ * press is then refused with the reason, and a question first would be
+ * about nothing.
+ */
+export function AskButton({
+  name = "do",
+  value,
+  ask,
+  unless,
+  className,
+  children,
+  title,
+}: {
+  name?: string;
+  value: string;
+  ask: string;
+  unless?: string;
+  className?: string;
+  children: React.ReactNode;
+  title?: string;
+}) {
   return (
     <button
       type="submit"
@@ -104,6 +125,8 @@ export function AskButton({ name = "do", value, ask, className, children, title 
       title={title}
       className={className}
       onClick={(e) => {
+        const form = e.currentTarget.form;
+        if (unless && form && !String(new FormData(form).get(unless) ?? "")) return;
         if (!window.confirm(ask)) e.preventDefault();
       }}
     >

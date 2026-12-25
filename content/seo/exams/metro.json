@@ -95,6 +95,26 @@
       "The series open today is for the RRB ALP psycho test (CBAT). It follows RDSO's guideline for Assistant Loco Pilot, so treat it as ALP practice, not as a metro mock."
     ]
   },
+  "live": {
+    "swap": [
+      [
+        "summaryHi",
+        "इस पोर्टल पर मेट्रो की सीरीज़ अभी तैयार हो रही है।",
+        "इस पोर्टल पर मेट्रो की सीरीज़ अब खुली है; लॉगइन करके उसके टेस्ट देखें।"
+      ]
+    ],
+    "faq": {
+      "Does this portal have a metro psycho mock test?": {
+        "a": "The metro series is open on the portal now. Sign in to see the tests in it."
+      }
+    },
+    "portal": {
+      "h": "Metro psycho test series: open now",
+      "paragraphs": [
+        "The psycho test series for metro posts is open on the Railway Psycho Test Portal of Kautilya Classes. Sign in to see the tests in it."
+      ]
+    }
+  },
   "faq": [
     {
       "q": "What is the metro psycho test?",

@@ -184,7 +184,8 @@ function StudentPagesCard({ d }: { d: SeriesListData }) {
           </h2>
           {live ? (
             <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-gray-600">
-              Students see the test series as set here: each live series with its own names, order, opening days and free tests, and a lock that names the package that opens it. A change made here reaches them at once.
+              Students see the test series as set here: each live series with its own names, order, opening days and free tests, and a lock that names the package that opens it. A change made here reaches them at once. The
+              website follows as well: a series that is Live and open to everyone is shown as “Available now” on the home page and on its own page, the others as “Coming soon”.
             </p>
           ) : (
             <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-gray-600">

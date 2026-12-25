@@ -3,6 +3,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { AdminShell } from "@/components/admin/AdminShell";
 import type { NavGroup } from "@/components/admin/AdminNav";
 import { isConfigured, mayOpen, missingConfig, requirePanel, type Section } from "@/lib/auth";
+import { seriesMenu } from "@/lib/series/store";
 
 /**
  * The admin's heavy work (an import of thousands, a package given to every
@@ -78,10 +79,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // a panel role and the second factor. Which SECTION the account may open
   // is checked again by each page, since a request can skip the layout.
   const profile = await requirePanel();
+  // The series named in the top bar: a kept answer, not a question to the database on every page.
+  const series = await seriesMenu();
   const groups: NavGroup[] = NAV.map((g) => ({ title: g.title, items: g.items.filter((item) => mayOpen(profile.role, item.section)).map(({ href, label, icon, also }) => ({ href, label, icon, also })) })).filter((g) => g.items.length > 0);
 
   return (
-    <AdminShell profile={{ name: profile.full_name || ROLE_LABEL[profile.role], role: ROLE_LABEL[profile.role] }} groups={groups} canSearch={mayOpen(profile.role, "students")}>
+    <AdminShell profile={{ name: profile.full_name || ROLE_LABEL[profile.role], role: ROLE_LABEL[profile.role] }} groups={groups} canSearch={mayOpen(profile.role, "students")} series={series} canSeries={mayOpen(profile.role, "admin")}>
       {children}
     </AdminShell>
   );

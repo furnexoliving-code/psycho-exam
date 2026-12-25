@@ -150,7 +150,9 @@ export function PracticeView({ profile, groups, hidden, progress, sat, bestT, la
   // The kinds at the pass mark, today's sittings, and the days to the exam.
   const kindsPassed = allCards.filter((c) => c.series && (bestOf(c.series, bestT) ?? -1) >= stages.pass).length;
   const todayCount = progress.filter((p) => batteries.some((b) => b.id === p.battery)).reduce((n, p) => n + p.today, 0);
-  const examIn = examDate ? daysUntil(examDate, indianDay(now)) : null;
+  // A date that has gone by is not one to count down to: the row then reads as it does with no date set.
+  const examLeft = examDate ? daysUntil(examDate, indianDay(now)) : null;
+  const examIn = examLeft !== null && examLeft >= 0 ? examLeft : null;
 
   return (
     <div className={PAGE}>
@@ -195,7 +197,7 @@ export function PracticeView({ profile, groups, hidden, progress, sat, bestT, la
           <Stat emoji="🔋" value={cleared} of={batteries.length} label={`batteries at ${stages.pass}+`} hindi="बैटरी पास" tone="teal" />
           <Stat emoji="📅" value={todayCount} label="attempts today" hindi="आज दिए" tone="violet" />
           {examIn !== null && examDate && (
-            <Stat emoji="⏰" value={Math.max(0, examIn)} label={examIn > 0 ? `days to exam · ${formatDayMonth(examDate)}` : examIn === 0 ? "exam is today" : "exam day passed"} hindi="परीक्षा में दिन" tone="amber" />
+            <Stat emoji="⏰" value={examIn} label={examIn > 0 ? `days to exam · ${formatDayMonth(examDate)}` : "exam is today"} hindi="परीक्षा में दिन" tone="amber" />
           )}
         </div>
 
