@@ -1,8 +1,10 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "@/components/Link";
 import { RowForm } from "@/components/admin/RowForm";
 import { SaveForm } from "@/components/admin/SaveForm";
+import { useKeptForm } from "@/components/admin/useKeptForm";
 import type { WatchQuestion } from "@/lib/wt/types";
 import {
   deleteQuestion,
@@ -34,17 +36,25 @@ export function QuestionsPanel({
   slug,
   questions,
   generator = "diagram",
+  focusId = "",
 }: {
   slug: string;
   questions: WatchQuestion[];
   /** What "build a set" builds: questions from the diagram, or the Yes or No Test's pairs of numbers. */
   generator?: "diagram" | "yesno" | "find";
+  /** A question to open straight away: the one a student's report or the analysis page pointed at. */
+  focusId?: string;
 }) {
   const yesNo = generator === "yesno";
   const built = generator === "yesno" || generator === "find";
-  const [tab, setTab] = useState<"upload" | "list">("upload");
+  const focused = focusId ? (questions.find((q) => q.id === focusId) ?? null) : null;
+  const [tab, setTab] = useState<"upload" | "list">(focused ? "list" : "upload");
   const [bulk, setBulk] = useState("");
-  const [editing, setEditing] = useState<WatchQuestion | null>(null);
+  const [editing, setEditing] = useState<WatchQuestion | null>(focused);
+  // Brought into view once, in case the browser did not go to it by itself.
+  useEffect(() => {
+    if (focusId) document.getElementById(`q-${focusId}`)?.scrollIntoView({ block: "center" });
+  }, [focusId]);
   const fileInput = useRef<HTMLInputElement | null>(null);
 
   /** What is saved, written in exactly the format the box accepts back. */
@@ -255,9 +265,17 @@ export function QuestionsPanel({
               No questions yet. Upload some.
             </p>
           ) : (
+            <>
+            <p className="mb-2 text-[11.5px] leading-relaxed text-gray-600">
+              Put a right answer right? Attempts already handed in keep the marks they had until you{" "}
+              <Link href={`/admin/papers/${slug}/analysis#remark`} className="font-semibold text-rrb-banner underline">
+                mark them again
+              </Link>
+              .
+            </p>
             <ol className="divide-y divide-gray-200 rounded border border-gray-300">
               {questions.map((q, i) => (
-                <li key={q.id} className="px-3 py-2.5">
+                <li key={q.id} id={`q-${q.id}`} className={`scroll-mt-24 px-3 py-2.5 ${q.id === focusId ? "bg-amber-50 ring-2 ring-inset ring-amber-300" : ""}`}>
                   {editing?.id === q.id ? (
                     <EditQuestionForm onSaved={() => setEditing(null)}>
                       <input type="hidden" name="id" value={q.id} />
@@ -333,12 +351,13 @@ export function QuestionsPanel({
                           </p>
                         )}
                         <p className="mt-0.5 text-[11px] text-gray-500">
-                          Options {q.options.join(" · ")}
-                          <span className="ml-2 font-semibold text-green-700">
+                          Options {q.options.join(" · ")}{" "}
+                          <span className="ml-1 font-semibold text-green-700">
                             Answer: {q.answer}
                           </span>
+                          {q.topic && " "}
                           {q.topic && (
-                            <span className="ml-2 rounded bg-gray-200 px-1.5 py-0.5 text-[10px] text-gray-700">
+                            <span className="ml-1 rounded bg-gray-200 px-1.5 py-0.5 text-[10px] text-gray-700">
                               {q.topic}
                             </span>
                           )}
@@ -368,6 +387,7 @@ export function QuestionsPanel({
                 </li>
               ))}
             </ol>
+            </>
           )}
         </div>
       )}
@@ -410,14 +430,15 @@ function EditQuestionForm({
   children: React.ReactNode;
   onSaved: () => void;
 }) {
-  const [state, formAction, pending] = useActionState(saveQuestion, null);
+  // A refused save keeps what was typed into the fields (see useKeptForm).
+  const { state, pending, form, onSubmit, dispatch } = useKeptForm(saveQuestion);
 
   useEffect(() => {
     if (state?.ok) onSaved();
   }, [state, onSaved]);
 
   return (
-    <form action={formAction} className="space-y-2" data-pending={pending || undefined}>
+    <form ref={form} action={dispatch} onSubmit={onSubmit} className="space-y-2" data-pending={pending || undefined}>
       {children}
       {state && !state.ok && (
         <p role="alert" className="text-[12px] font-semibold text-red-700">

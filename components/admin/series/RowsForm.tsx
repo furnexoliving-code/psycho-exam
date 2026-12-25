@@ -1,7 +1,8 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { SaveState } from "@/lib/admin-result";
+import { useKeptForm } from "@/components/admin/useKeptForm";
 
 type Action = (prev: SaveState | null, formData: FormData) => Promise<SaveState>;
 
@@ -33,9 +34,9 @@ export function RowsForm({
   /** The buttons that work on the ticked rows. */
   bar?: React.ReactNode;
 }) {
-  const [state, dispatch, pending] = useActionState(action, null);
+  // Sent by hand, and cleared only after a press that worked (see useKeptForm).
+  const { state, pending, form, onSubmit, dispatch } = useKeptForm(action);
   const [picked, setPicked] = useState(0);
-  const form = useRef<HTMLFormElement>(null);
 
   // The ticks are counted from the browser's own "change" event, not React's:
   // after the form is cleared below, React still remembers a box as ticked and
@@ -55,26 +56,11 @@ export function RowsForm({
   }, []);
 
   useEffect(() => {
-    if (state?.ok) {
-      form.current?.reset();
-      setPicked(0);
-    }
+    if (state?.ok) setPicked(0);
   }, [state]);
 
   return (
-    <form
-      ref={form}
-      className="group/rows"
-      data-none={picked === 0 ? "" : undefined}
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (pending) return;
-        const data = new FormData(e.currentTarget);
-        const by = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
-        if (by?.name) data.set(by.name, by.value);
-        startTransition(() => dispatch(data));
-      }}
-    >
+    <form ref={form} action={dispatch} onSubmit={onSubmit} className="group/rows" data-none={picked === 0 ? "" : undefined}>
       {/* Enter in a text box saves: without this it would press the first arrow of the first row. */}
       <button type="submit" name="do" value="save" tabIndex={-1} aria-hidden="true" className="sr-only">
         Save
@@ -128,12 +114,13 @@ export function AskButton({ name = "do", value, ask, className, children, title 
 
 /**
  * A small form of one or more buttons, each a `do`: it says what the
- * press did under the buttons, and keeps the page where it stands.
+ * press did under the buttons, and keeps the page where it stands. What
+ * was typed stays after a press that was refused (see useKeptForm).
  */
 export function ActForm({ action, hidden, children, className, quiet = false }: { action: Action; hidden?: Record<string, string>; children: React.ReactNode; className?: string; quiet?: boolean }) {
-  const [state, formAction, pending] = useActionState(action, null);
+  const { state, pending, form, onSubmit, dispatch } = useKeptForm(action);
   return (
-    <form action={formAction} className={className} aria-busy={pending || undefined}>
+    <form ref={form} action={dispatch} onSubmit={onSubmit} className={className} aria-busy={pending || undefined}>
       {Object.entries(hidden ?? {}).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}

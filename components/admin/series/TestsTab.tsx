@@ -240,7 +240,7 @@ function SectionCard({ series, section, sections, counts, canEdit, d }: { series
         <input type="hidden" name="sec" value={section.slug} />
         <input type="search" name="q" defaultValue={d.search} placeholder={`Search these ${many}`} aria-label={`Search these ${many}`} className={`${fieldInline} w-56 max-w-full`} />
         {section.holds === "paper" && (
-          <select name="battery" defaultValue={d.battery ?? ""} aria-label="Test" className={fieldInline}>
+          <select key={d.battery ?? ""} name="battery" defaultValue={d.battery ?? ""} aria-label="Test" className={fieldInline}>
             <option value="">All 5 tests</option>
             {BATTERIES.map((b) => (
               <option key={b.id} value={b.id}>

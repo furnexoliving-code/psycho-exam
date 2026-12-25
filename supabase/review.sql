@@ -14,6 +14,9 @@
 --     this right" under a solution, and the panel's review of a test.
 --  4. Housekeeping: Full Mock sittings left open for more than a day are
 --     closed as abandoned, and one light job says that it ran.
+--  5. Putting a wrong answer right: a paper's or a test's attempts are
+--     marked again a stretch at a time, and the questions students flagged
+--     are counted per question.
 --
 -- The portal works without this file exactly as before: every page asks
 -- whether these functions are there and takes the old way when they are
@@ -696,6 +699,39 @@ as $$
   select count(*)::integer from done;
 $$;
 
+-- A stretch of a paper's attempts, newest first, starting after the one the
+-- last stretch ended on: what marking again walks. Each stretch is found
+-- through the index on (paper_id, submitted_at), so the last stretch of a
+-- paper with very many attempts costs what the first one does. The first
+-- call passes no place.
+create or replace function public.watch_attempts_page(p_paper uuid, p_before timestamptz, p_before_id uuid, p_limit integer default 300)
+returns table (id uuid, marks integer, total integer, attempted integer, responses jsonb, submitted_at timestamptz)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_limit integer := greatest(1, least(coalesce(p_limit, 300), 1000));
+begin
+  if p_before is null or p_before_id is null then
+    return query
+      select a.id, a.marks, a.total, a.attempted, a.responses, a.submitted_at
+        from public.watch_attempts a
+       where a.paper_id = p_paper
+       order by a.submitted_at desc, a.id desc
+       limit v_limit;
+  else
+    return query
+      select a.id, a.marks, a.total, a.attempted, a.responses, a.submitted_at
+        from public.watch_attempts a
+       where a.paper_id = p_paper and (a.submitted_at, a.id) < (p_before, p_before_id)
+       order by a.submitted_at desc, a.id desc
+       limit v_limit;
+  end if;
+end;
+$$;
+
 -- ---------------------------------------------------------------------------
 -- 3. A CBT test's answers, counted per question and option
 --
@@ -1275,6 +1311,36 @@ as $$
      and not exists (select 1 from public.enrollments e where e.user_id = pr.id);
 $$;
 
+/*
+ * The questions students have flagged as wrong and nobody has looked at
+ * yet: one entry per question, as [paper, question, flags, newest flag].
+ * The panel's Reports page and Home are answered from this one short list
+ * instead of reading every open flag.
+ *
+ * Written in plpgsql so that this file also runs on a database where the
+ * reports table was never made: the table is looked for when the function
+ * is called, not when it is created.
+ */
+create or replace function public.report_groups()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  return coalesce((
+    select jsonb_agg(jsonb_build_array(g.paper_id, g.question_id, g.flags, g.latest_at))
+      from (
+        select r.paper_id, r.question_id, count(*) as flags, max(r.created_at) as latest_at
+          from public.question_reports r
+         where r.resolved_at is null
+         group by r.paper_id, r.question_id
+      ) g
+  ), '[]'::jsonb);
+end;
+$$;
+
 -- Only the server (service role) may call any of these through the API.
 revoke all on function public.review_version() from public, anon, authenticated;
 revoke all on function public.watch_marks_enqueue() from public, anon, authenticated;
@@ -1287,6 +1353,7 @@ revoke all on function public.watch_marks_cohorts(boolean) from public, anon, au
 revoke all on function public.watch_cohorts_fast(uuid[]) from public, anon, authenticated;
 revoke all on function public.watch_marks_check(uuid) from public, anon, authenticated;
 revoke all on function public.watch_apply_marks(uuid, jsonb) from public, anon, authenticated;
+revoke all on function public.watch_attempts_page(uuid, timestamptz, uuid, integer) from public, anon, authenticated;
 revoke all on function public.cbt_stats_fold(uuid, integer) from public, anon, authenticated;
 revoke all on function public.cbt_stats_forget() from public, anon, authenticated;
 revoke all on function public.cbt_question_counts(uuid, integer) from public, anon, authenticated;
@@ -1301,6 +1368,7 @@ revoke all on function public.portal_health() from public, anon, authenticated;
 revoke all on function public.admin_day_counts(date) from public, anon, authenticated;
 revoke all on function public.admin_profile_counts(timestamptz, timestamptz, date, date) from public, anon, authenticated;
 revoke all on function public.admin_students_without_package_count() from public, anon, authenticated;
+revoke all on function public.report_groups() from public, anon, authenticated;
 grant execute on function public.review_version() to service_role;
 grant execute on function public.watch_marks_build(uuid, boolean, integer) to service_role;
 grant execute on function public.watch_marks_fold(uuid) to service_role;
@@ -1309,6 +1377,7 @@ grant execute on function public.watch_marks_cohorts(boolean) to service_role;
 grant execute on function public.watch_cohorts_fast(uuid[]) to service_role;
 grant execute on function public.watch_marks_check(uuid) to service_role;
 grant execute on function public.watch_apply_marks(uuid, jsonb) to service_role;
+grant execute on function public.watch_attempts_page(uuid, timestamptz, uuid, integer) to service_role;
 grant execute on function public.cbt_stats_fold(uuid, integer) to service_role;
 grant execute on function public.cbt_question_counts(uuid, integer) to service_role;
 grant execute on function public.cbt_stats_reset(uuid) to service_role;
@@ -1322,6 +1391,7 @@ grant execute on function public.portal_health() to service_role;
 grant execute on function public.admin_day_counts(date) to service_role;
 grant execute on function public.admin_profile_counts(timestamptz, timestamptz, date, date) to service_role;
 grant execute on function public.admin_students_without_package_count() to service_role;
+grant execute on function public.report_groups() to service_role;
 
 -- The light job, every ten minutes. Scheduling by the same name again
 -- replaces the job. On a database without pg_cron nothing is scheduled

@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
 import type { SaveState } from "@/lib/admin-result";
+import { useKeptForm } from "./useKeptForm";
 
 type Action = (prev: SaveState | null, formData: FormData) => Promise<SaveState>;
 
@@ -12,6 +12,9 @@ type Action = (prev: SaveState | null, formData: FormData) => Promise<SaveState>
  * admin keeps their scroll position and the field they were looking at. The
  * button reports its own progress, because a save with no navigation and no
  * feedback looks exactly like a save that did nothing.
+ *
+ * A save that was refused keeps everything that was typed and chosen: only
+ * the wrong field needs putting right (see useKeptForm).
  */
 export function SaveForm({
   action,
@@ -29,10 +32,10 @@ export function SaveForm({
   /** Extra controls to sit beside the button. */
   footer?: React.ReactNode;
 }) {
-  const [state, formAction, pending] = useActionState(action, null);
+  const { state, pending, form, onSubmit, dispatch } = useKeptForm(action);
 
   return (
-    <form action={formAction} className={className}>
+    <form ref={form} action={dispatch} onSubmit={onSubmit} className={className}>
       {children}
 
       <div className="mt-4 flex flex-wrap items-center gap-3">

@@ -6,7 +6,8 @@ import { requireEditor } from "@/lib/auth";
 import { logAction } from "@/lib/audit";
 import { isId, loadTestDetails } from "@/lib/cbt/admin-store";
 import { cbtChanged } from "@/lib/cbt/cache";
-import { countWaiting, remarkSome, resetCounts, type RemarkStep } from "@/lib/cbt/review";
+import type { RemarkReply } from "@/components/admin/RemarkBox";
+import { countWaiting, remarkSome, resetCounts } from "@/lib/cbt/review";
 
 /**
  * What the review page of a CBT test can do: count what waits, start the
@@ -58,8 +59,6 @@ export async function reviewAction(_prev: SaveState | null, formData: FormData):
   });
 }
 
-export type RemarkReply = { ok: true; step: RemarkStep } | { ok: false; message: string };
-
 /**
  * One step of marking a test's attempts again. The page calls it again
  * and again, each time from where the last step stopped, until a step
@@ -69,12 +68,12 @@ export type RemarkReply = { ok: true; step: RemarkStep } | { ok: false; message:
  * `changedBefore` is what the steps before this one changed, for the one
  * line the log gets when the work is done.
  */
-export async function remarkStepAction(input: { testId: string; version: number; after: string | null; apply: boolean; changedBefore: number }): Promise<RemarkReply> {
+export async function remarkStepAction(forTest: string, forVersion: number, input: { after: string | null; apply: boolean; changedBefore: number }): Promise<RemarkReply> {
   try {
     await requireEditor(BACK);
-    const testId = String(input?.testId ?? "");
+    const testId = String(forTest ?? "");
     const after = input?.after === null || input?.after === undefined ? null : String(input.after);
-    const version = Number(input?.version);
+    const version = Number(forVersion);
     if (!isId(testId) || !Number.isInteger(version) || (after !== null && !isId(after))) throw new Error("This page is out of date. Reload it and try again.");
     const apply = input?.apply === true;
 

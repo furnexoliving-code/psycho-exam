@@ -89,7 +89,7 @@ export function BankView({ d }: { d: BankData }) {
           {d.show !== "all" && <input type="hidden" name="show" value={d.show} />}
           <input type="search" name="q" defaultValue={d.search} placeholder="Search by name" aria-label="Search by name" className={`${fieldInline} w-56 max-w-full`} />
           {d.kind === "paper" && (
-            <select name="battery" defaultValue={d.battery ?? ""} aria-label="Test" className={fieldInline}>
+            <select key={d.battery ?? ""} name="battery" defaultValue={d.battery ?? ""} aria-label="Test" className={fieldInline}>
               <option value="">All 5 tests</option>
               {BATTERIES.map((b) => (
                 <option key={b.id} value={b.id}>

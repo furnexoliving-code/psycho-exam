@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "@/components/Link";
 import { RowForm } from "@/components/admin/RowForm";
 import { SaveForm } from "@/components/admin/SaveForm";
 import { PendingButton } from "@/components/admin/PendingButton";
@@ -57,12 +58,19 @@ export function FigureQuestionsPanel({
   slug,
   questions,
   category = "figure",
+  focusId = "",
 }: {
   slug: string;
   questions: WatchQuestion[];
   /** Which test the paper is: sets the options offered by default. */
   category?: string;
+  /** A question to show straight away: the one a student's report or the analysis page pointed at. */
+  focusId?: string;
 }) {
+  // Brought into view once, in case the browser did not go to it by itself.
+  useEffect(() => {
+    if (focusId) document.getElementById(`q-${focusId}`)?.scrollIntoView({ block: "center" });
+  }, [focusId]);
   const [run, setRun] = useState<Run | null>(null);
   const [choice, setChoice] = useState(choiceKey(defaultOptionsFor(category)));
   const [optionStyle, optionCount] = (() => {
@@ -418,11 +426,20 @@ export function FigureQuestionsPanel({
           No questions yet. Choose the pictures above.
         </p>
       ) : (
-        <ol className="mt-4 divide-y divide-gray-200 rounded border border-gray-300">
-          {questions.map((q, i) => (
-            <FigureRow key={q.id} slug={slug} question={q} index={i} />
-          ))}
-        </ol>
+        <>
+          <p className="mt-4 text-[11.5px] leading-relaxed text-gray-600">
+            Put a right answer right? Attempts already handed in keep the marks they had until you{" "}
+            <Link href={`/admin/papers/${slug}/analysis#remark`} className="font-semibold text-rrb-banner underline">
+              mark them again
+            </Link>
+            .
+          </p>
+          <ol className="mt-2 divide-y divide-gray-200 rounded border border-gray-300">
+            {questions.map((q, i) => (
+              <FigureRow key={q.id} slug={slug} question={q} index={i} focused={q.id === focusId} />
+            ))}
+          </ol>
+        </>
       )}
     </section>
   );
@@ -432,10 +449,13 @@ function FigureRow({
   slug,
   question: q,
   index,
+  focused = false,
 }: {
   slug: string;
   question: WatchQuestion;
   index: number;
+  /** The question a student's report or the analysis page pointed at. */
+  focused?: boolean;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -465,7 +485,7 @@ function FigureRow({
   };
 
   return (
-    <li className={`px-3 py-3 ${unanswered ? "bg-red-50" : ""}`}>
+    <li id={`q-${q.id}`} className={`scroll-mt-24 px-3 py-3 ${focused ? "bg-amber-50 ring-2 ring-inset ring-amber-300" : unanswered ? "bg-red-50" : ""}`}>
       <div className="flex flex-wrap items-start gap-4">
         <span className="w-[42px] shrink-0 text-[12px] font-semibold text-gray-700">Q. {index + 1}</span>
 

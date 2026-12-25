@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
 import type { SaveState } from "@/lib/admin-result";
+import { useKeptForm } from "./useKeptForm";
 
 type Action = (prev: SaveState | null, formData: FormData) => Promise<SaveState>;
 
@@ -21,10 +21,10 @@ export function RowForm({
   children: React.ReactNode;
   className?: string;
 }) {
-  const [state, formAction, pending] = useActionState(action, null);
+  const { state, pending, form, onSubmit, dispatch } = useKeptForm(action);
 
   return (
-    <form action={formAction} className={className} data-pending={pending || undefined}>
+    <form ref={form} action={dispatch} onSubmit={onSubmit} className={className} data-pending={pending || undefined}>
       {children}
       {state && (
         <span

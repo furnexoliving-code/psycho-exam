@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { btn, btnPrimary } from "@/components/admin/series/ui";
-import { remarkStepAction } from "@/app/admin/(panel)/cbt/[id]/review/actions";
 
 /**
  * Marking a test's attempts again, in two presses: the first looks at
@@ -11,7 +10,37 @@ import { remarkStepAction } from "@/app/admin/(panel)/cbt/[id]/review/actions";
  * writes it. Both walk the attempts a stretch at a time, so a test with
  * very many attempts shows how far the work has got and no step runs out
  * of time.
+ *
+ * The page hands over the step to call (a server action, with the test
+ * it is for already fixed on the server): a CBT test and a practice paper
+ * are marked by different rules, and walked the same way.
  */
+
+/** The sentence for a check that found nothing to change. */
+function nothingToDo(seen: number, skipped: number): string {
+  const can = seen - skipped;
+  if (can <= 0) return "no attempt here can be marked again.";
+  const who = skipped > 0 ? `the ${n(can)} attempt${can === 1 ? "" : "s"} that can be marked again` : can === 1 ? "the one attempt" : `all ${n(can)} attempts`;
+  return `${who} already ${can === 1 ? "has" : "have"} the marks this key gives.`;
+}
+
+/** What one step did, and where the next one starts. */
+export interface RemarkStepResult {
+  after: string | null;
+  seen: number;
+  changed: number;
+  up: number;
+  down: number;
+  /** Attempts whose score stays and whose counts of right and wrong change. */
+  level?: number;
+  /** Attempts that cannot be marked again and keep the marks they had. */
+  skipped?: number;
+  done: boolean;
+}
+
+export type RemarkReply = { ok: true; step: RemarkStepResult } | { ok: false; message: string };
+
+export type RemarkStepCall = (input: { after: string | null; apply: boolean; changedBefore: number }) => Promise<RemarkReply>;
 
 type Phase = "idle" | "checking" | "checked" | "applying" | "applied" | "failed";
 
@@ -21,15 +50,30 @@ interface Totals {
   up: number;
   down: number;
   level: number;
+  skipped: number;
 }
 
-const NONE: Totals = { seen: 0, changed: 0, up: 0, down: 0, level: 0 };
+const NONE: Totals = { seen: 0, changed: 0, up: 0, down: 0, level: 0, skipped: 0 };
 
 function n(value: number): string {
   return value.toLocaleString("en-IN");
 }
 
-export function RemarkBox({ testId, version, finished }: { testId: string; version: number; finished: number }) {
+export function RemarkBox({
+  step,
+  finished,
+  byWhat,
+  skippedNote = "",
+}: {
+  /** One step of the walk. */
+  step: RemarkStepCall;
+  /** How many attempts there are to walk, for the progress line. */
+  finished: number;
+  /** What the attempts are marked by, as the question before writing says it: "the key students have now (version 2)". */
+  byWhat: string;
+  /** Why some attempts are left as they are, said after their number. */
+  skippedNote?: string;
+}) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("idle");
   const [totals, setTotals] = useState<Totals>(NONE);
@@ -51,7 +95,7 @@ export function RemarkBox({ testId, version, finished }: { testId: string; versi
     let after: string | null = null;
     try {
       for (;;) {
-        const reply = await remarkStepAction({ testId, version, after, apply, changedBefore: sum.changed });
+        const reply = await step({ after, apply, changedBefore: sum.changed });
         if (!here.current) return;
         if (!reply.ok) {
           setFault(reply.message);
@@ -62,7 +106,8 @@ export function RemarkBox({ testId, version, finished }: { testId: string; versi
         sum.changed += reply.step.changed;
         sum.up += reply.step.up;
         sum.down += reply.step.down;
-        sum.level += reply.step.level;
+        sum.level += reply.step.level ?? 0;
+        sum.skipped += reply.step.skipped ?? 0;
         setTotals({ ...sum });
         after = reply.step.after;
         if (reply.step.done) break;
@@ -93,7 +138,7 @@ export function RemarkBox({ testId, version, finished }: { testId: string; versi
             type="button"
             disabled={busy}
             onClick={() => {
-              const ask = `Mark ${n(totals.changed)} attempt${totals.changed === 1 ? "" : "s"} again?\n\nTheir marks are worked out afresh from the answers the students gave, by the key students have now (version ${version}). ${how ? `${how[0].toUpperCase()}${how.slice(1)}. ` : ""}Ranks follow the new marks at once.`;
+              const ask = `Mark ${n(totals.changed)} attempt${totals.changed === 1 ? "" : "s"} again?\n\nTheir marks are worked out afresh from the answers the students gave, by ${byWhat}. ${how ? `${how[0].toUpperCase()}${how.slice(1)}. ` : ""}Ranks follow the new marks at once.`;
               if (window.confirm(ask)) void walk(true);
             }}
             className={btnPrimary}
@@ -112,15 +157,21 @@ export function RemarkBox({ testId, version, finished }: { testId: string; versi
         )}
         {phase === "checked" &&
           (totals.changed === 0 ? (
-            <p className="font-semibold text-green-700">✓ Nothing to mark again: all {n(totals.seen)} attempts already have the marks this key gives.</p>
+            <p className="font-semibold text-green-700">✓ Nothing to mark again: {nothingToDo(totals.seen, totals.skipped)}</p>
           ) : (
             <p className="font-semibold text-amber-900">
               {n(totals.changed)} of {n(totals.seen)} attempts would change{how ? `: ${how}` : ""}. Nothing has been written yet.
             </p>
           ))}
+        {(phase === "checked" || phase === "applied") && totals.skipped > 0 && (
+          <p className="mt-1 text-[12.5px] text-gray-600">
+            {n(totals.skipped)} attempt{totals.skipped === 1 ? " is" : "s are"} left as {totals.skipped === 1 ? "it is" : "they are"}
+            {skippedNote ? `: ${skippedNote}` : "."}
+          </p>
+        )}
         {phase === "applied" && (
           <p role="status" className="font-semibold text-green-700">
-            ✓ {n(totals.changed)} attempt{totals.changed === 1 ? "" : "s"} marked again{how ? ` (${how.replace(/ go /g, " went ").replace(" keep ", " kept ")})` : ""}. Ranks and percentiles follow the new marks from now.
+            ✓ {n(totals.changed)} attempt{totals.changed === 1 ? "" : "s"} marked again{how ? ` (${how.replace(/ go /g, " went ").replace(" keep ", " kept ")})` : ""}. Ranks follow the new marks from now.
           </p>
         )}
         {phase === "failed" && (

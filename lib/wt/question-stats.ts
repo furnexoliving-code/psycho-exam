@@ -16,6 +16,25 @@ export interface QuestionStat {
   skipped: number;
   /** The wrong option chosen most often, and how often — the telling mistake. */
   topWrong: { option: OptionValue; count: number } | null;
+  /**
+   * Set when the answer is worth a second look: one wrong option was chosen
+   * clearly more often than the right one, by enough students to mean
+   * something. The key may be wrong, or the question misleading.
+   */
+  doubt: boolean;
+}
+
+/** Fewer answers than this say nothing about a key. */
+export const DOUBT_MIN_ANSWERS = 20;
+
+/**
+ * Whether a question's answer is worth a second look: of at least twenty
+ * students who answered, a wrong option leads the right one by a tenth of
+ * them (and never by fewer than three), so a question merely split down
+ * the middle is not flagged.
+ */
+export function isDoubtful(attempted: number, correct: number, topWrong: number): boolean {
+  return attempted >= DOUBT_MIN_ANSWERS && topWrong - correct >= Math.max(3, attempted / 10);
 }
 
 /**
@@ -57,6 +76,7 @@ export function questionStats(
         accuracy: attempted === 0 ? 0 : (correct / attempted) * 100,
         skipped: responses.length - attempted,
         topWrong,
+        doubt: isDoubtful(attempted, correct, topWrong?.count ?? 0),
       };
     })
     // Weakest first: the point of the page is what to reteach. Questions

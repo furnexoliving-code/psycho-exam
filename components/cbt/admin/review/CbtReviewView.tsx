@@ -1,4 +1,5 @@
 import Link from "@/components/Link";
+import { RemarkBox } from "@/components/admin/RemarkBox";
 import { ActForm, AskButton } from "@/components/admin/series/RowsForm";
 import { btn, card, Chip, Crumbs } from "@/components/admin/series/ui";
 import { RichText } from "@/components/cbt/RichText";
@@ -8,8 +9,7 @@ import { OPTION_LETTERS, RANK_MIN } from "@/lib/cbt/rules";
 import { pick, sectionName } from "@/lib/cbt/score";
 import type { CbtTest } from "@/lib/cbt/types";
 import { REVIEW_SETUP } from "@/lib/wt/counters";
-import { reviewAction } from "@/app/admin/(panel)/cbt/[id]/review/actions";
-import { RemarkBox } from "./RemarkBox";
+import { remarkStepAction, reviewAction } from "@/app/admin/(panel)/cbt/[id]/review/actions";
 import { Bar, ReviewQuestions, Shares } from "./ReviewQuestions";
 
 /**
@@ -240,7 +240,7 @@ export function CbtReviewView({ data }: { data: CbtReviewData }) {
         )}
         <div className="mt-3">
           {/* A fresh box for each published version: what an older check found says nothing of the new key. */}
-          <RemarkBox key={test.version} testId={test.id} version={test.version} finished={summary.finished} />
+          <RemarkBox key={test.version} step={remarkStepAction.bind(null, test.id, test.version)} finished={summary.finished} byWhat={`the key students have now (version ${test.version})`} />
         </div>
       </section>
 

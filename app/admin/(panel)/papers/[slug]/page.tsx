@@ -31,14 +31,16 @@ export default async function EditWatchPaper({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ error?: string; saved?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string; q?: string }>;
 }) {
   const { slug } = await params;
   // On the page itself, not only in the layout, which a request can skip.
   // An editor writes the paper; only the admin sees its results or deletes it.
   const who = await requireEditor(`/admin/papers/${slug}`);
   const isAdmin = who.role === "admin";
-  const { error: noticeError, saved: noticeSaved } = await searchParams;
+  const { error: noticeError, saved: noticeSaved, q: asked } = await searchParams;
+  // A question to open straight away (a link from a student's report or from the analysis page). Only an id of this paper counts.
+  const focusId = typeof asked === "string" ? asked : "";
   const paper = await loadPaperForAdmin(slug);
   if (!paper) notFound();
 
@@ -83,21 +85,20 @@ export default async function EditWatchPaper({
           Preview the exam ↗
         </Link>
         {isAdmin && (
-          <>
-            <Link
-              href={`/admin/papers/${slug}/results`}
-              className="rounded border border-gray-400 bg-white px-3 py-1.5 text-[12px] font-semibold text-gray-800 hover:bg-gray-100"
-            >
-              Results{typeof attemptCount === "number" ? ` (${attemptCount})` : ""}
-            </Link>
-            <Link
-              href={`/admin/papers/${slug}/analysis`}
-              className="rounded border border-gray-400 bg-white px-3 py-1.5 text-[12px] font-semibold text-gray-800 hover:bg-gray-100"
-            >
-              Question analysis
-            </Link>
-          </>
+          <Link
+            href={`/admin/papers/${slug}/results`}
+            className="rounded border border-gray-400 bg-white px-3 py-1.5 text-[12px] font-semibold text-gray-800 hover:bg-gray-100"
+          >
+            Results{typeof attemptCount === "number" ? ` (${attemptCount})` : ""}
+          </Link>
         )}
+        {/* How each question went, with no student's name in it: an editor's to read as well, and where attempts are marked again. */}
+        <Link
+          href={`/admin/papers/${slug}/analysis`}
+          className="rounded border border-gray-400 bg-white px-3 py-1.5 text-[12px] font-semibold text-gray-800 hover:bg-gray-100"
+        >
+          Question analysis
+        </Link>
       </div>
 
       <AdminNotice error={noticeError} saved={noticeSaved} />
@@ -707,11 +708,11 @@ export default async function EditWatchPaper({
       )}
 
       {isBuilt(paper.category) ? (
-        <QuestionsPanel slug={slug} questions={paper.questions} generator={paper.category === "yesno" ? "yesno" : "find"} />
+        <QuestionsPanel slug={slug} questions={paper.questions} generator={paper.category === "yesno" ? "yesno" : "find"} focusId={focusId} />
       ) : figure ? (
-        <FigureQuestionsPanel slug={slug} questions={paper.questions} category={paper.category} />
+        <FigureQuestionsPanel slug={slug} questions={paper.questions} category={paper.category} focusId={focusId} />
       ) : (
-        <QuestionsPanel slug={slug} questions={paper.questions} />
+        <QuestionsPanel slug={slug} questions={paper.questions} focusId={focusId} />
       )}
 
       {/* ------------------------------- Copy -------------------------------- */}
