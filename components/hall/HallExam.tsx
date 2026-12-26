@@ -5,13 +5,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmBox } from "@/components/wt/ConfirmBox";
 import { useExamChrome } from "@/components/wt/ExamChrome";
 import { groupLabel, otherKind, otherTest } from "@/lib/exam/others";
+import { memoryAt, memoryPartsShown, memoryTimes } from "@/lib/hall/memory";
 import type { HallPaper, HallQuestion } from "@/lib/hall/paper";
 import { shapeModule } from "@/lib/hall/shapes";
 import { REACHED_KEY, groupOf } from "@/lib/hall/types";
 import { useAttempt } from "@/lib/wt/state";
 import type { OptionValue } from "@/lib/wt/types";
 import { HallFrame, HallWaiting } from "./HallFrame";
+import { HallMemoryScreen } from "./HallMemory";
 import { paletteCounts } from "./HallPalette";
+import { studyPicture } from "./shapes/MemoryReference";
 
 /** How often the answer sheet goes up to the server while the questions are open. ALP's own number. */
 const SAVE_EVERY_MS = 60000;
@@ -94,8 +97,22 @@ export function HallExam({
   // lands on the same map and the server's copy knows how far the
   // candidate came.
   const reached = state.answers[REACHED_KEY];
-  const page = pageAt(ends, typeof reached === "number" ? reached : 0);
+
+  // The Memory Test: the clock, not a button, says which part is open and
+  // which of its screens (the map to memorise, the questions, the interval
+  // before the next part). It follows from the seconds of the test that
+  // have gone by, so a reload lands on the same screen.
+  const isMemory = kind?.shape === "memory";
+  const times = useMemo(() => memoryTimes(paper.kindSettings), [paper.kindSettings]);
+  const totalSec = paper.timeLimitMin * 60;
+  // A preview may walk on without waiting: the seconds it has skipped.
+  const [skippedSec, setSkippedSec] = useState(0);
+  const moment = isMemory ? memoryAt(times, pages.length, totalSec, totalSec - state.remainingSec + skippedSec) : null;
+
+  const page = moment ? moment.part : pageAt(ends, typeof reached === "number" ? reached : 0);
   const lastPage = page >= pages.length - 1;
+  // How many questions the candidate has been shown: in the Memory Test, those of the parts whose questions have opened.
+  const memoryShown = moment ? (ends[memoryPartsShown(moment) - 1] ?? 0) : 0;
 
   const finish = useCallback(() => {
     dispatch({ type: "submit" });
@@ -190,19 +207,29 @@ export function HallExam({
   // travels in the same sheet. The counts on screen never read it as an
   // answer: they are worked out from the paper's questions.
   useEffect(() => {
-    if (!testing || typeof reached === "number") return;
+    if (!testing || isMemory || typeof reached === "number") return;
     dispatch({ type: "answer", questionId: REACHED_KEY, value: ends[0] ?? 0 });
-  }, [testing, reached, ends, dispatch]);
+  }, [testing, isMemory, reached, ends, dispatch]);
+
+  // The Memory Test writes the same entry as its clock opens the questions
+  // of each part: none while the first map is being memorised.
+  useEffect(() => {
+    if (!testing || !isMemory) return;
+    if (typeof reached === "number" && reached >= memoryShown) return;
+    dispatch({ type: "answer", questionId: REACHED_KEY, value: memoryShown });
+  }, [testing, isMemory, reached, memoryShown, dispatch]);
 
   // A new map on screen: the sheet goes up at once, with the mark of how
   // far the candidate has come. (Declared after the sender's effect, so the
   // sender is in place when this runs.)
   const pageSent = useRef<number | null>(null);
+  // In the Memory Test every screen the clock opens counts: the answers of a part go up the moment its questions close.
+  const screenNow = moment ? moment.part * 3 + (moment.phase === "study" ? 0 : moment.phase === "answer" ? 1 : 2) : page;
   useEffect(() => {
     if (!testing) return;
-    if (pageSent.current !== null && page > pageSent.current) sendRef.current(false);
-    pageSent.current = page;
-  }, [testing, page]);
+    if (pageSent.current !== null && screenNow > pageSent.current) sendRef.current(false);
+    pageSent.current = screenNow;
+  }, [testing, screenNow]);
 
   const pick = useCallback(
     (question: HallQuestion, value: OptionValue | null) => {
@@ -225,7 +252,7 @@ export function HallExam({
     setSaved(true);
     if (savedTimer.current !== null) window.clearTimeout(savedTimer.current);
     savedTimer.current = window.setTimeout(() => setSaved(false), SAVED_SHOWN_MS);
-    if (paging === "group" && !lastPage) {
+    if (paging === "group" && !lastPage && !isMemory) {
       // Save & Next: the next map opens and there is no way back to this
       // one. The effect above sends the sheet once the new mark is in it.
       dispatch({ type: "answer", questionId: REACHED_KEY, value: ends[page + 1] });
@@ -244,9 +271,16 @@ export function HallExam({
           Skip this wait
         </button>
       ) : (
-        <button type="button" data-allow-mouse="true" disabled={!testing} onClick={finish} className="underline">
-          End the test now
-        </button>
+        <>
+          {moment && !(moment.phase === "answer" && lastPage) && (
+            <button type="button" data-allow-mouse="true" disabled={!testing} onClick={() => setSkippedSec((was) => was + moment.leftSec)} className="underline">
+              Skip this screen
+            </button>
+          )}
+          <button type="button" data-allow-mouse="true" disabled={!testing} onClick={finish} className="underline">
+            End the test now
+          </button>
+        </>
       )}
       <button type="button" data-allow-mouse="true" onClick={preview.onRestart} className="underline">
         Run it again
@@ -286,6 +320,24 @@ export function HallExam({
     );
   }
 
+  // The Memory Test, while no question is on screen: the map to memorise, or the interval before the next part.
+  if (moment && moment.phase !== "answer") {
+    const part = moment.phase === "study" ? moment.part : moment.part + 1;
+    return (
+      <HallMemoryScreen
+        paper={paper}
+        top={top}
+        candidateName={candidateName}
+        photoUrl={photoUrl}
+        remainingSec={moment.leftSec}
+        part={part + 1}
+        parts={pages.length}
+        picture={moment.phase === "study" ? studyPicture(paper, groupOf(pages[moment.part]?.[0]?.stimulus) ?? undefined) : null}
+        screen={moment.phase}
+      />
+    );
+  }
+
   return (
     <>
       <HallFrame
@@ -293,13 +345,14 @@ export function HallExam({
         top={top}
         candidateName={candidateName}
         photoUrl={photoUrl}
-        remainingSec={state.remainingSec}
+        // A part of the Memory Test has a clock of its own; the last one ends with the paper's.
+        remainingSec={moment && !lastPage ? moment.leftSec : state.remainingSec}
         questions={pages[page] ?? []}
         firstNumber={(page > 0 ? ends[page - 1] : 0) + 1}
         answers={state.answers}
         onPick={pick}
         counts={paletteCounts(paper.questions, state.answers, paging === "group" ? ends[page] : undefined)}
-        saveLabel={paging === "group" ? "Save & Next" : "Save"}
+        saveLabel={paging === "group" && !isMemory ? "Save & Next" : "Save"}
         onSave={save}
         saved={saved}
         submitLive={maySubmit && testing}

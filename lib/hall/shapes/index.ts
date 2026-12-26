@@ -18,13 +18,14 @@ import type { HallShape } from "../../exam/types";
 import type { KindSettings, ParsedQuestion, ShapeModule, StoredQuestion } from "../types";
 import { digits, digitsSummary } from "./digits";
 import { checkGrids, dots } from "./dots";
+import { checkParts, memory } from "./memory";
 import { NO_TABLE, ordering, orderingSummary } from "./ordering";
 import { checkMaps, route } from "./route";
 import { statement } from "./statement";
 import { NO_ANSWER, strip } from "./strip";
 import { yesno } from "./yesno";
 
-const MODULES: Record<HallShape, ShapeModule> = { strip, digits, route, ordering, statement, dots, yesno };
+const MODULES: Record<HallShape, ShapeModule> = { strip, digits, route, ordering, statement, dots, yesno, memory };
 
 /** The rules of one shape of question. */
 export function shapeModule(shape: HallShape): ShapeModule {
@@ -56,6 +57,8 @@ export function checkQuestions(shape: HallShape, questions: readonly StoredQuest
   if (tableMissing) out.unshift(NO_TABLE);
   if (shape === "route") out.push(...checkMaps(questions));
   if (shape === "dots") out.push(...checkGrids(questions));
+  // The name of a station is in the question's prompt: a caller that hands it over also hears of a station asked twice.
+  if (shape === "memory") out.push(...checkParts(questions));
   return out;
 }
 
@@ -102,7 +105,8 @@ export function readLines(shape: HallShape, text: string, settings: KindSettings
 
 export { digitsNotes, digitsSummary } from "./digits";
 export { DOT_CHOICES, DOT_SIZES, checkGrids, dotsPrompt, gridHeader, gridNotes, gridsText } from "./dots";
+export { MEMORY_LETTERS, MEMORY_LETTERS_MAX, MEMORY_LETTERS_MIN, checkParts, memoryLetters, opensPart, partHeader, partNotes, partsText } from "./memory";
 export { NO_TABLE, orderingSummary, runBoxes } from "./ordering";
 export { ROUTE_HOUSES, checkMaps, mapHeader, routesText } from "./route";
 export { YES_NO } from "./yesno";
-export { NO_ANSWER, STRIP_CHOICES, isPictureAddress, pictureProblem, readKey, stripLine } from "./strip";
+export { NO_ANSWER, STRIP_CHOICES, isPictureAddress, pictureProblem, readKey, stripHasLetters, stripLine, stripRange } from "./strip";

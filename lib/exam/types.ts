@@ -16,13 +16,15 @@ export type Engine = "directions" | "figure" | "hall";
 /**
  * The builds of a hall question. One module of rules and one drawing per shape.
  * "dots" (a grid of dot groups with a count asked of it) and "yesno" (a
- * statement answered Y or N) are Section Controller's two own.
+ * statement answered Y or N) are Section Controller's two own. "memory" (a
+ * map to memorise, then the same map lettered and the stations asked) is
+ * Metro's, built as ALP's Railway Track Route Test is.
  */
-export type HallShape = "strip" | "digits" | "route" | "ordering" | "statement" | "dots" | "yesno";
+export type HallShape = "strip" | "digits" | "route" | "ordering" | "statement" | "dots" | "yesno" | "memory";
 
 /** One test of an exam other than ALP. */
 export interface ExamTest {
-  /** Unique over every exam and never 1 to 5 (those are ALP's batteries). asm: 101 to 105, section-controller: 201 to 205. */
+  /** Unique over every exam and never 1 to 5 (those are ALP's batteries). asm: 101 to 105, section-controller: 201 to 205, train-operator: 301 to 305. */
   key: number;
   /** Its place in the hall: 1 for Test 1. */
   order: number;
@@ -43,11 +45,18 @@ export interface ExamKind {
   hindi: string;
   engine: "hall";
   shape: HallShape;
+  /**
+   * A picture test (shape "strip") whose figures carry letters instead of
+   * numbers, and how many of them a new question starts with: Metro's
+   * Power of Observation Test prints six figures A to F. Left out: the
+   * numbers 1 to 5, as in every Intelligence Test.
+   */
+  strip?: { letters: boolean; choices: number };
   /** What the "New paper" form is pre-filled with. Both are settings of the paper afterwards. */
   starts: { instructionMin: number; testMin: number };
 }
 
-/** The three wordings of the portal's banner that name the exam. */
+/** The wordings of the portal's banner that name the exam. */
 export interface ExamBanner {
   /** The small tag beside the portal's name. */
   tag: string;
@@ -55,6 +64,11 @@ export interface ExamBanner {
   strip: string;
   /** The middle line of the masthead. No notification number unless the owner gives one. */
   notice: string;
+  /**
+   * The line above the tag. Left out, it is the railway screens' own ("AS PER RDSO PATTERN"). An exam that is not
+   * the railways' gives its own here: the portal does not say of it what is only true of the railways' tests.
+   */
+  badge?: string;
 }
 
 export interface ExamSpec {

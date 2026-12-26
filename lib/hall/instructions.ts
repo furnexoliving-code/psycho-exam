@@ -1,6 +1,6 @@
 /**
  * The words a paper of an exam other than ALP starts with (Station Master,
- * Section Controller): the instruction text of each of its tests, and the
+ * Section Controller, Metro): the instruction text of each of its tests, and the
  * general instructions of the exam.
  *
  * The text is the hall's own, word for word and in the hall's own order. A
@@ -41,8 +41,9 @@
  *
  *     {questions}  the number of questions of the paper
  *     {minutes}    the minutes of the test
- *     {maps}       Test 3: the number of maps
+ *     {maps}       Test 3: the number of maps (Memory Test: of parts)
  *     {perMap}     Test 3: the questions on each map
+ *     {studyMin} {answerMin} {gapMin}   Memory Test: the minutes of a Memory Screen, of a Test Screen, of the interval
  *
  * The screen itself prints the title of the test, the number of questions
  * and the time limit above the text, from the paper. They are not repeated
@@ -390,7 +391,137 @@ const PERSONALITY_YN: readonly InstructionBlock[] = [
 ];
 
 /**
- * The starting text by the id of the kind (lib/exam/asm.ts, lib/exam/sc.ts).
+ * Metro, Test 1, the Memory Test, in the words of the sample test. The
+ * sample names its own numbers (two parts, three stations, one minute a
+ * screen); here the parts and the minutes are the paper's own. The two
+ * example maps are pictures, so each is a place for a picture the owner
+ * uploads; the sentence under them gives the answers of the sample's own
+ * example and is the owner's to change with his pictures.
+ */
+const METRO_MEMORY: readonly InstructionBlock[] = [
+  WILL_VARY,
+  one("# Test instructions"),
+  one(
+    "This is a test of memory. This test is in {maps} parts. In each part there is a Memory Screen and a Test Screen. On Memory Screen you will see a railway map with names of railway stations. Your task is to memorize the location of stations. After allotted time of {studyMin} minute(s) Test Screen will appear. On this screen you will find the same railway map having English alphabets (A, B, C, D, and E) in place of stations. The names of stations are written beside the railway map. You are required to recall the location of each station in the map. The alphabet that shows the position of the station in the map will be your answer. Time allotted for Test Screen is {answerMin} minute(s).",
+  ),
+  one(
+    "After completion of a part there is an interval of {gapMin} minute(s) and subsequently the next part will follow. Like part one you have to attempt every part: each has a Memory Screen for {studyMin} minute(s) and a Test Screen for {answerMin} minute(s). The screens change by themselves when their time is over.",
+  ),
+  one("The time limit for the test is {minutes} minute(s), the intervals included."),
+  HINDI_HEADING,
+  one(
+    "यह एक स्मृति परीक्षण है। यह परीक्षण {maps} भागों में विभाजित है। प्रत्येक भाग में एक स्मृति स्क्रीन एवं एक परीक्षण स्क्रीन होगा। स्मृति स्क्रीन पर आप एक रेलवे मानचित्र देखेंगे जिसमें स्टेशनों के नाम दिए हैं। आपको मानचित्र में इन स्टेशनों की स्थिति याद करनी है। {studyMin} मिनट के नियत समय के बाद परीक्षण स्क्रीन आएगा। इस स्क्रीन पर आपको वही रेलवे मानचित्र मिलेगा किंतु स्टेशनों के स्थान पर अँग्रेज़ी के अक्षर (A, B, C, D एवं E) दिए होंगे। स्टेशनों के नाम रेलवे मानचित्र के पास दिए गये हैं। आपको मानचित्र में प्रत्येक स्टेशन की स्थिति बतानी है। वह अक्षर जो मानचित्र में स्टेशन के स्थान पर आता है वही आपका उत्तर होगा। परीक्षण स्क्रीन की समय सीमा {answerMin} मिनट की होगी।",
+  ),
+  one(
+    "एक भाग के ख़त्म होने के बाद {gapMin} मिनट का अंतराल होगा। इसके बाद अगला भाग आएगा। भाग एक के समान आपको प्रत्येक भाग करना है: प्रत्येक में {studyMin} मिनट की स्मृति स्क्रीन एवं {answerMin} मिनट की परीक्षण स्क्रीन होगी। समय पूरा होते ही स्क्रीन अपने आप बदल जाती है।",
+  ),
+  one("इस परीक्षण हेतु समय सीमा, अंतराल सहित, {minutes} मिनट है।"),
+  both(
+    "Observe the example of map given below and try to memorize the location of stations:",
+    "उदाहरण के लिए नीचे दिए मानचित्र का अवलोकन कीजिए और स्टेशनों को याद करने का प्रयास कीजिए।",
+  ),
+  one("{picture: example map with the names of its stations (Memory Screen)}"),
+  both(
+    "Then look at the map given below and for each given station find out the alphabet that shows the location of stations as on the previously shown map.",
+    "इसके पश्चात नीचे दिए गये मानचित्र को देखें तथा दिए गये स्टेशनों के नाम की स्थिति मानचित्र में दिए गये अक्षरों के स्थान पर प्रदर्शित करें, जैसा आपने पहले के मानचित्र में देखा था।",
+  ),
+  one("{picture: the same example map with letters in place of the names (Test Screen)}"),
+  both(
+    "Answer for example 1 is C, for 2 is A and for 3 is B. Give answer by clicking on the appropriate answer option through the mouse.",
+    "उदाहरण 1 का उत्तर ‘C’ है, 2 का ‘A’ एवं 3 का उत्तर ‘B’ है। अपना उत्तर माऊस की सहायता से उपयुक्त विकल्प पर क्लिक करके दें।",
+  ),
+];
+
+/**
+ * Metro, Test 2, the Intelligence Test (parts to be fitted together), in
+ * the words of the sample test. Its two practice questions are pictures of
+ * the owner's; the sentences under them give the sample's own answers.
+ */
+const METRO_INTELLIGENCE: readonly InstructionBlock[] = [
+  WILL_VARY,
+  one("# Test instructions"),
+  one(
+    "This is a test of intelligence. There are {questions} questions in this test. In each question you are to decide which figure shows the parts given in left hand box correctly fitted together. Sometimes the parts have to be turned around, and sometimes they have to be turned over in order to make them fit.",
+  ),
+  one("The time limit for this test is {minutes} minute(s)."),
+  HINDI_HEADING,
+  one(
+    "यह एक बुद्धि परीक्षण है। इस परीक्षण में {questions} प्रश्न हैं। प्रत्येक प्रश्न में आपको यह बताना है कि किस आकृति में बायीं ओर दिये गये चौकोर में दिखाये टुकड़े सही तरह से जुड़ी स्थिति में दिए गये हैं। कभी-कभी आकृति के हिस्सों को ठीक से जोड़ने के लिए दिये गये हिस्सों को घुमाना या उलटना पड़ सकता है।",
+  ),
+  one("इस परीक्षण के लिए समय सीमा {minutes} मिनट है।"),
+  both("Here are some practice questions.", "नीचे कुछ अभ्यास प्रश्न दिये जा रहे हैं।"),
+  one("# Practice Question 1"),
+  one("{picture: practice question 1}"),
+  both(
+    "Look at the figures in the box at left hand corner. There are two parts in it. Now look at the five figures in boxes labelled 1, 2, 3, 4 and 5. You are to decide which figure shows how these parts can fit together. Figure 5 does look as the part in the left hand corner box would look when fitted together.",
+    "बायीं ओर दिये गये चौकोर में दी गयी आकृति को देखें। यह आकृति दो भागों में है। दायीं ओर 5 चौकोर दिये गये हैं जिन्हें 1, 2, 3, 4 एवं 5 अंकों से प्रदर्शित किया गया है। आपको यह तय करना है कि किस संख्या वाला चौकोर बायीं ओर दी गयी आकृति के आपस में जुड़े हुए टुकड़े दिखाता है। आप देखेंगे कि 5 की संख्या वाला चौकोर, आकृति के ठीक प्रकार से जुड़े हुए टुकड़े प्रदर्शित करता है।",
+  ),
+  one("# Practice Question 2"),
+  one("{picture: practice question 2}"),
+  both(
+    "On similar lines, decide which of the figures in boxes labelled 1, 2, 3, 4 and 5 looks as the parts in the left hand corner box would look when fitted together. As you will notice Figure 3 is the correct answer.",
+    "इसी प्रकार बताएँ कि चौकोर संख्या 1 से 5 में दी गयी कौन सी आकृति, बायीं ओर दी गयी आकृति को ठीक प्रकार से जुड़े रूप में प्रदर्शित करती है। जैसा कि आप पाएँगे कि आकृति संख्या 3 सही उत्तर है।",
+  ),
+];
+
+/**
+ * Metro, Test 3, the Power of Observation Test (six figures A to F, one of
+ * them different), in the words of the sample test. Its two practice
+ * problems are pictures of the owner's.
+ */
+const METRO_OBSERVATION: readonly InstructionBlock[] = [
+  WILL_VARY,
+  one("# Test instructions"),
+  one(
+    "This is a test of Power of Observation. There are {questions} questions in this test. In each problem, 6 figures A, B, C, D, E and F are given. Out of these, five figures are identical and one figure is different than the others in some respect. You are required to identify the dissimilar figure.",
+  ),
+  one("The time limit for this test is {minutes} minute(s)."),
+  HINDI_HEADING,
+  one(
+    "यह अवलोकन क्षमता का परीक्षण है। इस परीक्षण में {questions} प्रश्न हैं। प्रत्येक प्रश्न में 6 आकृतियां A, B, C, D, E एवं F दी गई हैं। इनमें पांच आकृतियां एक समान हैं जबकि एक आकृति अन्य से कुछ भिन्न है। आपको भिन्न या असमान आकृति को पहचानना है।",
+  ),
+  one("इस परीक्षण के लिए समय सीमा {minutes} मिनट है।"),
+  both("Here are some practice problems:", "यहां कुछ अभ्यास प्रश्न दिये गये हैं।"),
+  one("# Practice Problem 1"),
+  one("{picture: practice problem 1}"),
+  both(
+    "In the above Practice Problem the figures A, C, D, E and F are similar but figure ‘B’ is different. Therefore, ‘B’ is the correct answer for Practice Problem - 1. Give answer by clicking on the appropriate answer option through the mouse.",
+    "उपरोक्त अभ्यास प्रश्न में आकृति B भिन्न है जबकि आकृतियां A, C, D, E एवं F एक समान हैं। अतः अभ्यास प्रश्न -1 के लिए B सही उत्तर होगा। माउस की सहायता से उपयुक्त उत्तर पर क्लिक करके उत्तर दें।",
+  ),
+  one("# Practice Problem 2"),
+  one("{picture: practice problem 2}"),
+  both(
+    "Try Practice Problem - 2 on similar lines. A careful look at the figures will indicate that figure ‘F’ is dissimilar.",
+    "इसी प्रकार अभ्यास प्रश्न -2 हल करने का प्रयास करें। आकृतियों को सावधानीपूर्वक देखने से ज्ञात होता है कि आकृति ‘F’ भिन्न है।",
+  ),
+];
+
+/**
+ * Metro, Test 4, the Field Independence Test (a simple form hidden in one
+ * of five complex figures), in the words of the sample test. Its two
+ * examples are pictures of the owner's. The sample gives this test no
+ * sentence about the time; the screen prints the time above the text.
+ */
+const METRO_FIELD: readonly InstructionBlock[] = [
+  WILL_VARY,
+  one("# Test instructions"),
+  one(
+    "This test assesses your ability to find a simple figure hidden in a complex pattern. In this test you will be shown a simple form below which five complex figures namely 1, 2, 3, 4 and 5 are given. Out of the five complex figures, your task is to find out the one in which simple form is hidden. Please remember that the shape, size and direction of the simple form is exactly the same in complex figure. You are required to indicate the option that shows your answer.",
+  ),
+  HINDI_HEADING,
+  one(
+    "यह परीक्षण आपको जटिल आकृति में से सरल आकृति खोजने की योग्यता का मापन करता है। इस परीक्षण में आपको एक सरल आकृति तथा नीचे 1, 2, 3, 4 व 5 जटिल आकृतियाँ दिखायी जाएँगी। आपको इन पांच जटिल आकृतियों में से सरल आकृति किसमें छिपी है उसे खोजना है। ध्यान रहे कि सरल आकृति का आकार-प्रकार व दिशा जटिल आकृति में बिल्कुल ज्यों की त्यों दी गई है। अपना उत्तर देने के लिए आपको सही विकल्प का चयन करना है।",
+  ),
+  both("Look at the example figure given below:", "नीचे दिए गए उदाहरण आकृति को देखें :"),
+  one("{picture: practice question 1}"),
+  one("{picture: practice question 2}"),
+  both("The correct answer for practice question 1 is ‘5’, for 2 is 4.", "अभ्यास प्रश्न 1 का सही उत्तर 5 एवं 2 का 4 है।"),
+];
+
+/**
+ * The starting text by the id of the kind (lib/exam/asm.ts, lib/exam/sc.ts,
+ * lib/exam/metro.ts). Metro's Personality Test is Station Master's, in the
+ * same words.
  * Section Controller's Tests 1, 3 and 4 are the same tests as Station
  * Master's, with the same official examples, and start with the same text.
  */
@@ -405,6 +536,11 @@ const STARTING: Readonly<Record<string, readonly InstructionBlock[]>> = {
   "section-controller_spatial": SPATIAL,
   "section-controller_ordering": ORDERING,
   "section-controller_personality": PERSONALITY_YN,
+  "train-operator_memory": METRO_MEMORY,
+  "train-operator_intelligence": METRO_INTELLIGENCE,
+  "train-operator_observation": METRO_OBSERVATION,
+  "train-operator_field": METRO_FIELD,
+  "train-operator_personality": PERSONALITY,
 };
 
 /**
@@ -450,6 +586,23 @@ const TWO_GRID_TESTS: readonly (readonly [string, string])[] = [
   ["परीक्षण संख्या तीन (स्पेशियल स्कैनिंग परीक्षण) के सम्बंध में", "परीक्षण संख्या दो (एकाग्रता परीक्षण) तथा परीक्षण संख्या तीन (स्थानिक क्षमता परीक्षण) के सम्बंध में"],
   ["जब आप परीक्षण तीन (स्पेशियल स्कैनिंग परीक्षण) के अतिरिक्त", "जब आप परीक्षण दो (एकाग्रता परीक्षण) तथा परीक्षण तीन (स्थानिक क्षमता परीक्षण) के अतिरिक्त"],
   ["परीक्षण 3 (स्पेशियल स्कैनिंग परीक्षण) में जब आप", "परीक्षण 2 (एकाग्रता परीक्षण) तथा परीक्षण 3 (स्थानिक क्षमता परीक्षण) में जब आप"],
+];
+
+/**
+ * Metro: the special point of the procedure, about its Test 1. The Memory
+ * Test has no Save & Next: every screen of it is turned by the clock.
+ */
+const MEMORY_SPECIAL: Bilingual = {
+  en: "Special instructions for test number 1 (Memory test): The test is shown one part at a time. In every part the Memory Screen and then the Test Screen open by themselves and close by themselves when their time is over. Once a part is over you cannot go back to it.",
+  hi: "परीक्षण संख्या एक (स्मृति परीक्षण) के सम्बंध में विशेष निर्देश: यह परीक्षण एक समय पर एक ही भाग दिखाता है। प्रत्येक भाग में पहले स्मृति स्क्रीन और फिर परीक्षण स्क्रीन अपने आप खुलती है और समय पूरा होते ही अपने आप बंद हो जाती है। एक भाग समाप्त होने के बाद आप उस पर वापस नहीं जा सकते।",
+};
+
+/** Metro: the words of the two points about the palette that name the one test shown a part at a time. */
+const MEMORY_TEST_WORDS: readonly (readonly [string, string])[] = [
+  ["Except for test number 3 of Spatial Scanning,", "Except for test number 1 of Memory,"],
+  ["In test number 3 of Spatial Scanning,", "In test number 1 of Memory,"],
+  ["जब आप परीक्षण तीन (स्पेशियल स्कैनिंग परीक्षण) के अतिरिक्त", "जब आप परीक्षण एक (स्मृति परीक्षण) के अतिरिक्त"],
+  ["परीक्षण 3 (स्पेशियल स्कैनिंग परीक्षण) में जब आप", "परीक्षण 1 (स्मृति परीक्षण) में जब आप"],
 ];
 
 export type PaletteStatus = "Answered" | "Not Answered" | "Not Visited";
@@ -501,7 +654,7 @@ export interface GeneralInstructions {
  * said about a sample paper).
  */
 export function generalInstructions(exam: string, restMin: number = 1): GeneralInstructions | null {
-  if (exam !== "asm" && exam !== "section-controller") return null;
+  if (exam !== "asm" && exam !== "section-controller" && exam !== "train-operator") return null;
   const rest = Number.isInteger(restMin) && restMin >= 1 ? restMin : 0;
 
   const general: GeneralPoint[] = [
@@ -618,6 +771,17 @@ export function generalInstructions(exam: string, restMin: number = 1): GeneralI
         ]
       : []),
   ];
+
+  // Metro has no test with grids. Its one test that is shown a part at a time is Test 1, the Memory Test, where the clock
+  // turns the screens: the point about Save & Next is given in those words, and the two points about the palette name Test 1.
+  if (exam === "train-operator") {
+    const special = procedure.findIndex((point) => point.en.startsWith("Special instructions for test number 3"));
+    if (special >= 0) procedure[special] = { ...MEMORY_SPECIAL };
+    for (const point of procedure) {
+      point.en = MEMORY_TEST_WORDS.reduce((text, [from, to]) => text.split(from).join(to), point.en);
+      point.hi = MEMORY_TEST_WORDS.reduce((text, [from, to]) => text.split(from).join(to), point.hi);
+    }
+  }
 
   // Section Controller shows one grid at a time in two of its tests, the Concentration Test as well as the Spatial Scanning Test.
   if (exam === "section-controller") {

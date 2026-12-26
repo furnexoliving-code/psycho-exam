@@ -30,7 +30,7 @@ const TSC = `--outDir "${out}" --rootDir . --module commonjs --target ES2022 --s
 execSync(`npx tsc lib/hall/shapes/index.ts lib/hall/instructions.ts lib/hall/inserts.ts lib/wt/parse-instructions.ts ${TSC}`, { cwd: root, stdio: "inherit" });
 
 // Two neighbours the shapes must agree with. They are checked against when they are there and compile.
-const neighbours = ["lib/hall/paper.ts", "lib/exam/asm.ts", "lib/exam/sc.ts"].filter((file) => existsSync(join(root, file)));
+const neighbours = ["lib/hall/paper.ts", "lib/exam/asm.ts", "lib/exam/sc.ts", "lib/exam/metro.ts"].filter((file) => existsSync(join(root, file)));
 let neighboursCompiled = neighbours.length > 0;
 if (neighboursCompiled) {
   try {
@@ -52,6 +52,7 @@ const { statement } = lib("hall/shapes/statement.js");
 const { strip } = lib("hall/shapes/strip.js");
 const { dots } = lib("hall/shapes/dots.js");
 const { yesno } = lib("hall/shapes/yesno.js");
+const { memory } = lib("hall/shapes/memory.js");
 const figures = lib("hall/figures.js");
 const { OFFICIAL_TABLE1 } = lib("hall/types.js");
 const instructions = lib("hall/instructions.js");
@@ -1472,6 +1473,134 @@ const printed = (blocks) => blocks.filter((block) => inserts.paragraphOf(block).
   const differ = general.parts.flatMap((part, p) => part.points.flatMap((point, i) => (same(point, asm.parts[p].points[i]) ? [] : [point])));
   check(differ.length === 3 && differ.every((point) => /test number 2/.test(point.en) && /एकाग्रता परीक्षण/.test(point.hi)), "only the three points about the test shown one grid at a time differ: they name the Concentration Test beside the Spatial Scanning Test", show(differ.map((point) => point.en.slice(0, 60))));
   check(same(asm, instructions.generalInstructions("asm")) && !JSON.stringify(asm).includes("Concentration"), "and Station Master's own general instructions are as they were");
+}
+
+// ---------------------------------------------------------------------------
+// Metro. Test 3 (Power of Observation): a picture whose figures carry letters.
+// ---------------------------------------------------------------------------
+{
+  const P = "https://pictures.example/obs-1.png";
+  const one = (line) => strip.parse(line, {});
+  check(shapes.stripLine(P, "B", 6, true) === `${P} | B | A-F` && shapes.stripLine(P, null, 6, true) === `${P} |  | A-F` && shapes.stripLine(P, 3, 5) === `${P} | 3 | 5`, "stripLine writes the letters of a picture as A-F, and a picture with numbers as before");
+  const read = one(shapes.stripLine(P, "B", 6, true));
+  check(
+    same(read, { questions: [{ promptEn: "", promptHi: "", options: ["A", "B", "C", "D", "E", "F"], stimulus: { v: 1, t: "strip" }, imageUrl: P, typedAnswer: "B" }], problems: [] }),
+    "Observation: a picture with six figures A to F and the answer B",
+    show(read),
+  );
+  check(one(`${P} | f | a-f`).questions[0]?.typedAnswer === "F" && one(`${P} |  | A-F`).questions[0]?.typedAnswer === null && one(`${P} | c | A-D`).questions[0]?.options.length === 4, "Observation: small letters are read, an answer may be left for later, and a picture may have fewer letters");
+  check(said(one(`${P} | G | A-F`)).length === 1 && said(one(`${P} | 2 | A-F`)).length === 1 && one(`${P} | G | A-F`).questions.length === 0, "Observation: a letter that is not on the picture, or a number, is no answer", show([said(one(`${P} | G | A-F`)), said(one(`${P} | 2 | A-F`))]));
+  check(said(one(`${P} | A | A-A`)).length === 1 && said(one(`${P} | A | A-G`)).length === 1 && said(one(`${P} | A | B-F`)).length === 1, "Observation: the letters run from A to at least B and at most F", show([said(one(`${P} | A | A-A`)), said(one(`${P} | A | A-G`)), said(one(`${P} | A | B-F`))]));
+  const row = stored(strip, read.questions[0]);
+  check(same(strip.check(row, {}), []) && same(strip.check({ ...row, answer: "" }, {}), [shapes.NO_ANSWER]) && strip.check({ ...row, answer: "G" }, {}).length === 1 && strip.check({ ...row, answer: 2 }, {}).length === 1, "Observation: a stored letter answer is checked against the letters of its picture", show([strip.check({ ...row, answer: "G" }, {}), strip.check({ ...row, answer: 2 }, {})]));
+  check(strip.check({ ...row, options: ["A", "C", "B"] }, {}).length > 0 && strip.check({ ...row, options: ["A", 2, 3] }, {}).length > 0, "Observation: choices that are neither 1, 2, 3 ... nor A, B, C ... are caught");
+  check(shapes.stripHasLetters(["A", "B"]) === true && shapes.stripHasLetters([1, 2, 3, 4, 5]) === false && shapes.stripHasLetters([]) === false, "stripHasLetters tells a lettered picture from a numbered one");
+  check(shapes.stripRange(6, true) === "A to F" && shapes.stripRange(5, false) === "1 to 5", "stripRange names the choices of a picture in words", show([shapes.stripRange(6, true), shapes.stripRange(5, false)]));
+  check(same(shapes.readKey("b f a", [row, row, row]), { answers: ["B", "F", "A"], problems: [] }) && shapes.readKey("b g a", [row, row, row]).problems.length === 1, "Observation: the key box reads the letters of the whole paper, and refuses one that is not on the picture");
+  check(same(shapes.checkQuestions("strip", [row, { ...row, position: 1, answer: "" }], {}), ["Question 2 has no answer yet."]), "Observation: a paper is checked like any picture paper");
+}
+
+// ---------------------------------------------------------------------------
+// Metro. Test 1 (Memory): parts of two pictures, and stations with their letters.
+// ---------------------------------------------------------------------------
+{
+  const M1 = "https://pictures.example/memory-1.png";
+  const T1 = "https://pictures.example/test-1.png";
+  const M2 = "https://pictures.example/memory-2.png";
+  const T2 = "https://pictures.example/test-2.png";
+  check(`${memory.layout} ${memory.paging} ${memory.computed ? "computed" : "typed"} ${memory.scored ? "marked" : "not marked"}` === "D group typed marked" && shapes.shapeModule("memory") === memory, "Memory: two columns, one part a page, typed key, marked");
+  check(shapes.partHeader(2, M2, T2) === `Part 2 | ${M2} | ${T2} | A-E` && shapes.partHeader(1, null, null, 7) === "Part 1 |  |  | A-G" && shapes.partHeader(1, M1, T1, 99).endsWith("A-L") && shapes.partHeader(1, M1, T1, 1).endsWith("A-B"), "partHeader writes the line of a part: its number, its two pictures and its letters");
+  check(["Part 2 | x | y", "part 1|", "PART", "Part 12 |", " Part 3 | a | b | A-E "].every(shapes.opensPart) && !["Parth = C", "Partapur = A", "PMK = C", "", "Part of town = B", "# Part 1"].some(shapes.opensPart), "opensPart knows the line of a part from a station whose name begins with the same letters");
+  check(same(shapes.memoryLetters(), ["A", "B", "C", "D", "E"]) && shapes.memoryLetters(12).join("") === "ABCDEFGHIJKL" && shapes.memoryLetters(40).length === 12 && shapes.memoryLetters(0).length === 2, "memoryLetters: A to E unless said, two at least, twelve at most");
+
+  const text = [shapes.partHeader(1, M1, T1), "PMK = C", "DET = A", "SOK = B", "", shapes.partHeader(2, M2, T2, 6), "# a note", "Ram Nagar: f", "kly=a"].join("\n");
+  const read = memory.parse(text, {});
+  const q = (name, group, study, test, letters, answer) => ({ promptEn: name, promptHi: name, options: letters.split(""), stimulus: { v: 1, t: "memory", group, study }, imageUrl: test, typedAnswer: answer });
+  check(
+    same(read, { questions: [q("PMK", 1, M1, T1, "ABCDE", "C"), q("DET", 1, M1, T1, "ABCDE", "A"), q("SOK", 1, M1, T1, "ABCDE", "B"), q("Ram Nagar", 2, M2, T2, "ABCDEF", "F"), q("kly", 2, M2, T2, "ABCDEF", "A")], problems: [] }),
+    "Memory: two parts are read with their pictures, their letters and their stations",
+    show(read),
+  );
+  const rows = read.questions.map((question, i) => stored(memory, question, {}, i));
+  check(rows.every((row) => same(memory.check(row, {}), [])) && same(shapes.checkQuestions("memory", rows, {}), []), "Memory: the stored paper has nothing wrong");
+  check(same(rows.map((row) => memory.line(row)), ["PMK = C", "DET = A", "SOK = B", "Ram Nagar = F", "kly = A"]) && memory.line({ ...rows[0], answer: "" }) === "PMK =", "Memory: a station is written back as the admin types it");
+  check(read.questions.every((question) => memory.key(question.stimulus, {}) === null), "Memory: a letter is never worked out by the portal");
+  check(same(memory.parse(shapes.partsText(rows), {}), read), "Memory: the downloaded text is read back into the same questions", shapes.partsText(rows));
+
+  const box = memory.parse("PMK = C\nDET = A", {});
+  check(box.problems.length === 0 && same(box.questions.map((x) => [x.promptEn, x.typedAnswer, x.stimulus.group, x.stimulus.study, x.imageUrl]), [["PMK", "C", 1, "", null], ["DET", "A", 1, "", null]]), "Memory: a box that names no part is part 1 without pictures yet");
+  check(memory.check(stored(memory, box.questions[0]), {}).length === 2, "Memory: a stored station without its two pictures is caught", show(memory.check(stored(memory, box.questions[0]), {})));
+
+  const wrong = said(
+    memory.parse(
+      [`Part 1 | ${M1} | ${T1}`, "PMK", "DET = ", "SOK = K", "pmk = B", "PMK = C", "pmk = D", `Part 1 | ${M2} | ${T2}`, "X = A", "Part 3 | notes.pdf | ", "Y = A", `Part 4 | ${M1} | ${M1}`, "Z = A", `Part 5 | ${M2} | ${T2} | 1-5`, "W = A", `Part 6 | ${M2} | ${T2}`].join("\n"),
+      {},
+    ),
+  );
+  check(
+    same(wrong, [
+      "Part 1, line 1: write the station and the letter that stands in its place, like PMK = C.",
+      "Part 1, line 2: the station DET has no letter. Write it like DET = C.",
+      'Part 1, line 3: the letter must be one of A to E, the letters of this part. Found "K".',
+      "Part 1, line 5: the station PMK is already asked in this part.",
+      "Part 1, line 6: the station pmk is already asked in this part.",
+      "Part 1 is in the text twice.",
+      "Part 3: the address of the Memory Screen picture is not a link. It must start with https://.",
+      "Part 3 has no picture of its Test Screen.",
+      "Part 4: the Memory Screen and the Test Screen have the same picture. The Test Screen is the map with letters in place of the names.",
+      'Part 5: the letters of the Test Screen are written like A-E. The last letter may be B to L. Found "1-5".',
+      "Part 6 has no station. Type at least one.",
+    ]),
+    "Memory: what is wrong with a text of parts is said with its part and line",
+    show(wrong),
+  );
+  check(same(said(memory.parse(`PMK = C\nPart 1 | ${M1} | ${T1}\nDET = A`, {})), ["Line 1: this station stands above the first part. Every station belongs under the line of its part."]), "Memory: a station above the first part belongs to nobody");
+  check(memory.parse(`Part 1 | ${M1} | ${T1}\nPMK = C\nSOK = Z`, {}).questions.length === 1, "Memory: a wrong line makes no question of its own");
+  check(memory.parse(`Part 1 | ${M1} |\nPMK = C`, {}).questions.length === 0, "Memory: a part without a picture makes no question");
+
+  check(same(memory.check({ ...rows[0], answer: "" }, {}), [shapes.NO_ANSWER]) && same(memory.check({ ...rows[0], answer: "K" }, {}), ["the answer K is not one of the letters A to E."]), "Memory: a station without a letter has no answer yet, and a letter off the map is caught");
+  check(memory.check({ ...rows[0], stimulus: { v: 1, t: "strip" } }, {}).length === 1 && memory.check({ ...rows[0], stimulus: null }, {}).length === 1 && memory.check({ ...rows[0], options: [1, 2, 3] }, {}).length === 1, "Memory: damaged data and choices that are not letters are caught");
+  check(same(memory.check({ ...rows[0], imageUrl: M1 }, {}), ["the Memory Screen and the Test Screen of part 1 have the same picture."]), "Memory: one picture stored for both screens is caught");
+
+  const moved = [rows[0], rows[3], rows[1], rows[2], rows[4]];
+  check(same(shapes.checkParts(rows), []) && same(shapes.checkParts(moved), ["Part 1: its questions do not stand together in the list. Move them next to one another.", "Part 2: its questions do not stand together in the list. Move them next to one another."]), "checkParts: the stations of a part must stand together", show(shapes.checkParts(moved)));
+  check(
+    same(shapes.checkParts([rows[0], { ...rows[1], imageUrl: T2 }, { ...rows[2], stimulus: { ...rows[2].stimulus, study: M2 } }, rows[3], { ...rows[4], options: ["A", "B"], promptEn: "RAM NAGAR" }]), [
+      "Part 1: its questions do not all have the same Memory Screen picture.",
+      "Part 1: its questions do not all show the same Test Screen picture.",
+      "Part 2: its questions do not all offer the same letters.",
+      "Part 2: the station RAM NAGAR is asked twice.",
+    ]),
+    "checkParts: one part has one pair of pictures, one set of letters, and asks a station once",
+  );
+  check(same(shapes.checkQuestions("memory", moved, {}).slice(-2), shapes.checkParts(moved)), "checkQuestions of a Memory paper includes the check of its parts");
+  check(same(shapes.partNotes(rows), []) && same(shapes.partNotes([rows[0], { ...rows[1], answer: "C" }, rows[2]]), ["Part 1: PMK and DET have the same letter C. On a map every station stands at a letter of its own."]), "partNotes: two stations of a part at one letter are worth a second look", show(shapes.partNotes([rows[0], { ...rows[1], answer: "C" }, rows[2]])));
+
+  if (paper) {
+    check(rows.every((row) => paper.isStimulus(row.stimulus, "memory")), "Memory: what the form stores is a stimulus the reader of stored data accepts");
+  }
+  const metro = optional("exam/metro.js");
+  if (metro) {
+    const texts = Object.fromEntries(metro.METRO.kinds.map((kind) => [kind.id, instructions.startingInstructions(kind.id)]));
+    check(Object.values(texts).every((blocks) => blocks.length > 3), "every test of Metro starts with an instruction text of its own");
+    const every = Object.values(texts).flat();
+    check(every.every((block) => block.en.trim() !== "" && block.hi.trim() !== "" && !/[|\r\n]/.test(block.en + block.hi) && !/[\u2013\u2014]/.test(block.en + block.hi)), "Metro: no paragraph has an empty side, a bar, a line break or a long dash");
+    check(!/TCS|\biON\b|GMRC|Gujarat Metro|DMRC/.test(JSON.stringify(every)), "Metro: the texts name no metro company and no vendor");
+    const mem = texts["train-operator_memory"];
+    check(mem.filter((block) => inserts.paragraphOf(block).kind === "picture").length === 2 && ["{maps}", "{studyMin}", "{answerMin}", "{gapMin}"].every((mark) => mem.some((block) => block.en.includes(mark))), "Memory: two places for example pictures, and the parts and the three times are filled from the paper");
+    if (paper) {
+      const counts = { questions: 6, minutes: 5, maps: 2, perMap: 3, studyMin: 1, answerMin: 1, gapMin: 1 };
+      const filled = mem.flatMap((block) => [paper.fillInstruction(block.en, counts), paper.fillInstruction(block.hi, counts)]);
+      check(filled.every((sentence) => !/\{(?!picture:)/.test(sentence)), "Memory: filled from a paper, no mark is left standing", firstBad(filled.filter((sentence) => /\{(?!picture:)/.test(sentence))));
+    }
+    check(["train-operator_intelligence", "train-operator_observation", "train-operator_field"].every((id) => texts[id].every((block) => !/\{draw:/.test(block.en + block.hi))), "Metro's picture tests use none of Station Master's drawn examples");
+    check(inserts.drawable("memory").length === 0, "the portal draws nothing of its own for the Memory Test");
+    check(same(texts["train-operator_personality"], instructions.startingInstructions("asm_personality")), "Metro's Personality Test starts with the same text as Station Master's");
+    const general = instructions.generalInstructions("train-operator");
+    const asm = instructions.generalInstructions("asm");
+    check(general !== null && same(general.parts.map((part) => part.points.length), asm.parts.map((part) => part.points.length)), "Metro has the general instructions, point for point as many as Station Master's");
+    check(/Memory/.test(JSON.stringify(general)) && !/Spatial/.test(JSON.stringify(general)) && !JSON.stringify(asm).includes("Memory"), "they speak of the Memory Test where Station Master's speak of the Spatial Scanning Test, and Station Master's are as they were");
+  }
 }
 
 console.log(failed === 0 ? `\nALL GOOD (${passed} checks)` : `\n${failed} FAILED (${passed} passed)`);

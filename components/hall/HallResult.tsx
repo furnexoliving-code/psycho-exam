@@ -200,7 +200,7 @@ export function HallResult({
 
   const banner = (
     <div className="no-print">
-      <PortalBanner tag={exam?.banner.tag} strip={exam?.banner.strip} notice={exam?.banner.notice} showInstructions={false} showQuestionPaper={false} onGeneral={() => setGeneral(true)} />
+      <PortalBanner tag={exam?.banner.tag} strip={exam?.banner.strip} notice={exam?.banner.notice} badge={exam?.banner.badge} showInstructions={false} showQuestionPaper={false} onGeneral={() => setGeneral(true)} />
     </div>
   );
   // A paper sat on its own has no rest period: the general instructions without the points about the rest.
@@ -325,7 +325,8 @@ export function HallResult({
               <StandingCards standing={marked.standing} showRank={view.rank} showPercentile={view.percentile} />
             </div>
             <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
-              {view.timeAnalysis && <TimeAnalysis takenSec={takenSec} allowedSec={allowedSec} attempted={marked.score.attempted} total={marked.score.total} />}
+              {/* In the Memory Test the clock, not the candidate, moves the screens on: a pace to speed up to would mislead. */}
+              {view.timeAnalysis && kind?.shape !== "memory" && <TimeAnalysis takenSec={takenSec} allowedSec={allowedSec} attempted={marked.score.attempted} total={marked.score.total} />}
               {view.attemptHistory && <AttemptHistory attempts={history} />}
             </div>
           </>

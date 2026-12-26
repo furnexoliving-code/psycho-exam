@@ -135,7 +135,7 @@ export function HallBreak({
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-white font-exam">
-      <PortalBanner tag={spec?.banner.tag} strip={spec?.banner.strip} notice={spec?.banner.notice} showInstructions={false} onGeneral={() => setGeneral(true)} />
+      <PortalBanner tag={spec?.banner.tag} strip={spec?.banner.strip} notice={spec?.banner.notice} badge={spec?.banner.badge} showInstructions={false} onGeneral={() => setGeneral(true)} />
       {general && (
         <HallDialog label="Instructions" title="Instructions" note={null} onClose={() => setGeneral(false)}>
           {generalText ? <HallGeneralInstructions text={generalText} /> : <p className="px-5 py-6 text-[15px] text-[#333]">This exam has no general instructions.</p>}

@@ -19,7 +19,7 @@ export function StripQuestion({ question }: { question: HallQuestion }): React.R
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={question.image}
-      alt={`The ${figures} figures of this question, numbered 1 to ${figures}`}
+      alt={`The ${figures} figures of this question, ${typeof question.options[0] === "string" ? "lettered" : "numbered"} ${question.options[0] ?? 1} to ${question.options[question.options.length - 1] ?? figures}`}
       className="block h-auto min-w-0 select-none"
       style={{ maxWidth: `min(100%, ${Math.round(FIGURE_WIDTH * figures)}px)` }}
       draggable={false}

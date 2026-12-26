@@ -5,7 +5,7 @@ import { uploadPicture } from "@/components/admin/upload";
 import { QuestionRow } from "@/components/hall/shapes";
 import type { HallShape } from "@/lib/exam/types";
 import type { AdminHallRow } from "@/lib/hall/db";
-import { digitsSummary, gridHeader, mapHeader, orderingSummary, pictureProblem, readLines, shapeModule, stripLine } from "@/lib/hall/shapes";
+import { digitsSummary, gridHeader, mapHeader, orderingSummary, partHeader, pictureProblem, readLines, shapeModule, stripHasLetters, stripLine, stripRange } from "@/lib/hall/shapes";
 import { groupOf as groupOfStimulus, type KindSettings } from "@/lib/hall/types";
 import type { OptionValue } from "@/lib/wt/types";
 import { deleteHallQuestion, moveHallQuestion, replaceHallPicture, setHallAnswers, updateHallQuestion, type HallOutcome } from "../../hall-actions";
@@ -66,8 +66,11 @@ export function QuestionList({ slug, shape, settings, rows }: { slug: string; sh
   const noun = shape === "statement" || shape === "yesno" ? "statement" : "question";
   // Spatial Scanning and Concentration: the questions stand in groups, each under one picture.
   const grouped = rules.paging === "group";
-  const groupName = shape === "dots" ? "Grid" : "Map";
-  const inGroup = shape === "dots" ? "question" : "route";
+  const groupName = shape === "dots" ? "Grid" : shape === "memory" ? "Part" : "Map";
+  const inGroup = shape === "dots" ? "question" : shape === "memory" ? "station" : "route";
+  // The parts of the Memory Test are counted in their order, as the student sees them; a map or a grid keeps its own number.
+  const groupsInOrder = [...new Set(rows.flatMap((row) => groupOf(row) ?? []))];
+  const shownGroup = (group: number) => (shape === "memory" ? groupsInOrder.indexOf(group) + 1 : group);
   const unset = rules.scored && !rules.computed ? rows.filter((row) => row.answer === "").length : 0;
   const shown = new Set<Target>([...rows.map((row) => row.id), ...rows.flatMap((row) => (groupOf(row) === null ? [] : [mapTarget(groupOf(row) as number)]))]);
 
@@ -104,19 +107,31 @@ export function QuestionList({ slug, shape, settings, rows }: { slug: string; sh
                 <div className="rounded border border-indigo-200 bg-indigo-50/60 p-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-[13px] font-bold text-gray-900">
-                      {groupName} {group}
+                      {groupName} {shownGroup(group)}
                     </h3>
                     <span className="text-[12px] text-gray-600">
-                      {mapRows.length === 1 ? `1 ${inGroup}` : `${mapRows.length} ${inGroup}s`} · {shape === "dots" ? "choices" : "houses"} 1 to {row.options.length}
+                      {mapRows.length === 1 ? `1 ${inGroup}` : `${mapRows.length} ${inGroup}s`} ·{" "}
+                      {shape === "memory" ? `letters ${row.options[0] ?? "A"} to ${row.options[row.options.length - 1] ?? "E"}` : `${shape === "dots" ? "choices" : "houses"} 1 to ${row.options.length}`}
                     </span>
                     <span className="ml-auto flex flex-wrap gap-1.5">
-                      <PictureButton label={busy === mapTarget(group) ? "Working…" : "Replace the picture…"} disabled={rowBusy} onFile={(file) => void withPicture(mapTarget(group), file, (url) => replaceHallPicture(slug, row.id, url))} />
+                      {shape === "memory" && (
+                        <PictureButton
+                          label={busy === mapTarget(group) ? "Working…" : "Replace the Memory Screen…"}
+                          disabled={rowBusy}
+                          onFile={(file) => void withPicture(mapTarget(group), file, (url) => replaceHallPicture(slug, row.id, url, "study"))}
+                        />
+                      )}
+                      <PictureButton
+                        label={busy === mapTarget(group) ? "Working…" : shape === "memory" ? "Replace the Test Screen…" : "Replace the picture…"}
+                        disabled={rowBusy}
+                        onFile={(file) => void withPicture(mapTarget(group), file, (url) => replaceHallPicture(slug, row.id, url))}
+                      />
                       <button
                         type="button"
                         disabled={rowBusy}
                         className={danger}
                         onClick={() => {
-                          if (!window.confirm(`Delete ${groupName} ${group} with ${mapRows.length === 1 ? `its 1 ${inGroup}` : `all ${mapRows.length} of its ${inGroup}s`}? This cannot be undone.`)) return;
+                          if (!window.confirm(`Delete ${groupName} ${shownGroup(group)} with ${mapRows.length === 1 ? `its 1 ${inGroup}` : `all ${mapRows.length} of its ${inGroup}s`}? This cannot be undone.`)) return;
                           void act(
                             mapTarget(group),
                             () => deleteHallQuestion(slug, mapRows.map((other) => other.id)),
@@ -127,7 +142,28 @@ export function QuestionList({ slug, shape, settings, rows }: { slug: string; sh
                       </button>
                     </span>
                   </div>
-                  {row.imageUrl ? (
+                  {shape === "memory" ? (
+                    <div className="mt-2 grid gap-3 md:grid-cols-2">
+                      {[
+                        { name: "Memory Screen", src: row.stimulus?.t === "memory" && row.stimulus.study ? row.stimulus.study : null },
+                        { name: "Test Screen", src: row.imageUrl },
+                      ].map((shown) => (
+                        <div key={shown.name} className="min-w-0">
+                          <p className="text-[12px] font-semibold text-gray-700">{shown.name}</p>
+                          {shown.src ? (
+                            <a href={shown.src} target="_blank" rel="noreferrer" title="Open the picture at its full size in a new tab" className="mt-1 inline-block">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={shown.src} alt={`The ${shown.name} picture of Part ${shownGroup(group)}`} className="max-h-56 w-auto max-w-full rounded border border-gray-300 bg-white" draggable={false} />
+                            </a>
+                          ) : (
+                            <p className="mt-1 text-[12px] font-semibold text-red-700">
+                              Part {shownGroup(group)} has no {shown.name} picture.
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : row.imageUrl ? (
                     <a href={row.imageUrl} target="_blank" rel="noreferrer" title="Open the picture at its full size in a new tab" className="mt-2 inline-block">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={row.imageUrl} alt={`The picture of ${groupName} ${group}`} className="max-h-64 w-auto max-w-full rounded border border-gray-300 bg-white" draggable={false} />
@@ -195,7 +231,7 @@ export function QuestionList({ slug, shape, settings, rows }: { slug: string; sh
                         number={i + 1}
                         disabled={rowBusy}
                         onPicture={(file) => void withPicture(row.id, file, (url) => replaceHallPicture(slug, row.id, url))}
-                        onChoices={(choices) => void act(row.id, () => updateHallQuestion(slug, row.id, stripLine(row.imageUrl ?? "", row.answer, choices)))}
+                        onChoices={(choices) => void act(row.id, () => updateHallQuestion(slug, row.id, stripLine(row.imageUrl ?? "", row.answer, choices, stripHasLetters(row.options))))}
                         onClear={() => void act(row.id, () => setHallAnswers(slug, { id: row.id, answer: "" }))}
                         onClose={() => setEditing(null)}
                       />
@@ -338,10 +374,10 @@ function StripEditor({
       </div>
       <label className="block">
         <span className="mb-1 block text-[12px] font-semibold text-gray-700">How many choices under it</span>
-        <select value={row.options.length} disabled={disabled} onChange={(e) => onChoices(Number(e.target.value))} className="w-[90px] rounded border border-gray-400 bg-white px-3 py-1.5 text-[13px]">
+        <select value={row.options.length} disabled={disabled} onChange={(e) => onChoices(Number(e.target.value))} className="w-[130px] rounded border border-gray-400 bg-white px-3 py-1.5 text-[13px]">
           {[2, 3, 4, 5, 6].map((n) => (
             <option key={n} value={n}>
-              {n}
+              {stripHasLetters(row.options) ? `${n} (${stripRange(n, true)})` : n}
             </option>
           ))}
         </select>
@@ -400,6 +436,12 @@ function LineEditor({
     problems = read.problems.map((problem) => withoutLine(problem.message));
     const question = read.questions[0];
     if (problems.length === 0 && question?.stimulus.t === "dots") summary = `Groups of ${question.stimulus.size} dots: the answer is ${question.typedAnswer}`;
+  } else if (typed.length === 1 && shape === "memory" && row.stimulus?.t === "memory") {
+    // A station is read under the line of its own part: the same two pictures and the same letters.
+    const read = shapeModule("memory").parse(`${partHeader(row.stimulus.group, row.stimulus.study || null, row.imageUrl, row.options.length)}\n${typed[0]}`, settings);
+    problems = read.problems.map((problem) => withoutLine(problem.message));
+    const question = read.questions[0];
+    if (problems.length === 0 && question) summary = `${question.promptEn} stands at letter ${question.typedAnswer}`;
   } else if (typed.length === 1) {
     const read = readLines(shape, typed[0], settings)[0];
     problems = (read?.problems ?? []).map(withoutLine);
@@ -413,13 +455,14 @@ function LineEditor({
     route: "The two letters, then the house that is the answer: E-R = 2",
     dots: "The dots of the group (5, 6 or 7), then how many such groups the grid has: 5 = 10",
     yesno: "Statement in English | statement in Hindi",
+    memory: "The name of the station, then the letter that stands in its place: PMK = C",
   };
 
   return (
     <div>
       <label className="block">
         <span className="mb-1 block text-[12px] font-semibold text-gray-700">Change this {noun}</span>
-        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={shape === "statement" ? 3 : shape === "route" || shape === "dots" ? 1 : 2} spellCheck={false} disabled={busy} className={`${typedBox} bg-white`} />
+        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={shape === "statement" ? 3 : shape === "route" || shape === "dots" || shape === "memory" ? 1 : 2} spellCheck={false} disabled={busy} className={`${typedBox} bg-white`} />
         <span className="mt-1 block text-[11px] text-gray-500">{hints[shape] ?? ""}</span>
       </label>
       {problems.length > 0 && (

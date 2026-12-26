@@ -7,8 +7,8 @@ import { moveDiff, type MovePackage, type MoveRow } from "./move";
 import { loadPackageSections, readPlacements, type SeriesCheck } from "./store";
 import type { TestSeries } from "./types";
 
-/** "Station Master and Section Controller": the exams other than ALP, as the two rows about their papers name them. */
-const OTHER_EXAM_NAMES = OTHER_EXAMS.map((exam) => exam.short).join(" and ");
+/** "Station Master, Section Controller and Metro": the exams other than ALP, as the two rows about their papers name them. */
+const OTHER_EXAM_NAMES = OTHER_EXAMS.map((exam) => exam.short).reduce((said, name, i, all) => (i === 0 ? name : `${said}${i === all.length - 1 ? " and " : ", "}${name}`), "");
 
 /**
  * What would change for students if their pages moved to the test series

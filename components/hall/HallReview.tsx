@@ -6,6 +6,7 @@ import { groupOf } from "@/lib/hall/types";
 import type { Bilingual, OptionValue } from "@/lib/wt/types";
 import { QuestionRow } from "./shapes";
 import { OrderingReference } from "./shapes/OrderingReference";
+import { studyPicture } from "./shapes/MemoryReference";
 import { mapPicture } from "./shapes/RouteReference";
 
 /** What became of one question: right, wrong, not answered, or answered where no key is known to check it against. */
@@ -120,8 +121,8 @@ export function HallReview(props: {
   const count = (verdict: Verdict) => rows.filter((row) => row.verdict === verdict).length;
   const open = count("open");
 
-  // The questions of one map (or of one grid of dots) stand together under their picture. Every other test is one list.
-  const groupName = shape === "dots" ? "Grid" : "Map";
+  // The questions of one map (of one grid of dots, of one part of the Memory Test) stand together under their picture. Every other test is one list.
+  const groupName = shape === "dots" ? "Grid" : shape === "memory" ? "Part" : "Map";
   const maps: { group: number | null; rows: Row[] }[] = [];
   for (const row of rows) {
     const group = groupOf(row.question.stimulus);
@@ -185,14 +186,37 @@ export function HallReview(props: {
 
       {maps.map((map, m) => {
         const picture = map.group === null ? null : mapPicture(paper, map.group);
+        // The Memory Test: the map the candidate was given to memorise, beside the one the questions were asked on.
+        const study = shape === "memory" && map.group !== null ? studyPicture(paper, map.group) : null;
         return (
           <div key={m}>
             {map.group !== null && (
               <div className="mt-6 border-t border-[#dddddd] pt-4">
                 <h3 className="text-[15px] font-bold text-[#1e2428]">
-                  {groupName} {map.group}
+                  {groupName} {shape === "memory" ? m + 1 : map.group}
                 </h3>
-                {picture ? (
+                {shape === "memory" ? (
+                  <div className="mt-2 grid gap-4 lg:grid-cols-2">
+                    {[
+                      { label: "Memory Screen", hindi: "स्मृति स्क्रीन", src: study },
+                      { label: "Test Screen", hindi: "परीक्षण स्क्रीन", src: picture },
+                    ].map((shown) => (
+                      <figure key={shown.label} className="min-w-0">
+                        <figcaption className="text-[13px] font-bold text-[#3c4043]">
+                          {shown.label} / <span lang="hi">{shown.hindi}</span>
+                        </figcaption>
+                        {shown.src ? (
+                          <div className="mt-1 overflow-x-auto pb-1">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={shown.src} alt={`${shown.label} of part ${m + 1}`} className="block h-auto w-full min-w-[320px] max-w-[560px] select-none border border-[#d9dde0]" draggable={false} />
+                          </div>
+                        ) : (
+                          <p className="mt-1 text-[13px] italic text-[#6b6b6b]">This part has no {shown.label} picture yet.</p>
+                        )}
+                      </figure>
+                    ))}
+                  </div>
+                ) : picture ? (
                   <div className="mt-2 overflow-x-auto pb-1">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={picture} alt={`${groupName} ${map.group}`} className={`block h-auto w-full min-w-[420px] select-none ${shape === "dots" ? "max-w-[640px]" : "max-w-[520px]"}`} draggable={false} />

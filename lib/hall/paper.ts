@@ -16,6 +16,7 @@ import { otherKind } from "../exam/others";
 import type { HallShape } from "../exam/types";
 import type { WatchPaper, WatchQuestion } from "../wt/types";
 import { isFigureNumber } from "./figures";
+import { isMemoryTimes, memoryTimes } from "./memory";
 import { groupOf } from "./types";
 import type { Box, KindSettings, RouteGrid, Stimulus, Table1 } from "./types";
 
@@ -94,6 +95,8 @@ export function isStimulus(value: unknown, shape: HallShape): value is Stimulus 
       return isWhole(value.group) && value.group >= 1 && isWhole(value.size);
     case "yesno":
       return true;
+    case "memory":
+      return isWhole(value.group) && value.group >= 1 && typeof value.study === "string";
   }
 }
 
@@ -129,6 +132,7 @@ export function kindSettingsOf(value: unknown): KindSettings {
     if (typeof value.practice.submitEarly === "boolean") practice.submitEarly = value.practice.submitEarly;
     settings.practice = practice;
   }
+  if (isMemoryTimes(value.memory)) settings.memory = { studyMin: value.memory.studyMin, answerMin: value.memory.answerMin, gapMin: value.memory.gapMin };
   return settings;
 }
 
@@ -158,7 +162,16 @@ export function asHallPaper(paper: WatchPaper): HallPaper | null {
 }
 
 /** The numbers an instruction text may name: see fillInstruction. */
-export interface InstructionCounts { questions: number; minutes: number; maps: number; perMap: number | null }
+export interface InstructionCounts {
+  questions: number;
+  minutes: number;
+  maps: number;
+  perMap: number | null;
+  /** The Memory Test only: the minutes of a Memory Screen, of a Test Screen and of the interval between two parts. */
+  studyMin?: number;
+  answerMin?: number;
+  gapMin?: number;
+}
 
 /**
  * The counts of a paper: maps = distinct `group` values of its route questions (0 for other shapes);
@@ -167,24 +180,27 @@ export interface InstructionCounts { questions: number; minutes: number; maps: n
  * A plain WatchPaper may be given as well as a HallPaper: its questions
  * count, and one without a route stimulus belongs to no map.
  */
-export function instructionCounts(paper: { timeLimitMin: number; questions: readonly ({ stimulus?: unknown } | WatchQuestion)[] }): InstructionCounts {
+export function instructionCounts(paper: { timeLimitMin: number; questions: readonly ({ stimulus?: unknown } | WatchQuestion)[]; category?: string; kindSettings?: KindSettings }): InstructionCounts {
   const sizes = new Map<number, number>();
   for (const question of paper.questions) {
     const stimulus = "stimulus" in question ? question.stimulus : undefined;
-    // The maps of a Spatial Scanning paper, or the grids of a Concentration paper: a paper holds one of the two.
-    const group = isStimulus(stimulus, "route") || isStimulus(stimulus, "dots") ? groupOf(stimulus) : null;
+    // The maps of a Spatial Scanning paper, the grids of a Concentration paper or the parts of a Memory paper: a paper holds one kind.
+    const group = isStimulus(stimulus, "route") || isStimulus(stimulus, "dots") || isStimulus(stimulus, "memory") ? groupOf(stimulus) : null;
     if (group !== null) sizes.set(group, (sizes.get(group) ?? 0) + 1);
   }
   const each = Array.from(sizes.values());
   const perMap = each.length > 0 && each.every((size) => size === each[0]) ? each[0] : null;
-  return { questions: paper.questions.length, minutes: paper.timeLimitMin, maps: sizes.size, perMap };
+  const counts: InstructionCounts = { questions: paper.questions.length, minutes: paper.timeLimitMin, maps: sizes.size, perMap };
+  // A Memory paper also names the minutes of its screens: its own where they are set, the sample's otherwise.
+  return otherKind(paper.category)?.shape === "memory" ? { ...counts, ...memoryTimes(paper.kindSettings) } : counts;
 }
 
-const MARKS = /\{(questions|minutes|maps|perMap)\}/g;
+const MARKS = /\{(questions|minutes|maps|perMap|studyMin|answerMin|gapMin)\}/g;
 
 /**
- * Replaces {questions}, {minutes}, {maps} and {perMap} in a text. A mark with nothing to put (perMap null)
- * and any other text in braces are left exactly as they are.
+ * Replaces {questions}, {minutes}, {maps} and {perMap} in a text, and on a Memory paper {studyMin},
+ * {answerMin} and {gapMin}. A mark with nothing to put (perMap null) and any other text in braces are left
+ * exactly as they are.
  *
  * The starting instruction text of a test names the number of questions
  * and the minutes inside its sentences. It is written with these marks so

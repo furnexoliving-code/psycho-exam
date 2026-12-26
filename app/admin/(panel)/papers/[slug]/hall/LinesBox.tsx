@@ -13,10 +13,10 @@ import { Said } from "./Said";
 import { NO_ANSWER_FROM_PORTAL } from "./useRun";
 
 /** The tests whose questions are typed lines. The Intelligence Test is pictures and has no box. */
-type TypedShape = "digits" | "ordering" | "statement" | "route" | "dots" | "yesno";
+type TypedShape = "digits" | "ordering" | "statement" | "route" | "dots" | "yesno" | "memory";
 
 /** The routes of a map and the questions of a grid depend on the line that opens their group, so such a text is read whole. */
-const isGrouped = (shape: TypedShape) => shape === "route" || shape === "dots";
+const isGrouped = (shape: TypedShape) => shape === "route" || shape === "dots" || shape === "memory";
 
 /** What the typed text comes to, said under the box while the admin types. */
 interface Reading {

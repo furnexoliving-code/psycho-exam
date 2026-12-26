@@ -107,6 +107,7 @@ const DRAWABLE: Readonly<Record<HallShape, readonly DrawName[]>> = {
   statement: [],
   dots: [],
   yesno: [],
+  memory: [],
 };
 
 /** The names the portal can draw for a kind, in the order the help box lists them. */

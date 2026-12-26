@@ -12,7 +12,7 @@
 import type { HallShape } from "@/lib/exam/types";
 import type { AdminHallRow } from "@/lib/hall/db";
 import type { HallQuestion } from "@/lib/hall/paper";
-import { gridsText, routesText, shapeModule } from "@/lib/hall/shapes";
+import { gridsText, opensPart, partsText, routesText, shapeModule } from "@/lib/hall/shapes";
 import type { StoredLine } from "@/lib/hall/types";
 
 /** One call saves at most this many questions; a longer paste goes in several calls. */
@@ -34,12 +34,14 @@ function isTyped(line: string): boolean {
 
 /**
  * The line that opens a map in a text of routes ("Map 2 | the picture | 10")
- * or a grid in a text of dot questions ("Grid 2 | the picture"), as the rules
- * of the test read it. No other test has such a line.
+ * or a grid in a text of dot questions ("Grid 2 | the picture") or a part in a
+ * text of stations ("Part 2 | its two pictures"), as the rules of the test
+ * read it. No other test has such a line.
  */
 function opensGroup(shape: HallShape, line: string): boolean {
   if (shape === "route") return /^map(?![a-z])/i.test(line.trim());
   if (shape === "dots") return /^grid(?![a-z])/i.test(line.trim());
+  if (shape === "memory") return opensPart(line);
   return false;
 }
 
@@ -62,7 +64,7 @@ export function batchesOf(shape: HallShape, text: string): string[] {
   const lines = linesOf(text);
   const out: string[] = [];
 
-  if (shape === "route" || shape === "dots") {
+  if (shape === "route" || shape === "dots" || shape === "memory") {
     const maps: { lines: string[]; routes: number }[] = [];
     for (const line of lines) {
       if (opensGroup(shape, line) || maps.length === 0) maps.push({ lines: [], routes: 0 });
@@ -114,6 +116,7 @@ export function storedLine(row: AdminHallRow): StoredLine {
 export function savedText(shape: HallShape, rows: readonly AdminHallRow[]): string {
   if (shape === "route") return routesText(rows.map(storedLine));
   if (shape === "dots") return gridsText(rows.map(storedLine));
+  if (shape === "memory") return partsText(rows.map(storedLine));
   const rules = shapeModule(shape);
   return rows
     .flatMap((row) => {
@@ -145,6 +148,6 @@ export function asQuestion(row: AdminHallRow): HallQuestion | null {
  * digits ...". In a box of one line they tell the admin nothing.
  */
 export function withoutLine(message: string): string {
-  const said = message.replace(/^(?:Line \d+|(?:Map|Grid) \d+, line \d+): /, "");
+  const said = message.replace(/^(?:Line \d+|(?:Map|Grid|Part) \d+, line \d+): /, "");
   return said === message ? message : said.charAt(0).toUpperCase() + said.slice(1);
 }

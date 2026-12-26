@@ -22,7 +22,7 @@ process.on("exit", () => rmSync(out, { recursive: true, force: true }));
 
 // index.ts pulls in the rest of lib/exam and ALP's own table (lib/wt/categories.ts).
 execSync(
-  `npx tsc lib/exam/index.ts lib/hall/types.ts lib/hall/paper.ts lib/hall/figures.ts --outDir "${out}" --rootDir . --module commonjs --target ES2022 --strict --skipLibCheck`,
+  `npx tsc lib/exam/index.ts lib/hall/types.ts lib/hall/paper.ts lib/hall/figures.ts lib/hall/memory.ts --outDir "${out}" --rootDir . --module commonjs --target ES2022 --strict --skipLibCheck`,
   { cwd: root, stdio: "inherit" },
 );
 
@@ -33,6 +33,8 @@ const others = lib("exam/others.js");
 const exam = lib("exam/index.js");
 const { ASM } = lib("exam/asm.js");
 const { SC } = lib("exam/sc.js");
+const { METRO } = lib("exam/metro.js");
+const memoryClock = lib("hall/memory.js");
 const hall = lib("hall/paper.js");
 const figures = lib("hall/figures.js");
 const hallTypes = lib("hall/types.js");
@@ -62,7 +64,7 @@ const tests = exams.flatMap((e) => e.tests.map((t) => ({ exam: e.id, ...t })));
 const kinds = exams.flatMap((e) => e.kinds.map((k) => ({ exam: e.id, ...k })));
 const alpIds = categories.CATEGORIES.map((c) => c.id);
 const alpBatteries = categories.BATTERIES.map((b) => b.id);
-const SHAPES = ["strip", "digits", "route", "ordering", "statement", "dots", "yesno"];
+const SHAPES = ["strip", "digits", "route", "ordering", "statement", "dots", "yesno", "memory"];
 
 check(exams.length > 0 && new Set(exams.map((e) => e.id)).size === exams.length, "every exam of the catalogue has an id of its own");
 // The form the database ties a kind to its exam by: the exam, an underscore, a name (supabase/station-master.sql).
@@ -74,7 +76,7 @@ check(tests.every((t) => Number.isInteger(t.key) && !(t.key >= 1 && t.key <= 5))
 check(tests.every((t) => !alpBatteries.includes(t.key)), "no test key is the number of an ALP battery");
 check(
   exams.every((e, i) => e.tests.every((t) => t.key === (i + 1) * 100 + t.order)),
-  "a test key is the exam's hundred plus the test's place (asm: 101 to 105, section-controller: 201 to 205)",
+  "a test key is the exam's hundred plus the test's place (asm: 101 to 105, section-controller: 201 to 205, train-operator: 301 to 305)",
 );
 check(
   exams.every((e) => same(e.tests.map((t) => t.order), range(1, e.tests.length))),
@@ -91,7 +93,7 @@ check(
   exams.every((e) => e.tests.every((t) => e.kinds.some((k) => k.test === t.key))),
   "every test has a kind of paper",
 );
-check(kinds.every((k) => k.engine === "hall" && SHAPES.includes(k.shape)), "every kind is sat on the hall screen in one of the seven shapes");
+check(kinds.every((k) => k.engine === "hall" && SHAPES.includes(k.shape)), "every kind is sat on the hall screen in one of the eight shapes");
 check(
   kinds.every((k) => Number.isInteger(k.starts.instructionMin) && k.starts.instructionMin > 0 && Number.isInteger(k.starts.testMin) && k.starts.testMin > 0),
   "the minutes a new paper starts with are whole and above zero",
@@ -305,13 +307,83 @@ all("testKeyOf gives each of the 23 ALP kinds its own battery", ALP_TODAY, ([id,
 all("testKeyOf is 2 for an unknown kind", UNKNOWN, (id) => exam.testKeyOf(id) !== 2);
 all("isScoredKind is true for every ALP kind and every unknown kind", ALP_AND_UNKNOWN, (id) => exam.isScoredKind(id) !== true);
 
-// Numbers: 101 to 105 are Station Master's, 201 to 205 Section Controller's, and nothing else is anybody's.
-const taken = (n) => (n >= 101 && n <= 105) || (n >= 201 && n <= 205);
+// Metro (series "train-operator"): the five tests of the sample aptitude test the owner supplied.
+// Test 1 is the map-memory test built as ALP's Railway Track Route Test; Tests 2 and 4 are picture
+// questions with the choices 1 to 5; Test 3 is one with six figures lettered A to F.
+const METRO_KINDS = [
+  { id: "train-operator_memory", test: 301, shape: "memory", title: "Memory Test", hindi: "स्मृति परीक्षण", scored: true },
+  { id: "train-operator_intelligence", test: 302, shape: "strip", title: "Intelligence Test", hindi: "बुद्धि परीक्षण", scored: true },
+  { id: "train-operator_observation", test: 303, shape: "strip", title: "Power of Observation Test", hindi: "अवलोकन क्षमता परीक्षण", scored: true },
+  { id: "train-operator_field", test: 304, shape: "strip", title: "Field Independence Test", hindi: "फील्ड इंडीपेंडेंस परीक्षण", scored: true },
+  { id: "train-operator_personality", test: 305, shape: "statement", title: "Personality Test", hindi: "व्यक्तित्व परीक्षण", scored: false },
+];
+check(others.otherExam("train-operator") === METRO && METRO.id === "train-operator", "the exam train-operator (Metro) is in the catalogue");
+check(same(METRO.kinds.map((k) => [k.id, k.test, k.shape, k.title, k.hindi]), METRO_KINDS.map((k) => [k.id, k.test, k.shape, k.title, k.hindi])), "train-operator has its five kinds, each on its test and in its shape");
+check(same(METRO.tests.map((t) => [t.key, t.order, t.title, t.hindi, t.scored]), METRO_KINDS.map((k, i) => [k.test, i + 1, k.title, k.hindi, k.scored])), "train-operator has the tests 301 to 305 in the sample's order and under its names; only the Personality Test is not marked");
+check(same(METRO.kinds.map((k) => k.strip ?? null), [null, null, { letters: true, choices: 6 }, null, null]), "only the Power of Observation Test has letters under its pictures: six of them, A to F");
+check(same(METRO.mock, { cutOffT: 42, gapMin: 1, outOf30: false }), "a new Full Mock of train-operator starts with cut-off 42, a break of 1 minute and no marks out of 30");
+check(
+  existsSync(join(root, "supabase/series.sql")) && readFileSync(join(root, "supabase/series.sql"), "utf8").includes("('train-operator', 'Metro Train Operator & Station Controller'"),
+  "the test series train-operator, which the exam is named after, is made by supabase/series.sql",
+);
+check(!/TCS|\biON\b|GMRC|DMRC|RRB/.test(JSON.stringify(METRO.banner)), "the banner of train-operator names no board, no metro company and no vendor");
+for (const k of METRO_KINDS) {
+  const got = { examOfKind: exam.examOfKind(k.id), isAlpKind: exam.isAlpKind(k.id), engineOf: exam.engineOf(k.id), shapeOf: exam.shapeOf(k.id), testKeyOf: exam.testKeyOf(k.id), isScoredKind: exam.isScoredKind(k.id) };
+  const want = { examOfKind: "train-operator", isAlpKind: false, engineOf: "hall", shapeOf: k.shape, testKeyOf: k.test, isScoredKind: k.scored };
+  check(same(got, want), `${k.id}: exam train-operator, hall screen, shape ${k.shape}, test ${k.test}, ${k.scored ? "marked" : "not marked"}`, same(got, want) ? "" : show(got));
+}
+check(METRO.banner.badge === "AS PER METRO EXAM PATTERN" && [ASM, SC].every((e) => e.banner.badge === undefined), "Metro's banner does not claim the railways' RDSO pattern; the two railway exams keep the banner they had");
+check([ASM, SC].every((e) => e.kinds.every((k) => k.strip === undefined)), "no kind of Station Master or Section Controller has letters under its pictures: they are as they were");
+
+// The clock of the Memory Test: what is on screen follows from the seconds gone by.
+{
+  const T = memoryClock.MEMORY_TIMES;
+  const PART_ONE = { v: 1, t: "memory", group: 1, study: "https://pictures.example/memory-1.png" };
+  check(same(T, { studyMin: 1, answerMin: 1, gapMin: 1 }), "the Memory Test starts with the sample's times: one minute a screen and a one-minute interval");
+  check(same([1, 2, 3, 0].map((parts) => memoryClock.memoryMinutes(T, parts)), [2, 5, 8, 2]), "memoryMinutes: 2 minutes for one part, 5 for two, 8 for three; a paper with no part yet counts as one");
+  check(memoryClock.memoryMinutes({ studyMin: 2, answerMin: 2, gapMin: 0 }, 2) === 8, "memoryMinutes: no interval between the parts adds nothing");
+  const at = (sec, parts = 2, total = 300, times = T) => memoryClock.memoryAt(times, parts, total, sec);
+  const walk = [0, 59, 60, 119, 120, 179, 180, 239, 240, 299, 300].map((sec) => at(sec));
+  check(
+    same(walk, [
+      { phase: "study", part: 0, leftSec: 60 },
+      { phase: "study", part: 0, leftSec: 1 },
+      { phase: "answer", part: 0, leftSec: 60 },
+      { phase: "answer", part: 0, leftSec: 1 },
+      { phase: "gap", part: 0, leftSec: 60 },
+      { phase: "gap", part: 0, leftSec: 1 },
+      { phase: "study", part: 1, leftSec: 60 },
+      { phase: "study", part: 1, leftSec: 1 },
+      { phase: "answer", part: 1, leftSec: 60 },
+      { phase: "answer", part: 1, leftSec: 1 },
+      { phase: "answer", part: 1, leftSec: 0 },
+    ]),
+    "memoryAt walks the sample's five minutes: memory, test, interval, memory, test, each for one minute",
+    show(walk),
+  );
+  check(same(at(130, 2, 240, { studyMin: 1, answerMin: 1, gapMin: 0 }), { phase: "study", part: 1, leftSec: 50 }), "memoryAt: with no interval the next Memory Screen follows the Test Screen at once");
+  check(same(at(130, 1, 180), { phase: "answer", part: 0, leftSec: 50 }), "memoryAt: the last Test Screen stays open until the paper's own clock ends, should that be longer");
+  check(same(at(-5), { phase: "study", part: 0, leftSec: 60 }) && same(at(9999), { phase: "answer", part: 1, leftSec: 0 }), "memoryAt: a time before the start is the first screen, a time after the end the last");
+  check(same([at(0), at(60), at(120), at(180), at(240)].map(memoryClock.memoryPartsShown), [0, 1, 1, 1, 2]), "memoryPartsShown: the questions of a part count as shown from the moment its Test Screen opens");
+  check(same(memoryClock.memoryTimes({ memory: { studyMin: 2, answerMin: 3, gapMin: 0 } }), { studyMin: 2, answerMin: 3, gapMin: 0 }) && same(memoryClock.memoryTimes({}), T) && same(memoryClock.memoryTimes(null), T), "memoryTimes: a paper's own times where they are set, the sample's otherwise");
+  all("memoryTimes: times that are no whole minutes a screen may have fall back to the sample's", [{ studyMin: 0, answerMin: 1, gapMin: 1 }, { studyMin: 1, answerMin: 1.5, gapMin: 1 }, { studyMin: 1, answerMin: 1, gapMin: -1 }, { studyMin: "1", answerMin: 1, gapMin: 1 }, { studyMin: 1, answerMin: 1 }, { studyMin: 31, answerMin: 1, gapMin: 1 }, [], "x"], (bad) => !same(memoryClock.memoryTimes({ memory: bad }), T));
+  check(same(hall.kindSettingsOf({ memory: { studyMin: 2, answerMin: 2, gapMin: 1, extra: 9 }, practice: { skipInstructions: true } }), { practice: { skipInstructions: true }, memory: { studyMin: 2, answerMin: 2, gapMin: 1 } }), "kindSettingsOf lets a Memory paper's three times through, and nothing else stored with them");
+  check(same(hall.kindSettingsOf({ memory: { studyMin: 0, answerMin: 2, gapMin: 1 } }), {}), "kindSettingsOf leaves out times that are not sound");
+  check(hallTypes.groupOf(PART_ONE) === 1 && hallTypes.groupOf({ ...PART_ONE, group: 3 }) === 3, "groupOf gives a question of the Memory Test its part");
+  const made = (groups) => ({ category: "train-operator_memory", timeLimitMin: 5, kindSettings: {}, questions: groups.map((group, i) => ({ id: `q${i}`, stimulus: { ...PART_ONE, group } })) });
+  check(same(hall.instructionCounts(made([1, 1, 1, 2, 2, 2])), { questions: 6, minutes: 5, maps: 2, perMap: 3, studyMin: 1, answerMin: 1, gapMin: 1 }), "instructionCounts: the parts of a Memory paper are counted as its maps, and its three times are named", show(hall.instructionCounts(made([1, 1, 1, 2, 2, 2]))));
+  check(hall.fillInstruction("{maps} parts, {studyMin} + {answerMin}, interval {gapMin}", hall.instructionCounts(made([1, 2]))) === "2 parts, 1 + 1, interval 1", "fillInstruction fills the three times of a Memory paper");
+  check(hall.fillInstruction("{studyMin}", { questions: 1, minutes: 1, maps: 0, perMap: null }) === "{studyMin}", "fillInstruction leaves a time of the Memory Test as the mark on any other paper");
+}
+
+// Numbers: 101 to 105 are Station Master's, 201 to 205 Section Controller's, 301 to 305 Metro's, and nothing else is anybody's.
+const taken = (n) => (n >= 101 && n <= 105) || (n >= 201 && n <= 205) || (n >= 301 && n <= 305);
 const OTHER_NUMBERS = [...range(-1, 1000).filter((n) => !taken(n)), null, undefined, Number.NaN, 101.5, "101", "1"];
-all("otherTest knows no number but 101 to 105 and 201 to 205", OTHER_NUMBERS, (n) => others.otherTest(n) !== undefined);
+all("otherTest knows no number but 101 to 105, 201 to 205 and 301 to 305", OTHER_NUMBERS, (n) => others.otherTest(n) !== undefined);
+check(same(range(301, 305).map((n) => others.otherTest(n)?.order), [1, 2, 3, 4, 5]), "otherTest gives 301 to 305 their places 1 to 5");
 check(same(range(201, 205).map((n) => others.otherTest(n)?.order), [1, 2, 3, 4, 5]), "otherTest gives 201 to 205 their places 1 to 5");
 check(same(range(101, 105).map((n) => others.otherTest(n)?.order), [1, 2, 3, 4, 5]), "otherTest gives 101 to 105 their places 1 to 5");
-all("otherExam knows no exam but asm and section-controller", ["alp", "", null, undefined, "ASM", "nonsense", "asm ", "section_controller", "Section-Controller", "sc"], (id) => others.otherExam(id) !== undefined);
+all("otherExam knows no exam but asm, section-controller and train-operator", ["alp", "", null, undefined, "ASM", "nonsense", "asm ", "section_controller", "Section-Controller", "sc", "metro", "train_operator", "Train-Operator"], (id) => others.otherExam(id) !== undefined);
 
 {
   const batteries = categories.HALL_ORDER.flatMap((id, i) => {
@@ -380,6 +452,7 @@ const GOOD = {
   statement: { v: 1, t: "statement", en: ["Yes", "Sometimes", "No"], hi: ["हाँ", "कभी-कभी", "नहीं"] },
   dots: { v: 1, t: "dots", group: 1, size: 5 },
   yesno: { v: 1, t: "yesno" },
+  memory: { v: 1, t: "memory", group: 1, study: "https://pictures.example/memory-1.png" },
 };
 const GRID = {
   cols: 8,
@@ -466,6 +539,15 @@ const BAD = {
   ],
   // A statement answered Y or N holds nothing beside its shape: its words are the question's prompt.
   yesno: [],
+  memory: [
+    without(GOOD.memory, "group"),
+    { ...GOOD.memory, group: 0 },
+    { ...GOOD.memory, group: 1.5 },
+    { ...GOOD.memory, group: "1" },
+    without(GOOD.memory, "study"),
+    { ...GOOD.memory, study: 7 },
+    { ...GOOD.memory, study: null },
+  ],
 };
 
 for (const shape of SHAPES) {

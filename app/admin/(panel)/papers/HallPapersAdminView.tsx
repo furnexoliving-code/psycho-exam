@@ -30,7 +30,7 @@ export async function HallPapersAdminView({ exam, papers, error, saved }: { exam
     return { test, kinds, papers: papers.filter((paper) => kinds.some((kind) => kind.id === paper.category)) };
   });
   const choices: NewPaperChoice[] = tests.flatMap(({ test, kinds }) =>
-    kinds.map((kind) => ({ kind: kind.id, label: `Test ${test.order} · ${test.title}`, title: test.title, instructionMin: kind.starts.instructionMin, testMin: kind.starts.testMin })),
+    kinds.map((kind) => ({ kind: kind.id, label: `Test ${test.order} · ${test.title}`, title: test.title, instructionMin: kind.starts.instructionMin, testMin: kind.starts.testMin, ...(kind.shape === "memory" ? { clockByParts: true } : {}) })),
   );
   const published = papers.filter((paper) => paper.isPublished).length;
 

@@ -13,6 +13,8 @@ export interface NewPaperChoice {
   title: string;
   instructionMin: number;
   testMin: number;
+  /** True for a test whose minutes follow its parts (the Memory Test): the form then asks for no test time. */
+  clockByParts?: boolean;
 }
 
 /**
@@ -63,19 +65,25 @@ export function NewHallPaperForm({ exam, choices }: { exam: string; choices: New
             className="h-[38px] w-[110px] rounded border border-gray-400 bg-white px-3 py-2 text-[14px]"
           />
         </label>
-        <label className="block">
-          <span className="mb-1 block text-[12px] font-semibold text-gray-700">Minutes for the test</span>
-          <input
-            name="time_limit_min"
-            type="number"
-            min={1}
-            max={300}
-            required
-            value={testMin ?? String(chosen.testMin)}
-            onChange={(e) => setTestMin(e.target.value)}
-            className="h-[38px] w-[110px] rounded border border-gray-400 bg-white px-3 py-2 text-[14px]"
-          />
-        </label>
+        {chosen.clockByParts ? (
+          <p className="max-w-[260px] pb-1 text-[11px] leading-snug text-gray-600">
+            Minutes for the test: set by the portal from the parts you add (Memory Screen, Test Screen and the interval, one minute each to start with).
+          </p>
+        ) : (
+          <label className="block">
+            <span className="mb-1 block text-[12px] font-semibold text-gray-700">Minutes for the test</span>
+            <input
+              name="time_limit_min"
+              type="number"
+              min={1}
+              max={300}
+              required
+              value={testMin ?? String(chosen.testMin)}
+              onChange={(e) => setTestMin(e.target.value)}
+              className="h-[38px] w-[110px] rounded border border-gray-400 bg-white px-3 py-2 text-[14px]"
+            />
+          </label>
+        )}
         <PendingButton pendingLabel="Making the paper…" className="rounded bg-indigo-800 px-6 py-2 text-sm font-semibold text-white hover:bg-indigo-900 disabled:opacity-60">
           Make the paper
         </PendingButton>

@@ -25,7 +25,7 @@ export function HallMockBegin({ slug, exam, restMin, candidate, photoUrl = null 
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-white font-exam">
-      <PortalBanner tag={spec?.banner.tag} strip={spec?.banner.strip} notice={spec?.banner.notice} showInstructions={false} onGeneral={() => setPage(1)} />
+      <PortalBanner tag={spec?.banner.tag} strip={spec?.banner.strip} notice={spec?.banner.notice} badge={spec?.banner.badge} showInstructions={false} onGeneral={() => setPage(1)} />
 
       <div className="flex items-center justify-between border-b border-[#dcdcdc] bg-[#cfe3f5] px-5 py-2">
         <h1 className="text-[17px] font-bold text-[#333]">{page === 1 ? "Instructions" : "Other Important Instructions"}</h1>

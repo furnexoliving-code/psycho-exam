@@ -17,6 +17,12 @@
  * and how many choices the question has (2 to 6; left out: 5). `stripLine`
  * writes such a line, so no form has to know the format.
  *
+ * Where the figures of a picture carry letters instead of numbers (Metro's
+ * Power of Observation Test: six figures A to F), the third part names the
+ * letters and the answer is a letter:
+ *
+ *     https://.../1.png | B | A-F
+ *
  * Relative imports only, and no server code: the test script compiles this
  * file with plain tsc, and the form in the browser uses it too.
  */
@@ -65,8 +71,8 @@ export function isPictureAddress(value: unknown): value is string {
 }
 
 /** The line of one picture question, as `parse` reads it. `answer` empty or null: not set yet. */
-export function stripLine(imageUrl: string, answer: OptionValue | "" | null = null, choices: number = STRIP_CHOICES): string {
-  return `${imageUrl} | ${answer ?? ""} | ${choices}`;
+export function stripLine(imageUrl: string, answer: OptionValue | "" | null = null, choices: number = STRIP_CHOICES, letters: boolean = false): string {
+  return `${imageUrl} | ${answer ?? ""} | ${letters ? `A-${STRIP_LETTERS[Math.min(CHOICES_MAX, Math.max(CHOICES_MIN, choices)) - 1]}` : choices}`;
 }
 
 /** The typed lines of a box with their numbers from 1. Empty lines and lines that start with # are passed over, but still counted. */
@@ -82,9 +88,32 @@ function choicesTo(count: number): number[] {
   return Array.from({ length: count }, (_, i) => i + 1);
 }
 
+/** The letters a picture's figures may carry, in order. */
+const STRIP_LETTERS = "ABCDEF";
+
+/** The choices of a question whose figures carry letters: A, B, C and so on. */
+function lettersTo(count: number): string[] {
+  return STRIP_LETTERS.slice(0, count).split("");
+}
+
 /** True when the choices are the whole numbers from 1 up, at least `min` and at most `max` of them. */
 export function countsFromOne(options: readonly OptionValue[], min: number, max: number): boolean {
   return options.length >= min && options.length <= max && options.every((option, i) => option === i + 1);
+}
+
+/** True when the choices of a picture are letters (A, B, C, ...) and not numbers. */
+export function stripHasLetters(options: readonly OptionValue[]): boolean {
+  return options.length > 0 && typeof options[0] === "string";
+}
+
+/** True when the choices are the letters from A on, at least `min` and at most `max` of them. */
+function lettersFromA(options: readonly OptionValue[], min: number, max: number): boolean {
+  return options.length >= min && options.length <= max && options.every((option, i) => option === STRIP_LETTERS[i]);
+}
+
+/** "1 to 5" or "A to F": the choices of a picture in words. */
+export function stripRange(count: number, letters: boolean): string {
+  return letters ? `A to ${STRIP_LETTERS[count - 1]}` : `1 to ${count}`;
 }
 
 function parse(text: string, _settings: KindSettings): { questions: ParsedQuestion[]; problems: Problem[] } {
@@ -101,7 +130,16 @@ function parse(text: string, _settings: KindSettings): { questions: ParsedQuesti
     const choicesText = parts[2] ?? "";
     let choices = STRIP_CHOICES;
     let choicesKnown = true;
-    if (choicesText !== "") {
+    // "A-F": the figures carry the letters A to F, and the answer is a letter.
+    const lettered = /^A\s*-\s*([A-Z])$/i.exec(choicesText);
+    const letters = lettered !== null;
+    if (lettered) {
+      choices = STRIP_LETTERS.indexOf(lettered[1].toUpperCase()) + 1;
+      if (!(choices >= CHOICES_MIN && choices <= CHOICES_MAX)) {
+        faults.push(`the letters of the choices are written like A-F, and the last one may be B to ${STRIP_LETTERS[CHOICES_MAX - 1]}. Found "${choicesText}".`);
+        choicesKnown = false;
+      }
+    } else if (choicesText !== "") {
       choices = /^\d$/.test(choicesText) ? Number(choicesText) : NaN;
       if (!(choices >= CHOICES_MIN && choices <= CHOICES_MAX)) {
         faults.push(`the number of choices must be from ${CHOICES_MIN} to ${CHOICES_MAX}. Found "${choicesText}".`);
@@ -110,18 +148,24 @@ function parse(text: string, _settings: KindSettings): { questions: ParsedQuesti
     }
 
     const answerText = parts[1] ?? "";
-    let typedAnswer: number | null = null;
+    let typedAnswer: OptionValue | null = null;
     if (answerText !== "" && choicesKnown) {
-      const answer = /^\d{1,2}$/.test(answerText) ? Number(answerText) : NaN;
-      if (answer >= 1 && answer <= choices) typedAnswer = answer;
-      else faults.push(`answer ${answerText} is not one of the choices 1 to ${choices}.`);
+      if (letters) {
+        const answer = lettersTo(choices).find((letter) => letter === answerText.toUpperCase());
+        if (answer !== undefined) typedAnswer = answer;
+        else faults.push(`answer ${answerText} is not one of the choices ${stripRange(choices, true)}.`);
+      } else {
+        const answer = /^\d{1,2}$/.test(answerText) ? Number(answerText) : NaN;
+        if (answer >= 1 && answer <= choices) typedAnswer = answer;
+        else faults.push(`answer ${answerText} is not one of the choices 1 to ${choices}.`);
+      }
     }
 
     if (faults.length > 0) {
       for (const fault of faults) problems.push({ line: line.n, message: `Line ${line.n}: ${fault}` });
       continue;
     }
-    questions.push({ promptEn: "", promptHi: "", options: choicesTo(choices), stimulus: { v: 1, t: "strip" }, imageUrl: address, typedAnswer });
+    questions.push({ promptEn: "", promptHi: "", options: letters ? lettersTo(choices) : choicesTo(choices), stimulus: { v: 1, t: "strip" }, imageUrl: address, typedAnswer });
   }
   return { questions, problems };
 }
@@ -139,11 +183,18 @@ function check(question: StoredQuestion, _settings: KindSettings): string[] {
   if (!question.imageUrl) out.push("the picture is missing.");
   else if (!isPictureAddress(question.imageUrl)) out.push("the address of the picture is not a link.");
 
-  const inOrder = countsFromOne(question.options, CHOICES_MIN, CHOICES_MAX);
-  if (!inOrder) out.push(`the choices must be the numbers 1, 2, 3 and so on, from ${CHOICES_MIN} to ${CHOICES_MAX} of them. Add the question again.`);
+  const letters = stripHasLetters(question.options);
+  const inOrder = letters ? lettersFromA(question.options, CHOICES_MIN, CHOICES_MAX) : countsFromOne(question.options, CHOICES_MIN, CHOICES_MAX);
+  if (!inOrder) {
+    out.push(
+      letters
+        ? `the choices must be the letters A, B, C and so on, from ${CHOICES_MIN} to ${CHOICES_MAX} of them. Add the question again.`
+        : `the choices must be the numbers 1, 2, 3 and so on, from ${CHOICES_MIN} to ${CHOICES_MAX} of them. Add the question again.`,
+    );
+  }
 
   if (question.answer === "") out.push(NO_ANSWER);
-  else if (inOrder && !question.options.includes(question.answer)) out.push(`answer ${question.answer} is not one of the choices 1 to ${question.options.length}.`);
+  else if (inOrder && !question.options.includes(question.answer)) out.push(`answer ${question.answer} is not one of the choices ${stripRange(question.options.length, letters)}.`);
   return out;
 }
 

@@ -96,7 +96,11 @@ function minutesWords(minutes: number): string {
  * number of his own stays as he typed it.
  */
 function filled(text: string, counts: InstructionCounts): string {
-  return fillInstruction(text.replace(/\{minutes\} minute\(s\)/g, minutesWords(counts.minutes)), counts);
+  const worded = text.replace(/\{(minutes|studyMin|answerMin|gapMin)\} minute\(s\)/g, (mark: string, name: "minutes" | "studyMin" | "answerMin" | "gapMin") => {
+    const value = counts[name];
+    return typeof value === "number" ? minutesWords(value) : mark;
+  });
+  return fillInstruction(worded, counts);
 }
 
 /** The body of the instruction screen of one hall paper (A1, A12, A13): the grey bar, the test's title in both

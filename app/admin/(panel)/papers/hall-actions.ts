@@ -10,10 +10,11 @@ import { OTHER_EXAMS, otherExam, otherExamOfKind, otherKind, otherTest } from "@
 import type { ExamKind, ExamSpec } from "@/lib/exam/types";
 import { loadHallPaperForAdmin, type AdminHallRow } from "@/lib/hall/db";
 import { insertWarnings } from "@/lib/hall/inserts";
+import { MEMORY_MINUTES_MAX, MEMORY_TIMES, memoryMinutes, memoryTimes } from "@/lib/hall/memory";
 import { startingInstructions } from "@/lib/hall/instructions";
 import { isTable1 } from "@/lib/hall/paper";
 import { NOT_READY, stationMasterReady } from "@/lib/hall/ready";
-import { checkGrids, checkMaps, checkQuestions, gridHeader, gridNotes, isPictureAddress, mapHeader, readKey, shapeModule } from "@/lib/hall/shapes";
+import { checkGrids, checkMaps, checkParts, checkQuestions, gridHeader, gridNotes, isPictureAddress, mapHeader, partHeader, partNotes, readKey, shapeModule } from "@/lib/hall/shapes";
 import { OFFICIAL_TABLE1, groupOf, type KindSettings, type ParsedQuestion, type ShapeModule, type StoredQuestion, type Table1 } from "@/lib/hall/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -25,7 +26,7 @@ import { RESULT_VIEW_LABELS } from "./[slug]/labels";
 
 /**
  * Everything the panel does to a paper of an exam other than ALP
- * (Station Master, Section Controller).
+ * (Station Master, Section Controller, Metro).
  *
  * Every action starts the same way: the caller must be an editor, the
  * database must have had supabase/station-master.sql, and the paper must be
@@ -215,8 +216,9 @@ async function finish(paper: { slug: string; name: string }, action: string, det
   await logAction(action, `${paper.name} (${paper.slug})${details ? `: ${details}` : ""}`);
 }
 
-function asStored(row: AdminHallRow): StoredQuestion {
-  return { position: row.position, options: row.options, answer: row.answer, imageUrl: row.imageUrl, stimulus: row.stimulus };
+/** A stored row as the checks read it. The name of a station (Memory Test) is in its prompt, and the check of the parts asks for it. */
+function asStored(row: AdminHallRow): StoredQuestion & { promptEn: string } {
+  return { position: row.position, options: row.options, answer: row.answer, imageUrl: row.imageUrl, stimulus: row.stimulus, promptEn: row.promptEn };
 }
 
 /** The map (or the grid of dots) a stored question belongs to; null for a question of any other test. */
@@ -224,9 +226,48 @@ function mapOf(row: AdminHallRow): number | null {
   return groupOf(row.stimulus);
 }
 
-/** What a group of questions under one picture is called on this paper: a map, or a grid. */
-function groupWord(paper: Opened): "Map" | "Grid" {
-  return paper.kind.shape === "dots" ? "Grid" : "Map";
+/** What a group of questions under one picture is called on this paper: a map, a grid, or a part of the Memory Test. */
+function groupWord(paper: Opened): "Map" | "Grid" | "Part" {
+  return paper.kind.shape === "dots" ? "Grid" : paper.kind.shape === "memory" ? "Part" : "Map";
+}
+
+/** How many parts (maps, grids) the stored questions make. */
+function groupsOf(rows: readonly AdminHallRow[]): number {
+  return new Set(rows.flatMap((row) => mapOf(row) ?? [])).size;
+}
+
+/**
+ * The Memory Test only: the minutes of the test follow its parts, so they
+ * are worked out here and written whenever the parts or the times of a
+ * screen change. The paper is read again first: this runs after questions
+ * were stored or removed. Answers the minutes the paper now has.
+ */
+async function syncMemoryMinutes(slug: string): Promise<number | null> {
+  const paper = await openHallPaper(slug);
+  if (paper.kind.shape !== "memory") return null;
+  const minutes = memoryMinutes(memoryTimes(paper.settings), groupsOf(paper.rows));
+  if (minutes === paper.minutes) return minutes;
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("watch_papers").update({ time_limit_min: minutes }).eq("id", paper.id).select("id");
+  if (error) throw databaseSaid("The time of the test", error);
+  if (!data?.length) throw new Refusal(NO_CHANGE);
+  return minutes;
+}
+
+/** Said after a change to the parts of a Memory paper: how long the test now runs. Empty for every other test. */
+function minutesNote(minutes: number | null): string {
+  return minutes === null ? "" : ` The test now runs for ${many(minutes, "minute")}.`;
+}
+
+/**
+ * What is wrong with a paper besides its questions. Only the Memory Test
+ * has such a thing: a clock that does not fit its parts would cut the last
+ * part short, or leave its screen open too long.
+ */
+function clockProblems(paper: Opened): string[] {
+  if (paper.kind.shape !== "memory" || paper.rows.length === 0) return [];
+  const due = memoryMinutes(memoryTimes(paper.settings), groupsOf(paper.rows));
+  return due === paper.minutes ? [] : [`The test is set to ${many(paper.minutes, "minute")}, but its parts need ${due}. Open Settings and press Save settings: the portal then sets the right time.`];
 }
 
 /**
@@ -351,7 +392,9 @@ export async function createHallPaper(formData: FormData): Promise<never> {
     // A box left blank takes the usual time of that test.
     const blank = (field: string) => String(formData.get(field) ?? "").trim() === "";
     const instructionMin = blank("instruction_time_min") ? kind.starts.instructionMin : wholeFrom(formData.get("instruction_time_min"), "Minutes for reading the instructions", 1, 120);
-    const testMin = blank("time_limit_min") ? kind.starts.testMin : wholeFrom(formData.get("time_limit_min"), "Minutes for the test", 1, 300);
+    // The minutes of a Memory paper follow its parts. It has none yet: it starts with the time of one.
+    const testMin =
+      kind.shape === "memory" ? memoryMinutes(MEMORY_TIMES, 1) : blank("time_limit_min") ? kind.starts.testMin : wholeFrom(formData.get("time_limit_min"), "Minutes for the test", 1, 300);
 
     const row = {
       title: test.title,
@@ -366,7 +409,11 @@ export async function createHallPaper(formData: FormData): Promise<never> {
       instructions: startingInstructions(kind.id),
       example_text: [],
       features: {},
-      kind_settings: { practice: { skipInstructions: true, submitEarly: true }, ...(kind.shape === "ordering" ? { table1: OFFICIAL_TABLE1 } : {}) },
+      kind_settings: {
+        practice: { skipInstructions: true, submitEarly: true },
+        ...(kind.shape === "ordering" ? { table1: OFFICIAL_TABLE1 } : {}),
+        ...(kind.shape === "memory" ? { memory: { ...MEMORY_TIMES } } : {}),
+      },
       is_published: false,
     };
 
@@ -408,7 +455,17 @@ export async function saveHallSettings(slug: string, _prev: SaveState | null, fo
     if (!name) throw new Refusal("The name of the paper cannot be blank.");
     if (name.length > NAME_MAX) throw new Refusal(`The name is too long. Keep it under ${NAME_MAX} characters.`);
     const instructionMin = wholeFrom(formData.get("instruction_time_min"), "Minutes for reading the instructions", 1, 120);
-    const testMin = wholeFrom(formData.get("time_limit_min"), "Minutes for the test", 1, 300);
+    // The Memory Test: the form gives the minutes of a screen, and the minutes of the test follow from them and the parts.
+    const memory =
+      paper.kind.shape === "memory"
+        ? {
+            studyMin: wholeFrom(formData.get("memory_study_min"), "Minutes of the Memory Screen", 1, MEMORY_MINUTES_MAX),
+            answerMin: wholeFrom(formData.get("memory_answer_min"), "Minutes of the Test Screen", 1, MEMORY_MINUTES_MAX),
+            gapMin: wholeFrom(formData.get("memory_gap_min"), "Minutes of the interval between two parts", 0, MEMORY_MINUTES_MAX),
+          }
+        : null;
+    const testMin = memory ? memoryMinutes(memory, groupsOf(paper.rows)) : wholeFrom(formData.get("time_limit_min"), "Minutes for the test", 1, 300);
+    if (testMin > 300) throw new Refusal(`With these minutes the test would run for ${testMin} minutes. The longest a test may run is 300.`);
 
     // Blank means no limit, as on every paper before limits existed.
     const attemptsText = String(formData.get("max_attempts") ?? "").trim();
@@ -433,7 +490,11 @@ export async function saveHallSettings(slug: string, _prev: SaveState | null, fo
       sort_order: sortOrder,
       mock_only: formData.get("mock_only") === "on",
       // Only the part about practice is replaced. Table 1 and anything else stored there stay as they are.
-      kind_settings: { ...paper.rawSettings, practice: { skipInstructions: formData.get("practice_skip") === "on", submitEarly: formData.get("practice_submit") === "on" } },
+      kind_settings: {
+        ...paper.rawSettings,
+        practice: { skipInstructions: formData.get("practice_skip") === "on", submitEarly: formData.get("practice_submit") === "on" },
+        ...(memory ? { memory } : {}),
+      },
     };
 
     // A test that is not marked has no result to set up. Its form does not carry these boxes, and nothing of them is written.
@@ -466,7 +527,7 @@ export async function saveHallSettings(slug: string, _prev: SaveState | null, fo
     if (!updated?.length) throw new Refusal(NO_CHANGE);
 
     await finish({ slug: paper.slug, name }, "Paper settings saved");
-    return { ok: true, message: "Settings saved." };
+    return { ok: true, message: memory ? `Settings saved. The test runs for ${many(testMin, "minute")}.` : "Settings saved." };
   } catch (error) {
     const answer = failed(error);
     return { ok: false, message: answer.message };
@@ -567,8 +628,9 @@ export async function addHallQuestions(slug: string, payload: { text: string }):
     }
 
     const ids = await storeQuestions(paper, questions);
+    const minutes = await syncMemoryMinutes(paper.slug);
     await finish(paper, "Questions added", many(ids.length, "question"));
-    return { ok: true, message: `${many(ids.length, "question")} saved.`, ids };
+    return { ok: true, message: `${many(ids.length, "question")} saved.${minutesNote(minutes)}`, ids };
   } catch (error) {
     return failed(error);
   }
@@ -608,8 +670,9 @@ export async function replaceHallQuestions(slug: string, payload: { text: string
       }
     }
 
+    const minutes = await syncMemoryMinutes(paper.slug);
     await finish(paper, last ? "Questions replaced" : "Questions added", `${many(ids.length, "question")} saved${last ? `, ${removed} removed` : ""}`);
-    return { ok: true, message: `${many(ids.length, "question")} saved.`, ids };
+    return { ok: true, message: `${many(ids.length, "question")} saved.${last ? minutesNote(minutes) : ""}`, ids };
   } catch (error) {
     return failed(error);
   }
@@ -635,12 +698,20 @@ export async function updateHallQuestion(slug: string, id: string, line: string)
     if (typed === "") throw new Refusal("The line is empty. Type the question, or use Delete to remove it.");
 
     // A route is read under the line of its own map: the same picture and the same number of houses.
-    // A question about a grid of dots likewise, under the line of its own grid.
+    // A question about a grid of dots likewise, under the line of its own grid, and a station of
+    // the Memory Test under the line of its own part: the same two pictures and the same letters.
     let text = typed;
-    if (paper.kind.shape === "route" || paper.kind.shape === "dots") {
+    const grouped = paper.kind.shape === "route" || paper.kind.shape === "dots" || paper.kind.shape === "memory";
+    if (grouped) {
       const group = mapOf(row);
       if (group === null) throw new Refusal("The data of this question is damaged, so it cannot be changed. Delete it and add it again.");
-      text = `${paper.kind.shape === "route" ? mapHeader(group, row.imageUrl, row.options.length) : gridHeader(group, row.imageUrl)}\n${typed}`;
+      const header =
+        paper.kind.shape === "route"
+          ? mapHeader(group, row.imageUrl, row.options.length)
+          : paper.kind.shape === "dots"
+            ? gridHeader(group, row.imageUrl)
+            : partHeader(group, row.stimulus?.t === "memory" ? row.stimulus.study || null : null, row.imageUrl, row.options.length);
+      text = `${header}\n${typed}`;
     }
     const read = paper.rules.parse(text, paper.settings);
     if (read.problems.length > 0) throw new Refusal(PUT_RIGHT, read.problems.map((problem) => withoutLine(problem.message)));
@@ -648,10 +719,10 @@ export async function updateHallQuestion(slug: string, id: string, line: string)
     const values = rowOf(paper, read.questions[0], row.position, at + 1);
 
     // A change must not bring a new fault into its map or grid (the same route, or the same size of group, asked twice).
-    if (paper.kind.shape === "route" || paper.kind.shape === "dots") {
-      const whole = paper.kind.shape === "route" ? checkMaps : checkGrids;
+    if (grouped) {
+      const whole = paper.kind.shape === "route" ? checkMaps : paper.kind.shape === "dots" ? checkGrids : checkParts;
       const before = paper.rows.map(asStored);
-      const after = before.map((stored, i) => (i === at ? { ...stored, options: values.options, answer: values.answer, imageUrl: values.image_url, stimulus: values.stimulus } : stored));
+      const after = before.map((stored, i) => (i === at ? { ...stored, options: values.options, answer: values.answer, imageUrl: values.image_url, stimulus: values.stimulus, promptEn: values.prompt_en } : stored));
       const known = new Set(whole(before));
       const fresh = whole(after).filter((message) => !known.has(message));
       if (fresh.length > 0) throw new Refusal(PUT_RIGHT, fresh);
@@ -762,8 +833,10 @@ export async function deleteHallQuestion(slug: string, ids: string | string[]): 
     if (asked.length > 5_000) throw new Refusal(TOO_MUCH);
     const gone = await removeQuestions(paper, asked);
     if (gone === 0) throw new Refusal(QUESTION_GONE);
+    // A Memory paper that lost a whole part runs shorter.
+    const minutes = paper.kind.shape === "memory" ? await syncMemoryMinutes(paper.slug) : null;
     await finish(paper, gone === 1 ? "Question deleted" : "Questions deleted", many(gone, "question"));
-    return { ok: true, message: `${many(gone, "question")} deleted.` };
+    return { ok: true, message: `${many(gone, "question")} deleted.${minutes !== null && minutes !== paper.minutes ? minutesNote(minutes) : ""}` };
   } catch (error) {
     return failed(error);
   }
@@ -774,12 +847,12 @@ export async function deleteHallQuestion(slug: string, ids: string | string[]): 
  * is one picture for all of its questions, so there every question of the
  * map gets the new picture.
  */
-export async function replaceHallPicture(slug: string, id: string, url: string): Promise<HallOutcome> {
+export async function replaceHallPicture(slug: string, id: string, url: string, which: "test" | "study" = "test"): Promise<HallOutcome> {
   await requireEditor();
   try {
     if (!(await stationMasterReady())) throw new Refusal(NOT_READY);
     const paper = await openHallPaper(slug);
-    if (paper.kind.shape !== "strip" && paper.kind.shape !== "route" && paper.kind.shape !== "dots") throw new Refusal("The questions of this test have no pictures.");
+    if (paper.kind.shape !== "strip" && paper.kind.shape !== "route" && paper.kind.shape !== "dots" && paper.kind.shape !== "memory") throw new Refusal("The questions of this test have no pictures.");
     if (!isId(id)) throw new Refusal(NOT_A_QUESTION);
     const at = paper.rows.findIndex((row) => row.id === id);
     if (at < 0) throw new Refusal(QUESTION_GONE);
@@ -788,6 +861,23 @@ export async function replaceHallPicture(slug: string, id: string, url: string):
 
     const group = mapOf(paper.rows[at]);
     const targets = paper.rules.paging === "group" && group !== null ? paper.rows.filter((row) => mapOf(row) === group) : [paper.rows[at]];
+
+    // The Memory Test: a part has two pictures. The one the student memorises is kept in the question's own data, and
+    // the two must not be the same picture: the Test Screen is the map without the names.
+    if (paper.kind.shape === "memory") {
+      const study = which === "study";
+      const part = [...new Set(paper.rows.flatMap((row) => mapOf(row) ?? []))].indexOf(group ?? -1) + 1;
+      const other = targets.map((row) => (study ? row.imageUrl : row.stimulus?.t === "memory" ? row.stimulus.study : null));
+      if (other.includes(link)) throw new Refusal("That is the other picture of this part. The Memory Screen shows the names of the stations; the Test Screen shows letters in their place.");
+      for (const row of targets) {
+        if (!study) await writeQuestion(paper, row.id, { image_url: link });
+        else if (row.stimulus?.t === "memory") await writeQuestion(paper, row.id, { stimulus: { ...row.stimulus, study: link } });
+      }
+      const name = `${study ? "Memory Screen" : "Test Screen"} picture of Part ${part}`;
+      await finish(paper, "Picture replaced", name);
+      return { ok: true, message: `The ${name} is replaced on ${targets.length === 1 ? "its one question" : `all ${targets.length} of its questions`}.` };
+    }
+
     for (const row of targets) await writeQuestion(paper, row.id, { image_url: link });
     const what = group !== null ? `${groupWord(paper)} ${group}` : `question ${at + 1}`;
     await finish(paper, "Picture replaced", what);
@@ -834,10 +924,11 @@ export async function checkHallPaper(slug: string): Promise<HallCheck> {
     const paper = await openHallPaper(slug);
     const count = paper.rows.length;
 
-    const problems = checkQuestions(paper.kind.shape, paper.rows.map(asStored), paper.settings);
+    const problems = [...checkQuestions(paper.kind.shape, paper.rows.map(asStored), paper.settings), ...clockProblems(paper)];
     if (count === 0) problems.unshift("This paper has no questions yet. Add at least one.");
     const warnings = [
       ...(paper.kind.shape === "dots" ? gridNotes(paper.rows.map(asStored)) : []),
+      ...(paper.kind.shape === "memory" ? partNotes(paper.rows.map(asStored)) : []),
       ...staleNumbers(paper.instructions, { questions: count, minutes: paper.minutes }),
       ...insertWarnings(paper.instructions, paper.kind.shape, paper.settings),
     ];
@@ -867,7 +958,7 @@ export async function publishHallPaper(slug: string, on: boolean): Promise<HallP
     const publish = on === true;
 
     if (publish) {
-      const problems = checkQuestions(paper.kind.shape, paper.rows.map(asStored), paper.settings);
+      const problems = [...checkQuestions(paper.kind.shape, paper.rows.map(asStored), paper.settings), ...clockProblems(paper)];
       if (paper.rows.length === 0) problems.unshift("This paper has no questions yet. Add at least one.");
       if (problems.length > 0) throw new Refusal("Not published. Put these right first:", problems);
     }

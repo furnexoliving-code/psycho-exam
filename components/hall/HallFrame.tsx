@@ -75,6 +75,7 @@ export function HallShell({
           tag={exam?.banner.tag}
           strip={exam?.banner.strip}
           notice={exam?.banner.notice}
+          badge={exam?.banner.badge}
           showInstructions={groupButton}
           showQuestionPaper={false}
           onInstructions={shell.openGroup}

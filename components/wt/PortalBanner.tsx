@@ -23,6 +23,7 @@ export function PortalBanner({
   tag = "RRB ALP · CBAT 2025",
   strip = "RRB ALP Aptitude Test",
   notice,
+  badge = "AS PER RDSO PATTERN",
   onGeneral,
 }: {
   /** Opens this test's own instructions: the Group Instructions button. */
@@ -37,6 +38,8 @@ export function PortalBanner({
   tag?: string;
   strip?: string;
   notice?: string;
+  /** The line above the tag at the right. Left out, it is the railway screens' own; an exam that is not the railways' gives its own. */
+  badge?: string;
   /** Another exam's own general instructions; left out, the Instructions button opens the ones kept here. */
   onGeneral?: () => void;
   /** Kept for the callers that pass it; the hall screen has no such button. */
@@ -86,7 +89,7 @@ export function PortalBanner({
 
         <div className="ml-auto hidden shrink-0 flex-col items-end sm:flex md:ml-0">
           <span className="text-[12px] font-extrabold tracking-wider text-[#0d2a6b]">
-            AS PER RDSO PATTERN
+            {badge}
           </span>
           <span
             className="my-0.5 h-[2px] w-full"

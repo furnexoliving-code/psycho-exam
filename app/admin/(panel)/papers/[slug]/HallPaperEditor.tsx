@@ -8,6 +8,8 @@ import { isScoredKind } from "@/lib/exam";
 import { otherExamOfKind, otherKind, otherTest } from "@/lib/exam/others";
 import { loadHallPaperForAdmin } from "@/lib/hall/db";
 import { drawable, type DrawName } from "@/lib/hall/inserts";
+import { startingInstructions } from "@/lib/hall/instructions";
+import { MEMORY_MINUTES_MAX, memoryMinutes, memoryTimes } from "@/lib/hall/memory";
 import { NOT_READY, stationMasterReady } from "@/lib/hall/ready";
 import { createClient } from "@/lib/supabase/server";
 import { formatInstructionLines } from "@/lib/wt/parse-instructions";
@@ -18,6 +20,7 @@ import { CheckPanel } from "./hall/CheckPanel";
 import { DigitsForm } from "./hall/DigitsForm";
 import { DotsForm } from "./hall/DotsForm";
 import { HallSaveForm } from "./hall/HallSaveForm";
+import { MemoryForm } from "./hall/MemoryForm";
 import { amberBox, card, field, heading, helpBox, hint, label, lead, plain, primary, subHeading } from "./hall/look";
 import { OrderingForm } from "./hall/OrderingForm";
 import { PublishPanel } from "./hall/PublishPanel";
@@ -45,7 +48,7 @@ const SWITCH_HINTS: Record<string, string> = { review: "Every question as it was
 
 /**
  * The page of one paper of an exam other than ALP (Station Master,
- * Section Controller): its settings, its instructions,
+ * Section Controller, Metro): its settings, its instructions,
  * the upload form of its test, the questions drawn as the student will see
  * them, the check and the preview.
  *
@@ -87,7 +90,12 @@ export async function HallPaperEditor({ slug, isAdmin, error, saved }: { slug: s
   const shape = kind.shape;
   const scored = isScoredKind(kind.id);
   const resultView = resolveResultView(row?.result_view ?? undefined);
-  const marks = drawable(shape);
+  // A drawing of the portal's own is offered where the test's own text uses it. Metro's picture tests are other
+  // tests than Station Master's Intelligence Test, so its two drawn examples are not theirs.
+  const starting = startingInstructions(kind.id);
+  const marks = drawable(shape).filter((name) => exam.id !== "train-operator" || starting.some((block) => block.en.includes(`{draw:${name}}`)));
+  const memory = shape === "memory" ? memoryTimes(settings) : null;
+  const parts = new Set(rows.flatMap((one) => (one.stimulus?.t === "memory" ? [one.stimulus.group] : []))).size;
   const count = rows.length;
   const oldWay = !(await seriesSettings()).students;
   const jumps = [
@@ -137,7 +145,27 @@ export async function HallPaperEditor({ slug, isAdmin, error, saved }: { slug: s
               <input name="display_name" defaultValue={paper.displayName} required maxLength={200} className={field} />
             </label>
             <Minutes label="Minutes for reading the instructions" name="instruction_time_min" defaultValue={paper.instructionTimeLimitMin} max={120} note="The test opens by itself when this time is over." />
-            <Minutes label="Minutes for the test" name="time_limit_min" defaultValue={paper.timeLimitMin} max={300} note="The paper is handed in by itself when this time is over." />
+            {memory ? (
+              <div className="block">
+                <span className={label}>Minutes for the test</span>
+                <p className="text-[14px] font-semibold text-gray-900">
+                  {paper.timeLimitMin} {paper.timeLimitMin === 1 ? "minute" : "minutes"}
+                </p>
+                <span className={hint}>
+                  Set by the portal from the parts and the three times below
+                  {parts > 0 ? `: ${parts} ${parts === 1 ? "part" : "parts"} × (${memory.studyMin} + ${memory.answerMin})${parts > 1 ? ` + ${parts - 1} × ${memory.gapMin} interval` : ""} = ${memoryMinutes(memory, parts)}.` : ". Add the first part below."}
+                </span>
+              </div>
+            ) : (
+              <Minutes label="Minutes for the test" name="time_limit_min" defaultValue={paper.timeLimitMin} max={300} note="The paper is handed in by itself when this time is over." />
+            )}
+            {memory && (
+              <div className="grid gap-4 sm:col-span-2 sm:grid-cols-3">
+                <Minutes label="Memory Screen of each part" name="memory_study_min" defaultValue={memory.studyMin} max={MEMORY_MINUTES_MAX} note="How long the student sees the map with the names." />
+                <Minutes label="Test Screen of each part" name="memory_answer_min" defaultValue={memory.answerMin} max={MEMORY_MINUTES_MAX} note="How long the student has for the questions of the part." />
+                <Minutes label="Interval between two parts" name="memory_gap_min" defaultValue={memory.gapMin} min={0} max={MEMORY_MINUTES_MAX} note="0 for no interval. The sample test gives 1 minute each." />
+              </div>
+            )}
             <label className="block">
               <span className={label}>Attempts allowed</span>
               <input name="max_attempts" type="number" min={1} max={100} defaultValue={row?.max_attempts ?? ""} placeholder="Blank = no limit" className={`${field} max-w-[220px]`} />
@@ -291,6 +319,13 @@ export async function HallPaperEditor({ slug, isAdmin, error, saved }: { slug: s
                   {" "}
                   <Mark>{"{maps}"}</Mark> is the number of grids.
                 </>
+              )}
+              {shape === "memory" && (
+                <>
+                  {" "}
+                  <Mark>{"{maps}"}</Mark> is the number of parts; <Mark>{"{studyMin}"}</Mark>, <Mark>{"{answerMin}"}</Mark> and <Mark>{"{gapMin}"}</Mark> are the minutes of the Memory
+                  Screen, of the Test Screen and of the interval, as set under Settings.
+                </>
               )}{" "}
               So the sentences stay true when you add questions or change the time.
             </li>
@@ -308,10 +343,11 @@ export async function HallPaperEditor({ slug, isAdmin, error, saved }: { slug: s
         {shape === "digits" && <DigitsForm slug={slug} settings={settings} rows={rows} />}
         {shape === "ordering" && <OrderingForm slug={slug} settings={settings} rows={rows} />}
         {shape === "statement" && <StatementForm slug={slug} settings={settings} rows={rows} />}
-        {shape === "strip" && <StripForm slug={slug} rows={rows} />}
+        {shape === "strip" && <StripForm slug={slug} rows={rows} letters={kind.strip?.letters === true} startChoices={kind.strip?.choices} />}
         {shape === "route" && <RouteForm slug={slug} settings={settings} rows={rows} />}
         {shape === "dots" && <DotsForm slug={slug} settings={settings} rows={rows} />}
         {shape === "yesno" && <YesNoForm slug={slug} settings={settings} rows={rows} />}
+        {shape === "memory" && <MemoryForm slug={slug} settings={settings} rows={rows} />}
       </section>
 
       <section id="question-list" className={card}>
@@ -394,12 +430,12 @@ function Mark({ children }: { children: React.ReactNode }) {
   return <code className="rounded bg-white px-1 py-0.5 font-mono text-[11px] text-gray-900 ring-1 ring-gray-300">{children}</code>;
 }
 
-function Minutes({ label: text, name, defaultValue, max, note }: { label: string; name: string; defaultValue: number; max: number; note: string }) {
+function Minutes({ label: text, name, defaultValue, min = 1, max, note }: { label: string; name: string; defaultValue: number; min?: number; max: number; note: string }) {
   return (
     <label className="block">
       <span className={label}>{text}</span>
       <div className="flex items-center gap-2">
-        <input name={name} type="number" min={1} max={max} required defaultValue={defaultValue} className="w-[110px] rounded border border-gray-400 px-3 py-2 text-[14px]" />
+        <input name={name} type="number" min={min} max={max} required defaultValue={defaultValue} className="w-[110px] rounded border border-gray-400 px-3 py-2 text-[14px]" />
         <span className="text-[13px] text-gray-600">minutes</span>
       </div>
       <span className={hint}>{note}</span>

@@ -31,6 +31,12 @@ export interface KindSettings {
   table1?: Table1;
   /** How the paper behaves when it is sat on its own. Ignored inside a Full Mock. */
   practice?: { skipInstructions?: boolean; submitEarly?: boolean };
+  /**
+   * memory only: the whole minutes of the Memory Screen of a part, of its
+   * Test Screen, and of the interval between two parts. The minutes of the
+   * whole test follow from these and the number of parts (lib/hall/memory.ts).
+   */
+  memory?: { studyMin: number; answerMin: number; gapMin: number };
 }
 
 /** A map of the Spatial Scanning Test as data (spec 03, section 3.7). Used by the map maker of Phase 5. */
@@ -59,11 +65,17 @@ export type Stimulus =
   /** Section Controller, Test 2. `group`: which grid (1, 2, ...); the grid is a picture in image_url. `size`: the dots of the groups to count (5, 6 or 7). */
   | { v: 1; t: "dots"; group: number; size: number }
   /** Section Controller, Test 5. The statement is in prompt_en / prompt_hi; the two choices are Y and N. */
-  | { v: 1; t: "yesno" };
+  | { v: 1; t: "yesno" }
+  /**
+   * Metro, Test 1. `group`: which part (1, 2, ...). `study`: the picture of the Memory Screen, the map with the
+   * names of its stations. The picture of the Test Screen (the same map with letters) is in image_url, the
+   * station asked in prompt_en, the letters in options.
+   */
+  | { v: 1; t: "memory"; group: number; study: string };
 
-/** The map or grid a question belongs to, for the two shapes that show one group at a time; null for every other question. */
+/** The map, grid or part a question belongs to, for the shapes that show one group at a time; null for every other question. */
 export function groupOf(stimulus: Stimulus | null | undefined): number | null {
-  return stimulus && (stimulus.t === "route" || stimulus.t === "dots") && Number.isInteger(stimulus.group) ? stimulus.group : null;
+  return stimulus && (stimulus.t === "route" || stimulus.t === "dots" || stimulus.t === "memory") && Number.isInteger(stimulus.group) ? stimulus.group : null;
 }
 
 /** watch_questions.scoring: server only. Phase 6; null until then. */
@@ -108,7 +120,7 @@ export interface ShapeModule {
   shape: HallShape;
   /** "S": one column. "D": reference pane left (60 %), questions right (40 %). */
   layout: "S" | "D";
-  /** "all": every question on one page, button Save. "group": one map per page, button Save & Next. */
+  /** "all": every question on one page, button Save. "group": one map per page, button Save & Next (in the Memory Test the clock turns the page). */
   paging: "all" | "group";
   /** The key is worked out by the portal and never typed. */
   computed: boolean;
