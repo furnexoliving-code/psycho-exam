@@ -11,6 +11,7 @@ import { enrollmentsOf, listAllPackages } from "@/lib/packages";
 import { tScoresOf } from "@/lib/wt/cohorts";
 import { listPublishedPapers } from "@/lib/wt/db";
 import { isAlpKind } from "@/lib/exam";
+import { HallAttemptsBlock } from "@/components/hall/lists/HallAttemptsBlock";
 import { batteryOf } from "@/lib/wt/series";
 import { StudentDetailView } from "@/components/admin/StudentDetailView";
 import { seriesTree } from "@/lib/series/store";
@@ -68,6 +69,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   );
 
   return (
+    <>
     <StudentDetailView
       admin={mayOpen(profile.role, "admin")}
       s={{
@@ -104,5 +106,8 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         },
       }}
     />
+    {/* Papers of another exam (Station Master), in a block of their own under ALP's part. */}
+    <HallAttemptsBlock attempts={attempts} admin={mayOpen(profile.role, "admin")} />
+    </>
   );
 }

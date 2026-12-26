@@ -14,6 +14,8 @@ import { batteryProgressWithAttempts } from "@/lib/wt/progress";
 import { currentMockStep, listPublishedMocks, mockLeaderboard, mockResultsFor } from "@/lib/wt/mock";
 import { accessFor, canPractice } from "@/lib/packages";
 import { mocksIn, papersIn, studentScope } from "@/lib/series/student";
+import { HallDashboardView } from "@/components/hall/lists/HallDashboardView";
+import { examOfSeries, hallLists } from "@/lib/hall/lists";
 
 export default async function DashboardPage() {
   if (!isConfigured()) {
@@ -43,6 +45,14 @@ export default async function DashboardPage() {
   // The leaderboard streams in on its own after the page, under the
   // Suspense boundary.
   const [allPapers, scope] = await Promise.all([listPublishedPapers(), studentScope(profile)]);
+  // A series of another exam (Station Master) has its own dashboard: the
+  // tests of that exam and what the student has done on them. Everything
+  // below is ALP's, as it was.
+  const other = scope?.current ? await examOfSeries(scope.current) : undefined;
+  if (scope?.current && other) {
+    const [lists, notices] = await Promise.all([hallLists(scope, scope.current, other, profile.id, now), listNotices()]);
+    return <HallDashboardView profile={{ full_name: profile.full_name, photoUrl: photoUrlOf(profile) }} lists={lists} notices={activeNotices(notices, today)} />;
+  }
   const [hidden, { progress, attempts }, publishedMocks, mockResults, inMock, exam, allNotices, access] = await Promise.all([
     hiddenBatteries(),
     batteryProgressWithAttempts(profile.id),

@@ -12,6 +12,7 @@ import { findSeries, groupPapers } from "@/lib/wt/series";
 import { hiddenBatteries, openToStudents } from "@/lib/wt/visibility";
 import { accessFor, canPractice } from "@/lib/packages";
 import { papersIn, studentScope } from "@/lib/series/student";
+import { examOfSeries } from "@/lib/hall/lists";
 
 export default async function SeriesPage({ params }: { params: Promise<{ battery: string; series: string }> }) {
   if (!isConfigured()) redirect("/dashboard");
@@ -21,6 +22,8 @@ export default async function SeriesPage({ params }: { params: Promise<{ battery
   if (profile.role !== "student" && profile.role !== "admin") redirect(panelHome(profile.role));
 
   const scope = await studentScope(profile);
+  // A series of another exam (Station Master) lists its papers on the practice page itself.
+  if (scope?.current && (await examOfSeries(scope.current))) redirect("/practice");
   const [allPapers, hidden, access] = await Promise.all([listPublishedPapers(), hiddenBatteries(), scope ? null : accessFor(profile.id, profile.role)]);
   const onOffer = allPapers.filter((p) => openToStudents(p.category, hidden));
   // Where the pages read the test series: the papers placed in this

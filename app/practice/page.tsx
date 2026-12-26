@@ -10,6 +10,8 @@ import { hiddenBatteries, openToStudents } from "@/lib/wt/visibility";
 import { STAGES } from "@/lib/wt/plan";
 import { accessFor, canPractice } from "@/lib/packages";
 import { papersIn, studentScope } from "@/lib/series/student";
+import { HallPracticeView } from "@/components/hall/lists/HallPracticeView";
+import { examOfSeries, hallLists } from "@/lib/hall/lists";
 
 export default async function PracticePage() {
   if (!isConfigured()) redirect("/dashboard");
@@ -20,6 +22,12 @@ export default async function PracticePage() {
   // placed in this student's series, under their names and in their order
   // there; otherwise the old way: every published paper, by the package.
   const scope = await studentScope(profile);
+  // A series of another exam (Station Master) has its own page: the tests
+  // of that exam and their papers. Everything below is ALP's, as it was.
+  const other = scope?.current ? await examOfSeries(scope.current) : undefined;
+  if (scope?.current && other) {
+    return <HallPracticeView profile={{ full_name: profile.full_name, photoUrl: photoUrlOf(profile) }} lists={await hallLists(scope, scope.current, other, profile.id)} />;
+  }
   // The student's attempts are read once, newest first, and serve the
   // progress figures, which papers were sat and when, and each paper's best.
   const [allPapers, hidden, { progress, attempts }, exam, access] = await Promise.all([
