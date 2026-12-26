@@ -9,6 +9,8 @@ import { fromIndianLocalInput } from "@/lib/format-time";
 import { logAction } from "@/lib/audit";
 import { mocksChanged, papersOf } from "@/lib/wt/mock";
 import { HALL_ORDER } from "@/lib/wt/categories";
+import { otherExam, otherKind } from "@/lib/exam/others";
+import { NOT_READY, stationMasterReady } from "@/lib/hall/ready";
 
 const BACK = "/admin/mocks";
 
@@ -28,9 +30,14 @@ export async function createMock(formData: FormData) {
     if (!name) throw new Error("Give the mock a name, such as Full Mock 1");
     const slug = slugify(String(formData.get("slug") ?? "") || name) || `mock-${Date.now()}`;
 
+    // A mock of another exam (Station Master) is made with its exam and that
+    // exam's starting values; the exam is never changed afterwards. For ALP
+    // the row is made exactly as before.
+    const exam = otherExam(String(formData.get("exam") ?? ""));
+    if (exam && !(await stationMasterReady())) throw new Error(NOT_READY);
     const { data, error } = await createAdminClient()
       .from("mock_tests")
-      .insert({ name, slug })
+      .insert(exam ? { name, slug, exam: exam.id, cut_off_tscore: exam.mock.cutOffT, gap_min: exam.mock.gapMin } : { name, slug })
       .select("slug")
       .single();
     if (error) {
@@ -43,7 +50,7 @@ export async function createMock(formData: FormData) {
       );
     }
     mocksChanged();
-    await logAction("Full Mock created", `${name} (${data.slug})`);
+    await logAction("Full Mock created", `${name} (${data.slug})${exam ? `, ${exam.short}` : ""}`);
     redirect(`/admin/mocks/${data.slug}`);
   });
 }
@@ -58,10 +65,25 @@ export async function saveMock(_prev: SaveState | null, formData: FormData): Pro
 
     // One paper per battery, in the hall's order. A battery left blank is
     // simply not in this mock.
-    const paperIds = HALL_ORDER.map((id) => String(formData.get(`paper_${id}`) ?? "")).filter(Boolean);
+    // A mock of another exam (Station Master) has that exam's tests as its
+    // rows; the exam is read from the mock itself, never from the form.
+    const { data: own } = await createAdminClient().from("mock_tests").select("exam").eq("slug", slug).maybeSingle();
+    const exam = otherExam((own as { exam?: string | null } | null)?.exam);
+    const order: readonly number[] = exam ? exam.tests.slice().sort((a, b) => a.order - b.order).map((t) => t.key) : HALL_ORDER;
+    const chosen = order.map((id) => ({ test: id, paper: String(formData.get(`paper_${id}`) ?? "") })).filter((c) => c.paper);
+    const paperIds = chosen.map((c) => c.paper);
     const publish = formData.get("is_published") === "on";
     const isFree = formData.get("is_free") === "on";
     const papers = await papersOf(paperIds);
+    if (exam) {
+      // Each paper must be of this exam and of the test of its row.
+      for (const c of chosen) {
+        const paper = papers.find((p) => p.id === c.paper);
+        const test = exam.tests.find((t) => t.key === c.test);
+        if (!paper) throw new Error(`The paper chosen for Test ${test?.order ?? ""} no longer exists. Choose another.`);
+        if (otherKind(paper.category)?.test !== c.test) throw new Error(`Test ${test?.order} needs a paper of the ${test?.title}. "${paper.displayName}" is not one.`);
+      }
+    }
     if (publish) {
       if (papers.length === 0) throw new Error("Choose the papers before publishing");
       const notReady = papers.filter((p) => !p.isPublished || p.questionCount === 0);

@@ -3,7 +3,8 @@ import { NoticeBoard } from "@/components/dashboard/NoticeBoard";
 import { StudentHeader } from "@/components/StudentHeader";
 import { BTN_GO, BTN_LINE, BlockTitle, CARD, EmptyState, LINK_GO, PAGE, PageBand, Pill, Stat, StatRow, WRAP } from "@/components/student/ui";
 import { formatDayMonth } from "@/lib/format-time";
-import type { HallLists } from "@/lib/hall/lists";
+import type { HallLists, HallMocks } from "@/lib/hall/lists";
+import { HallMockContinue, HallMocksBlock } from "./HallMockBlocks";
 import type { Notice } from "@/lib/notices";
 import { NotMarked, TPill, testEmoji } from "./parts";
 
@@ -13,7 +14,7 @@ import { NotMarked, TPill, testEmoji } from "./parts";
  * student has done on each, the next paper to sit, and the latest results.
  * ALP's dashboard is another component and is not touched by this one.
  */
-export function HallDashboardView({ profile, lists, notices }: { profile: { full_name: string; photoUrl: string | null }; lists: HallLists; notices: Notice[] }) {
+export function HallDashboardView({ profile, lists, notices, mocks }: { profile: { full_name: string; photoUrl: string | null }; lists: HallLists; notices: Notice[]; mocks?: HallMocks }) {
   const { exam, tests } = lists;
   const sat = tests.reduce((n, t) => n + t.sat, 0);
   const practised = tests.filter((t) => t.sat > 0).length;
@@ -58,6 +59,7 @@ export function HallDashboardView({ profile, lists, notices }: { profile: { full
 
       <main className={`${WRAP} flex-1 py-5 sm:py-6`}>
         <NoticeBoard notices={notices} />
+        {mocks && <HallMockContinue mocks={mocks} />}
 
         {lists.count === 0 ? (
           <EmptyState emoji="🗂️" title="Papers are being added" hindi="पेपर जोड़े जा रहे हैं" text={`The papers of ${exam.name} will show here as soon as they are placed in this test series.`} />
@@ -100,6 +102,8 @@ export function HallDashboardView({ profile, lists, notices }: { profile: { full
             </Link>
           </div>
         )}
+
+        {mocks && <HallMocksBlock mocks={mocks} />}
 
         <section className="mt-6" aria-labelledby="hall-latest">
           <BlockTitle id="hall-latest" emoji="📊" title="Latest results" hindi="हाल के परिणाम" right={latest.length > 0 ? <Link href="/results" className={LINK_GO}>All results →</Link> : undefined} />

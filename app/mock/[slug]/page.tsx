@@ -7,6 +7,8 @@ import { leaveMock } from "../actions";
 import { examSettings } from "@/lib/settings";
 import { accessFor, canSitMock } from "@/lib/packages";
 import { gateOf, opensOn, studentScope } from "@/lib/series/student";
+import { HallMockDoorView } from "@/components/hall/lists/HallMockDoorView";
+import { otherExam } from "@/lib/exam/others";
 
 /**
  * The door to a Full Mock: what it holds, how long it runs, what is left,
@@ -47,6 +49,35 @@ export default async function MockPage({ params, searchParams }: { params: Promi
   const inThis = current && current.mock.id === mock.id ? current : null;
   const inOther = current && current.mock.id !== mock.id ? current : null;
   const spent = mock.maxAttempts !== null && used >= mock.maxAttempts;
+
+  // A mock of another exam (Station Master) has its own door. It reaches
+  // students only through the test series: where the pages do not read the
+  // series, a student finds nothing at this address (a sitting already open
+  // may still be continued or left). Everything below is ALP's, as it was.
+  const other = otherExam(mock.exam);
+  if (other) {
+    if (!scope && who.role === "student" && !inThis) notFound();
+    return (
+      <HallMockDoorView
+        slug={slug}
+        exam={other}
+        profile={{ full_name: who.full_name, photoUrl: photoUrlOf(who) }}
+        mock={mock}
+        papers={papers}
+        used={used}
+        latest={latest}
+        open={inPackage}
+        shut={shut}
+        status={status}
+        inThis={inThis}
+        inOther={inOther}
+        spent={spent}
+        error={error}
+        left={left}
+        leaveAction={leaveMock}
+      />
+    );
+  }
 
   return (
     <MockDoorView

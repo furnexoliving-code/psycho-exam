@@ -11,6 +11,8 @@ import { tScore } from "./tscore";
 import { inSittingOrder, sittingOrder } from "./shuffle";
 import { PAPERS_TAG } from "./db";
 import { missingFunction } from "./session";
+import { isScoredKind, shapeOf } from "@/lib/exam";
+import { otherExam, otherKind, otherTest } from "@/lib/exam/others";
 
 /**
  * Full Mock tests: five published papers, one per battery, sat in the
@@ -74,6 +76,12 @@ export interface MockTestResult {
   cohortCount: number;
   /** Null when the T-score could not be judged. */
   cleared: boolean | null;
+  /**
+   * False only for a test that is not marked (the Personality Test of
+   * another exam): it is taken, and stands outside the composite and the
+   * verdict. Every other entry, and every ALP entry, carries no such field.
+   */
+  counted?: false;
 }
 
 export interface MockResult {
@@ -162,8 +170,17 @@ export async function listMocksForAdmin(): Promise<MockTest[]> {
   return (data as MockRow[]).map(toMock);
 }
 
-/** The published mocks, newest first, from the shared cache. */
+/**
+ * The published ALP mocks, newest first: what every ALP list and count
+ * reads. A mock of another exam (Station Master) is never in it; the pages
+ * of that exam's series ask listPublishedMocksOfEveryExam().
+ */
 export async function listPublishedMocks(): Promise<MockTest[]> {
+  return (await listPublishedMocksOfEveryExam()).filter((m) => !otherExam(m.exam));
+}
+
+/** The published mocks of every exam, newest first, from the shared cache. */
+export async function listPublishedMocksOfEveryExam(): Promise<MockTest[]> {
   return unstable_cache(
     async () => {
       const { data, error } = await selectMocks((q) => q.eq("is_published", true).order("sort_order").order("created_at", { ascending: false }));
@@ -247,7 +264,8 @@ async function readMockPapers(ids: string[]): Promise<{ papers: MockPaper[]; ok:
         slug: r.slug as string,
         displayName: r.display_name as string,
         category,
-        battery: CATEGORIES.find((c) => c.id === category)?.battery ?? 2,
+        // A paper of another exam (Station Master) carries the number of its own test, 101 to 105.
+        battery: otherKind(category)?.test ?? CATEGORIES.find((c) => c.id === category)?.battery ?? 2,
         isPublished: Boolean(r.is_published),
         questionCount: count.get(id) ?? 0,
         instructionTimeMin: Number(r.instruction_time_min ?? 0),
@@ -327,6 +345,8 @@ export interface MockStep {
   attemptIds: string[];
   /** The papers already sat in this sitting. */
   done: string[];
+  /** When the sitting moved on to the test it is on: the moment the break before it began. */
+  stepStartedAt?: string;
 }
 
 /**
@@ -374,7 +394,8 @@ export interface MockSummaryTest {
   hindi: string;
   /** Finished tests carry their groups' counts; the rest are yet to attempt. */
   status: "done" | "pending";
-  rows: { name: string; total: number; answered: number }[];
+  /** `notVisited` is carried only by a test of another exam (Station Master); an ALP row never has it. */
+  rows: { name: string; total: number; answered: number; notVisited?: number }[];
 }
 
 /**
@@ -418,6 +439,7 @@ export async function currentMockStep(userId: string): Promise<MockStep | null> 
     paper,
     attemptIds,
     done: [...done],
+    stepStartedAt: sitting.step_started_at,
   };
 }
 
@@ -427,7 +449,7 @@ export async function currentMockStep(userId: string): Promise<MockStep | null> 
  * held and how many were answered, and for the rest "yet to attempt".
  * `finished` is how many tests from the start are done.
  */
-export async function mockSummary(papers: MockPaper[], attemptIds: string[], namedIds: string[]): Promise<MockSummaryTest[]> {
+export async function mockSummary(papers: MockPaper[], attemptIds: string[], namedIds: string[], candidateId?: string): Promise<MockSummaryTest[]> {
   const supabase = createAdminClient();
   const realAttempts = attemptIdsIn(attemptIds, papers);
   const { data: attempts, error } = realAttempts.length
@@ -451,8 +473,29 @@ export async function mockSummary(papers: MockPaper[], attemptIds: string[], nam
   const attemptByPaper = new Map((attempts ?? []).map((a) => [a.paper_id as string, a]));
   const sittingByPaper = new Map<string, string>();
   for (const s of sittings ?? []) if (!sittingByPaper.has(s.paper_id as string)) sittingByPaper.set(s.paper_id as string, s.id as string);
+  // A test of another exam that is shown one map at a time (the Spatial
+  // Scanning Test): how many of its questions the candidate was shown.
+  // Read only when the mock has such a paper finished; never for ALP.
+  const shown = await questionsShown(
+    papers.filter((p) => done.has(p.id) && shapeOf(p.category) === "route").map((p) => p.id),
+    candidateId ?? userId,
+  );
 
   return papers.map((paper) => {
+    // A paper of another exam (Station Master): named by its own test, one
+    // row, and how many questions were never shown.
+    const hall = otherKind(paper.category);
+    if (hall) {
+      const test = otherTest(hall.test);
+      const title = test?.title ?? paper.displayName;
+      const hindi = test?.hindi ?? "";
+      if (!done.has(paper.id)) return { battery: paper.battery, title, hindi, status: "pending", rows: [] };
+      const qids = (questions ?? []).filter((q) => q.paper_id === paper.id).map((q) => q.id as string);
+      const given = new Set(Object.keys((attemptByPaper.get(paper.id)?.responses as Record<string, unknown> | null) ?? {}));
+      const answered = qids.filter((id) => given.has(id)).length;
+      const seen = hall.shape === "route" ? Math.max(answered, Math.min(qids.length, shown.get(paper.id) ?? 0)) : qids.length;
+      return { battery: paper.battery, title, hindi, status: "done", rows: [{ name: title, total: qids.length, answered, notVisited: qids.length - seen }] };
+    }
     const battery = BATTERIES.find((b) => b.id === paper.battery);
     const title = battery?.title ?? paper.displayName;
     const hindi = battery?.hindi ?? "";
@@ -497,6 +540,49 @@ export async function mockSummary(papers: MockPaper[], attemptIds: string[], nam
   });
 }
 
+/**
+ * For papers shown one map at a time: how many questions of each the
+ * candidate was shown in their newest handed-in sitting. The exam screen
+ * writes that number into the sheet ("_reached") when the questions open
+ * and at every Save & Next. A sitting whose questions opened but whose
+ * sheet never arrived with it counts the first map as shown; one that never
+ * reached the questions counts none.
+ */
+async function questionsShown(paperIds: string[], userId: string | undefined): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (paperIds.length === 0 || !userId) return out;
+  const supabase = createAdminClient();
+  const { data: sittings } = await supabase
+    .from("watch_sessions")
+    .select("paper_id, responses, questions_started_at")
+    .in("paper_id", paperIds)
+    .eq("user_id", userId)
+    .not("submitted_at", "is", null)
+    .order("submitted_at", { ascending: false });
+  const firstMap: string[] = [];
+  for (const s of sittings ?? []) {
+    const id = s.paper_id as string;
+    if (out.has(id)) continue;
+    const reached = (s.responses as Record<string, unknown> | null)?._reached;
+    if (typeof reached === "number" && reached >= 0) out.set(id, reached);
+    else if (s.questions_started_at) {
+      out.set(id, 0);
+      firstMap.push(id);
+    } else out.set(id, 0);
+  }
+  if (firstMap.length) {
+    const { data: rows } = await supabase.from("watch_questions").select("paper_id, position, stimulus").in("paper_id", firstMap).order("position");
+    for (const id of firstMap) {
+      const own = (rows ?? []).filter((r) => r.paper_id === id);
+      const groupOf = (r: (typeof own)[number]) => (r.stimulus as { group?: unknown } | null)?.group ?? 0;
+      let n = 0;
+      while (n < own.length && groupOf(own[n]) === groupOf(own[0])) n++;
+      out.set(id, n);
+    }
+  }
+  return out;
+}
+
 /** How many times this candidate has finished this mock. */
 export async function mockAttemptsUsed(mockId: string, userId: string): Promise<number> {
   const { count } = await createAdminClient().from("mock_results").select("id", { count: "exact", head: true }).eq("mock_id", mockId).eq("user_id", userId);
@@ -536,6 +622,9 @@ export async function openMockSitting(slug: string, userId: string, role = "stud
       if (gate.door === "later") return { ok: false, reason: "This mock has not opened yet." };
       return { ok: false, reason: gate.offer ? `This Full Mock opens with ${gate.offer.name}. Buy it to sit this mock.` : "This Full Mock is part of a package. Ask at the institute for it." };
     }
+  } else if (otherExam(mock.exam) && role === "student") {
+    // A mock of another exam (Station Master) reaches students only through the test series.
+    return { ok: false, reason: "This mock is not available." };
   } else if (!canSitMock(await accessFor(userId, role), mock)) {
     return { ok: false, reason: "This Full Mock is part of a package. Buy the Full Mock package to sit it." };
   }
@@ -596,12 +685,12 @@ export async function advanceMock(userId: string, paperDbId: string): Promise<{ 
       gapSec: current.mock.gapMin * 60,
       step: nextStep,
       total: current.papers.length,
-      summary: await mockSummary(current.papers, ids, current.mock.paperIds),
+      summary: await mockSummary(current.papers, ids, current.mock.paperIds, userId),
     };
   }
 
   await finishMock(current, ids);
-  return { next: "done", slug: current.mock.slug, summary: await mockSummary(current.papers, ids, current.mock.paperIds) };
+  return { next: "done", slug: current.mock.slug, summary: await mockSummary(current.papers, ids, current.mock.paperIds, userId) };
 }
 
 /** Writes the scorecard and closes the sitting. */
@@ -639,6 +728,12 @@ async function finishMock(current: MockStep, attemptIds: string[]): Promise<void
     // The cohort over the paper's current length, as the result page uses.
     const cohortRow = (cohorts as { paper_id: string; total: number; n: number; mean: number; sd: number }[] | null)?.find((c) => c.paper_id === paper.id && Number(c.total) === total);
     const moments = cohortRow ? { n: Number(cohortRow.n), mean: Number(cohortRow.mean), sd: Number(cohortRow.sd) } : { n: 0, mean: 0, sd: 0 };
+    // A test that is not marked (the Personality Test of another exam) is
+    // taken and kept, with no T-score and outside the composite and the
+    // verdict. Every ALP kind is marked, so no ALP entry is made here.
+    if (!isScoredKind(paper.category)) {
+      return { paperId: paper.id, slug: paper.slug, name: paper.displayName, battery: paper.battery, marks, total, attempted: attempt ? Number(attempt.attempted) : 0, tScore: null, cohortCount: moments.n, cleared: null, counted: false as const };
+    }
     const setting = settingById.get(paper.id);
     const cohort = cohortFromMoments(moments, {
       stats_min_attempts: setting ? (setting.stats_min_attempts as number | null) : null,
@@ -661,9 +756,11 @@ async function finishMock(current: MockStep, attemptIds: string[]): Promise<void
     };
   });
 
-  const scored = tests.filter((t) => t.tScore !== null);
+  // Only the tests that count: all of them for ALP, the marked ones for another exam.
+  const counted = tests.filter((t) => t.counted !== false);
+  const scored = counted.filter((t) => t.tScore !== null);
   const composite = scored.length ? Number((scored.reduce((s, t) => s + (t.tScore as number), 0) / scored.length).toFixed(1)) : null;
-  const qualified = tests.some((t) => t.cleared === null) ? null : tests.every((t) => t.cleared === true);
+  const qualified = counted.some((t) => t.cleared === null) ? null : counted.every((t) => t.cleared === true);
 
   const { error } = await supabase.from("mock_results").insert({
     mock_id: mock.id,
@@ -713,24 +810,36 @@ function toResult(row: ResultRow): MockResult {
 
 const RESULT_COLUMNS = "id, mock_id, user_id, tests, composite, qualified, duration_sec, submitted_at";
 
-/** A candidate's own mock results, newest first, with each mock's name. */
+/**
+ * A candidate's own results of ALP mocks, newest first, with each mock's
+ * name: what every ALP page and count reads. A result of a mock of another
+ * exam (Station Master) is never in it.
+ */
 export async function mockResultsFor(userId: string, limit = 50): Promise<(MockResult & { mockName: string; mockSlug: string })[]> {
+  return (await mockResultsOfEveryExam(userId, limit)).filter((r) => !otherExam(r.exam)).map(({ exam: _exam, ...rest }) => rest);
+}
+
+/** A candidate's own mock results of every exam, newest first, with each mock's name and exam. */
+export async function mockResultsOfEveryExam(userId: string, limit = 50): Promise<(MockResult & { mockName: string; mockSlug: string; exam: string })[]> {
   const supabase = createAdminClient();
   const { data, error } = await supabase.from("mock_results").select(RESULT_COLUMNS).eq("user_id", userId).order("submitted_at", { ascending: false }).limit(limit);
   if (error || !data?.length) return [];
   // The names come from the published-mocks cache; only a mock no longer
   // published (or deleted) is looked up, and that is rare.
   const ids = [...new Set(data.map((r) => r.mock_id as string))];
-  const byId = new Map<string, { id: string; name: string; slug: string }>((await listPublishedMocks()).filter((m) => ids.includes(m.id)).map((m) => [m.id, { id: m.id, name: m.name, slug: m.slug }]));
+  const byId = new Map<string, { id: string; name: string; slug: string; exam: string }>((await listPublishedMocksOfEveryExam()).filter((m) => ids.includes(m.id)).map((m) => [m.id, { id: m.id, name: m.name, slug: m.slug, exam: m.exam }]));
   const missing = ids.filter((id) => !byId.has(id));
   if (missing.length) {
-    const { data: mocks } = await supabase.from("mock_tests").select("id, name, slug").in("id", missing);
-    for (const m of mocks ?? []) byId.set(m.id as string, { id: m.id as string, name: m.name as string, slug: m.slug as string });
+    // With the exam on a database that has the column; the name and address alone on an older one.
+    const first = await supabase.from("mock_tests").select("id, name, slug, exam").in("id", missing);
+    const mocks = first.error ? (await supabase.from("mock_tests").select("id, name, slug").in("id", missing)).data : first.data;
+    for (const m of (mocks ?? []) as { id: string; name: string; slug: string; exam?: string | null }[]) byId.set(m.id, { id: m.id, name: m.name, slug: m.slug, exam: m.exam ?? "alp" });
   }
   return (data as ResultRow[]).map((r) => ({
     ...toResult(r),
     mockName: (byId.get(r.mock_id)?.name as string) ?? "A deleted mock",
     mockSlug: (byId.get(r.mock_id)?.slug as string) ?? "",
+    exam: byId.get(r.mock_id)?.exam ?? "alp",
   }));
 }
 

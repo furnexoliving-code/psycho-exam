@@ -1,7 +1,7 @@
 import { LAUNCH } from "@/lib/launch";
 import { todayInIndia } from "@/lib/package-validity";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { otherKind } from "@/lib/exam/others";
+import { otherExam, otherKind } from "@/lib/exam/others";
 import { openToStudents, readHiddenBatteries } from "@/lib/wt/visibility";
 import { moveDiff, type MovePackage, type MoveRow } from "./move";
 import { loadPackageSections, readPlacements, type SeriesCheck } from "./store";
@@ -87,6 +87,9 @@ export async function moveCheck(tree: readonly TestSeries[]): Promise<MoveCheck 
     // move either).
     const placed = new Set(placements.filter((p) => p.kind === "paper").map((p) => p.testId));
     const others = paperRows.filter((r) => otherKind(r.category) && placed.has(r.id));
+    // The same for a Full Mock of another exam: on no list and not there by its address while the pages work the old way.
+    const placedMocks = new Set(placements.filter((p) => p.kind === "mock").map((p) => p.testId));
+    const otherMocks = mockRows.filter((r) => otherExam(r.exam) && placedMocks.has(r.id));
     const { rows, choice, asked } = moveDiff({
       tree,
       placements,
@@ -96,7 +99,7 @@ export async function moveCheck(tree: readonly TestSeries[]): Promise<MoveCheck 
       // As the old pages offer them: a paper kept for Full Mocks, or of a kind hidden from students, is on no list.
       papers: paperRows.filter((r) => !otherKind(r.category) && r.mock_only !== true && openToStudents(r.category, hidden)).map((r) => ({ id: r.id, name: r.display_name, exam: r.exam ?? "alp" })),
       // The mock's own window, read as lib/wt/mock.ts mockStatus() reads it: not open yet, or over.
-      mocks: mockRows.map((r) => ({
+      mocks: mockRows.filter((r) => !otherExam(r.exam)).map((r) => ({
         id: r.id,
         name: r.name,
         exam: r.exam ?? "alp",
@@ -119,6 +122,17 @@ export async function moveCheck(tree: readonly TestSeries[]): Promise<MoveCheck 
         examples: others.slice(0, 3).map((r) => r.display_name),
         note: "No student can open these today. After the move, each opens for the students of the test series it is placed in, once that series is Live. Nothing changes for ALP because of them.",
         ids: others.map((r) => `paper:${r.id}`).sort(),
+      });
+    }
+    if (otherMocks.length > 0) {
+      rows.push({
+        key: "other-exam-mocks",
+        label: "Station Master Full Mocks placed in a test series",
+        count: otherMocks.length,
+        what: `${otherMocks.length.toLocaleString("en-IN")} ${otherMocks.length === 1 ? "Full Mock" : "Full Mocks"}`,
+        examples: otherMocks.slice(0, 3).map((r) => r.name),
+        note: "No student can open these today. After the move, each opens for the students of the test series it is placed in, once that series is Live. Nothing changes for ALP because of them.",
+        ids: otherMocks.map((r) => `mock:${r.id}`).sort(),
       });
     }
     return { rows, choice, asked, heldPackages: held.size };

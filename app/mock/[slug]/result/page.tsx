@@ -14,6 +14,8 @@ import { packageShelves, papersIn, studentScope } from "@/lib/series/student";
 import { listPublishedPapers } from "@/lib/wt/db";
 import { batteryOf } from "@/lib/wt/series";
 import { hiddenBatteries, openToStudents } from "@/lib/wt/visibility";
+import { HallMockResult } from "@/components/hall/lists/HallMockResult";
+import { otherExam } from "@/lib/exam/others";
 
 /** The scorecard: every test's T-score, the composite, the verdict and the percentile. */
 export default async function MockResultPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -28,6 +30,34 @@ export default async function MockResultPage({ params }: { params: Promise<{ slu
   const scope = await studentScope(who);
   const series = scope?.current ?? null;
   const result = await latestMockResult(mock.id, who.id);
+
+  // A mock of another exam (Station Master) has its own scorecard: its own
+  // tests, no mark out of 30, and a test that is not marked outside the
+  // verdict. Everything below is ALP's, as it was.
+  const other = otherExam(mock.exam);
+  if (other) {
+    if (!result) {
+      if (who.role === "student" && !scope) notFound();
+      return (
+        <div className={PAGE}>
+          <StudentHeader name={who.full_name || "Candidate"} active="mocks" photoUrl={photoUrlOf(who)} />
+          <main className={`${WRAP} flex-1 pb-8 pt-4`}>
+            <EmptyState emoji="⏳" title="You have not finished this mock yet." hindi="आपने यह मॉक अभी तक पूरा नहीं किया है।" text="The scorecard shows here after the last test.">
+              <Link href={`/mock/${slug}`} className={BTN_GO}>
+                Open it
+              </Link>
+            </EmptyState>
+          </main>
+        </div>
+      );
+    }
+    return (
+      <div className={PAGE}>
+        <StudentHeader name={who.full_name || "Candidate"} active="mocks" photoUrl={photoUrlOf(who)} />
+        <HallMockResult exam={other} mockName={mock.name} mockSlug={slug} candidate={who.full_name || "Candidate"} when={formatDateTime(result.submittedAt)} cutOffT={mock.cutOffT} result={result} standing={await mockStanding(mock.id, who.id)} />
+      </div>
+    );
+  }
   const [standing, leaders, access] = result
     ? await Promise.all([mockStanding(mock.id, who.id), mockLeaderboard(mock.id, 10), scope ? null : accessFor(who.id, who.role)])
     : [null, [], null];

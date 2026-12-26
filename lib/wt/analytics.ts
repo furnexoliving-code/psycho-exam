@@ -1,3 +1,4 @@
+import { otherExam } from "@/lib/exam/others";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchAll } from "./cohort";
@@ -242,7 +243,20 @@ async function readRows(supabase: ReturnType<typeof createAdminClient>): Promise
  * read of the snapshot, and the students' own pages none.
  */
 export async function batchAnalytics(passT: number, targetT: number): Promise<Analytics> {
-  return unstable_cache(() => compute(passT, targetT), ["admin-analytics", String(passT), String(targetT)], { tags: [TAG], revalidate: 60 })();
+  return unstable_cache(async () => alpMockTable(await compute(passT, targetT)), ["admin-analytics", String(passT), String(targetT)], { tags: [TAG], revalidate: 60 })();
+}
+
+/**
+ * The table of Full Mocks on the page is ALP's: its columns speak of a
+ * score out of 30. A mock of another exam (Station Master) is left out of
+ * that table; the three totals above it still count every Full Mock.
+ */
+async function alpMockTable(figures: Analytics): Promise<Analytics> {
+  if (figures.mocks.byMock.length === 0) return figures;
+  const { data } = await createAdminClient().from("mock_tests").select("slug, exam").neq("exam", "alp");
+  const others = new Set(((data as { slug: string; exam: string | null }[] | null) ?? []).filter((m) => otherExam(m.exam)).map((m) => m.slug));
+  if (others.size === 0) return figures;
+  return { ...figures, mocks: { ...figures.mocks, byMock: figures.mocks.byMock.filter((m) => !others.has(m.slug)) } };
 }
 
 /** The admin asked for fresh figures: the next visit works them out again. */

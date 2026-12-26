@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { CATEGORIES, hallPosition, testNameOf } from "@/lib/wt/categories";
 import { isConfigured, isVerifiedEditor, requireUser } from "@/lib/auth";
@@ -10,7 +10,8 @@ import { otherKind } from "@/lib/exam/others";
 import { groupPapers } from "@/lib/wt/series";
 import { hiddenBatteries, openToStudents } from "@/lib/wt/visibility";
 import { NoPrint } from "@/components/NoPrint";
-import { currentMockStep } from "@/lib/wt/mock";
+import { currentMockStep, mockSummary } from "@/lib/wt/mock";
+import { HallBreak } from "@/components/hall/HallBreak";
 import { photoUrlOf } from "@/lib/photo";
 import { HallResult } from "@/components/hall/HallResult";
 import { studentScope } from "@/lib/series/student";
@@ -59,6 +60,44 @@ export default async function ResultPage({
   // page gives it the paper's name and public settings only: no question,
   // no key. Those come from the score route, after a submission.
   if (paper.kind === "hall") {
+    // A test sat inside a Full Mock: the break and the Exam Summary stand
+    // in place of the result, which waits for the scorecard. The mock's own
+    // door was checked when it began.
+    const sitting = who ? await currentMockStep(who.id) : null;
+    const mockPaper = sitting?.papers.find((p) => p.slug === paperId);
+    if (who && sitting && mockPaper) {
+      const candidate = { name: who.full_name || "Candidate", photoUrl: photoUrlOf(who) };
+      if (!sitting.done.includes(mockPaper.id)) {
+        return (
+          <NoPrint>
+            <HallBreak paperId={paperId} exam={sitting.mock.exam} current={mockPaper.battery} candidate={candidate} storageOwner={who.id} />
+          </NoPrint>
+        );
+      }
+      // The page was loaded again after the mock had moved on. While the
+      // break that began then is still running, the same break is shown
+      // with what is left of it: nothing is sent and nothing is moved, so a
+      // reload can neither stretch the break nor lose it. Afterwards, and
+      // for any other finished test, the way leads to the test that is on.
+      const gapSec = sitting.mock.gapMin * 60;
+      const leftSec = sitting.stepStartedAt ? Math.ceil(gapSec - (Date.now() - new Date(sitting.stepStartedAt).getTime()) / 1000) : 0;
+      if (sitting.papers.indexOf(mockPaper) === sitting.step - 1 && leftSec > 0) {
+        const summary = await mockSummary(sitting.papers, sitting.attemptIds, sitting.mock.paperIds, who.id);
+        return (
+          <NoPrint>
+            <HallBreak
+              paperId={paperId}
+              exam={sitting.mock.exam}
+              current={mockPaper.battery}
+              candidate={candidate}
+              storageOwner={who.id}
+              initial={{ next: { next: "paper", url: `/test/${sitting.paper.slug}`, gapSec, step: sitting.step, total: sitting.papers.length, summary }, leftSec }}
+            />
+          </NoPrint>
+        );
+      }
+      redirect(`/test/${sitting.paper.slug}`);
+    }
     // As at the paper's own door: while the student pages work the old way
     // such a paper is not there for a student, by its address either.
     if (who && !editor && !(await studentScope(who))) notFound();

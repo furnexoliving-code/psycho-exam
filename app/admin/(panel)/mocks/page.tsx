@@ -5,6 +5,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchAll } from "@/lib/wt/cohort";
 import { listMocksForAdmin, mockStatus, type MockStatus } from "@/lib/wt/mock";
 import { createMock } from "./actions";
+import { OTHER_EXAMS, otherExam } from "@/lib/exam/others";
+import { stationMasterReady } from "@/lib/hall/ready";
 
 const STATUS: Record<MockStatus, { label: string; cls: string }> = {
   draft: { label: "Draft", cls: "bg-gray-200 text-gray-700" },
@@ -19,7 +21,7 @@ export default async function MocksPage({
   searchParams: Promise<{ error?: string; saved?: string }>;
 }) {
   const who = await requireEditor("/admin/mocks");
-  const [mocks, { error, saved }] = await Promise.all([listMocksForAdmin(), searchParams]);
+  const [mocks, { error, saved }, otherExams] = await Promise.all([listMocksForAdmin(), searchParams, stationMasterReady().catch(() => false)]);
 
   // Attempted counts and the average composite, in one read.
   const supabase = createAdminClient();
@@ -59,6 +61,20 @@ export default async function MocksPage({
           <span className="mb-1 block text-[12px] font-semibold text-gray-700">Web address (optional)</span>
           <input name="slug" placeholder="full-mock-1" className="w-[200px] rounded border border-gray-400 px-3 py-2 text-[13px]" />
         </label>
+        {otherExams && (
+          <label className="block">
+            <span className="mb-1 block text-[12px] font-semibold text-gray-700">Which exam?</span>
+            <select name="exam" defaultValue="alp" className="rounded border border-gray-400 px-3 py-2 text-[13px]">
+              <option value="alp">RRB ALP</option>
+              {OTHER_EXAMS.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.short}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block text-[11px] text-gray-500">Cannot be changed afterwards.</span>
+          </label>
+        )}
         <button type="submit" className="rounded bg-indigo-800 px-5 py-2 text-[13px] font-semibold text-white hover:bg-indigo-900">
           + Create as draft
         </button>
@@ -89,7 +105,10 @@ export default async function MocksPage({
                 const s = stats.get(mock.id);
                 return (
                   <tr key={mock.id} className="border-t border-gray-200 bg-white">
-                    <td className="px-3 py-2 font-semibold text-gray-900">{mock.name}</td>
+                    <td className="px-3 py-2 font-semibold text-gray-900">
+                      {mock.name}
+                      {otherExam(mock.exam) && <span className="ml-2 rounded bg-teal-100 px-2 py-0.5 text-[11px] font-semibold text-teal-800">{otherExam(mock.exam)?.short}</span>}
+                    </td>
                     <td className="px-3 py-2"><span className={`rounded px-2 py-0.5 text-[11px] font-semibold ${status.cls}`}>{status.label}</span></td>
                     <td className="px-3 py-2 tabular-nums">{mock.paperIds.length}</td>
                     <td className="px-3 py-2 text-[12px] text-gray-600">

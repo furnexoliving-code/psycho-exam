@@ -226,7 +226,7 @@ export default async function WatchTablePage({
     (paper.kind === "figure" ? null : 2);
   // Inside a mock the break between this paper's parts lists every test of
   // the mock, as the hall's Exam Summary does.
-  const mockSummary = mockHere && inMock ? await mockSummary_(inMock) : null;
+  const mockSummary = mockHere && inMock ? await mockSummary_(inMock, who?.id) : null;
   return (
     <NoPrint>
     <OneTab paperId={paper.id} />
@@ -260,8 +260,8 @@ export default async function WatchTablePage({
   );
 }
 
-function mockSummary_(step: MockStep) {
-  return mockSummaryOf(step.papers, step.attemptIds, step.mock.paperIds);
+function mockSummary_(step: MockStep, candidateId?: string) {
+  return mockSummaryOf(step.papers, step.attemptIds, step.mock.paperIds, candidateId);
 }
 
 /** What the editor sees in a student preview of a paper a student cannot open. */

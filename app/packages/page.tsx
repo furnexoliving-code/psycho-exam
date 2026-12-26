@@ -10,7 +10,8 @@ import { PACKAGES_HEAD, PackagesView } from "@/components/student/PackagesView";
 import { onlineBuyingFor } from "@/lib/payments";
 import { reconcilePendingOrders } from "@/lib/orders";
 import { couponProblem, discounted, loadCoupon, normaliseCode } from "@/lib/coupons";
-import { listPublishedMocks } from "@/lib/wt/mock";
+import { listPublishedMocksOfEveryExam } from "@/lib/wt/mock";
+import { otherExam } from "@/lib/exam/others";
 
 /** The checkout's handler asks Razorpay twice at most (capture, then the payment list), eight seconds each. */
 export const maxDuration = 40;
@@ -33,7 +34,7 @@ export default async function PackagesPage({ searchParams }: { searchParams: Pro
   const profile = isConfigured() ? await getProfile() : null;
   const [alpPackages, mocks, mine] = await Promise.all([
     listPackages("alp"),
-    isConfigured() ? listPublishedMocks().catch(() => []) : Promise.resolve([]),
+    isConfigured() ? listPublishedMocksOfEveryExam().catch(() => []) : Promise.resolve([]),
     // A payment Razorpay took but the checkout could not confirm (a closed
     // tab, a refused capture call) is settled here first, so the student
     // sees the package they paid for rather than Buy again.
@@ -52,7 +53,8 @@ export default async function PackagesPage({ searchParams }: { searchParams: Pro
   const packages = shelved ? shelved.shelves.flatMap((x) => x.packages) : alpPackages;
   // The free Full Mock: by series, the one free for this student in their own series.
   const seriesMocks = scope?.current ? await mocksIn(scope, scope.current, mocks) : null;
-  const freeMock = scope ? (seriesMocks?.rows.find((r) => r.free && (r.door === "free" || r.door === "open"))?.test ?? null) : (mocks.find((m) => m.isFree) ?? null);
+  // By series the mock may be of the series' own exam; the old way knows ALP's mocks only.
+  const freeMock = scope ? (seriesMocks?.rows.find((r) => r.free && (r.door === "free" || r.door === "open"))?.test ?? null) : (mocks.find((m) => m.isFree && !otherExam(m.exam)) ?? null);
   const online = await onlineBuyingFor(profile?.role ?? null);
   const held = new Map((scope ? scope.enrollments : (mine?.access?.enrollments ?? [])).filter((e) => enrollmentActive(e)).map((e) => [e.package.id, e]));
   // The opening words name the ALP series unless the page lists another, or several.

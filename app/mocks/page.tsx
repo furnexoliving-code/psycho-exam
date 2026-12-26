@@ -7,8 +7,8 @@ import { currentMockStep, listPublishedMocks, mockResultsFor, mockSizes, mockSta
 import { accessFor, canSitMock } from "@/lib/packages";
 import { mayTake } from "@/lib/series/rules";
 import { mocksIn, studentScope } from "@/lib/series/student";
-import { HallMocksSoonView } from "@/components/hall/lists/HallMocksSoonView";
-import { examOfSeries } from "@/lib/hall/lists";
+import { HallMocksView } from "@/components/hall/lists/HallMocksView";
+import { examOfSeries, hallMocks } from "@/lib/hall/lists";
 
 export default async function MocksPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   if (!isConfigured()) redirect("/dashboard");
@@ -21,6 +21,9 @@ export default async function MocksPage({ searchParams }: { searchParams: Promis
   // ones placed in this student's series, under their names and in their
   // order there; otherwise the old way: every published mock, by the package.
   const scope = await studentScope(profile);
+  // A series of another exam (Station Master) has its own Full Mocks page: that exam's mocks, in its own words. Everything below is ALP's, as it was.
+  const other = scope?.current ? await examOfSeries(scope.current) : undefined;
+  if (scope?.current && other) return <HallMocksView profile={{ full_name: profile.full_name, photoUrl: photoUrlOf(profile) }} mocks={await hallMocks(scope, scope.current, other, profile.id)} />;
   const [published, results, inMock, exam, access] = await Promise.all([
     listPublishedMocks(),
     mockResultsFor(profile.id, 500),
@@ -29,9 +32,6 @@ export default async function MocksPage({ searchParams }: { searchParams: Promis
     scope ? null : accessFor(profile.id, profile.role),
   ]);
   const inSeries = scope?.current ? await mocksIn(scope, scope.current, published) : null;
-  // A series of another exam (Station Master) that holds no Full Mock yet says so in its own words. Everything below is ALP's, as it was.
-  const other = scope?.current && (inSeries?.rows.length ?? 0) === 0 ? await examOfSeries(scope.current) : undefined;
-  if (other) return <HallMocksSoonView profile={{ full_name: profile.full_name, photoUrl: photoUrlOf(profile) }} exam={other} />;
   const doors = new Map((inSeries?.rows ?? []).map((r) => [r.test.id, r]));
   const mocks = scope ? (inSeries?.rows ?? []).map((r) => r.test) : published;
   // Each mock's questions and minutes, for its line in the list.

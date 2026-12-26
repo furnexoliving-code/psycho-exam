@@ -1,6 +1,6 @@
 import { otherExam, otherExamOfKind, otherKind, otherTest } from "@/lib/exam/others";
 import type { ExamSpec, ExamTest } from "@/lib/exam/types";
-import { papersIn, type Offer, type StudentScope } from "@/lib/series/student";
+import { mocksIn, papersIn, type Offer, type StudentScope } from "@/lib/series/student";
 import { seriesPlacements } from "@/lib/series/store";
 import type { TestSeries } from "@/lib/series/types";
 import { allowancesFromRows, type AttemptAllowance } from "@/lib/wt/attempts";
@@ -8,6 +8,7 @@ import { tScoresOf } from "@/lib/wt/cohorts";
 import { listPublishedPapersOfEveryExam, type PaperSummary } from "@/lib/wt/db";
 import { attemptRecordsFor, type AttemptRecord } from "@/lib/wt/history";
 import { paperBestTFromRows } from "@/lib/wt/progress";
+import { currentMockStep, listPublishedMocksOfEveryExam, mockResultsOfEveryExam, mockSizes, mockStatus, type MockResult, type MockSize, type MockStatus, type MockStep, type MockTest } from "@/lib/wt/mock";
 
 /**
  * The lists of a student whose test series is of another exam than ALP
@@ -180,4 +181,61 @@ export interface HallAttemptOfStudent {
   attempted: number;
   at: string;
   t: number | null;
+}
+
+/** One Full Mock on a student's list. */
+export interface HallListMock {
+  /** The mock, under its name in this series. */
+  mock: MockTest;
+  /** By the mock's own window: open now, not open yet, or over. */
+  status: MockStatus;
+  free: boolean;
+  fresh: boolean;
+  /** Locked for this student; `offer` is the package that opens it, when one is on sale. */
+  locked: boolean;
+  offer: Offer | null;
+  /** How many times the student has finished it, and the newest scorecard. */
+  used: number;
+  latest: MockResult | null;
+  /** The student is in the middle of this mock. */
+  inProgress: boolean;
+  size: MockSize | null;
+}
+
+export interface HallMocks {
+  exam: ExamSpec;
+  rows: HallListMock[];
+  /** Placed, and opening on a day still to come. */
+  soon: { name: string; opensAt: string }[];
+  /** One package that opens what is locked here; null: nothing locked, or nothing on sale. */
+  offer: Offer | null;
+  /** The mock the student is in the middle of, whichever it is. */
+  sitting: MockStep | null;
+  /** Every scorecard of this exam's mocks, newest first. */
+  results: (MockResult & { mockName: string; mockSlug: string })[];
+}
+
+/** The Full Mocks of this exam that a series offers a student, with what the student has done on each. */
+export async function hallMocks(scope: StudentScope, series: TestSeries, exam: ExamSpec, userId: string, now: number = Date.now()): Promise<HallMocks> {
+  const published = (await listPublishedMocksOfEveryExam()).filter((m) => m.exam === exam.id);
+  const [inSeries, every, sitting] = await Promise.all([mocksIn(scope, series, published, now), mockResultsOfEveryExam(userId, 300), currentMockStep(userId)]);
+  const mocks = inSeries.rows.map((r) => r.test);
+  const sizes = await mockSizes(mocks);
+  const results = every.filter((r) => r.exam === exam.id);
+  const rows: HallListMock[] = inSeries.rows.map((r) => {
+    const mine = results.filter((x) => x.mockId === r.test.id);
+    return {
+      mock: r.test,
+      status: mockStatus(r.test, now),
+      free: r.free,
+      fresh: r.isNew,
+      locked: r.door === "locked",
+      offer: inSeries.offers.get(r.test.id) ?? null,
+      used: mine.length,
+      latest: mine[0] ?? null,
+      inProgress: sitting?.mock.id === r.test.id,
+      size: sizes.get(r.test.id) ?? null,
+    };
+  });
+  return { exam, rows, soon: inSeries.soon, offer: inSeries.holds ? null : inSeries.offer, sitting, results };
 }

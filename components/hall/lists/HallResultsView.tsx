@@ -2,7 +2,8 @@ import Link from "@/components/Link";
 import { StudentHeader } from "@/components/StudentHeader";
 import { BTN_GO, CARD, EmptyState, LINK_GO, PAGE, PageBand, Stat, WRAP } from "@/components/student/ui";
 import { formatDateTime } from "@/lib/format-time";
-import type { HallLists } from "@/lib/hall/lists";
+import type { HallLists, HallMocks } from "@/lib/hall/lists";
+import { HallMockResultsBlock } from "./HallMockBlocks";
 import { NotMarked, TPill } from "./parts";
 
 /**
@@ -11,7 +12,7 @@ import { NotMarked, TPill } from "./parts";
  * test that is not marked says so; it never shows marks or a T-score.
  * ALP's results page is another component and is not touched by this one.
  */
-export function HallResultsView({ profile, lists }: { profile: { full_name: string; photoUrl: string | null }; lists: HallLists }) {
+export function HallResultsView({ profile, lists, mocks }: { profile: { full_name: string; photoUrl: string | null }; lists: HallLists; mocks?: HallMocks }) {
   const { exam, attempts } = lists;
   const papers = new Set(attempts.map((a) => a.slug)).size;
   const row = "px-4 py-3";
@@ -34,6 +35,7 @@ export function HallResultsView({ profile, lists }: { profile: { full_name: stri
       />
 
       <main className={`${WRAP} flex-1 py-5 sm:py-6`}>
+        {mocks && <HallMockResultsBlock mocks={mocks} />}
         {attempts.length === 0 ? (
           <EmptyState emoji="📭" title="No results yet" hindi="अभी कोई परिणाम नहीं" text="Sit a paper and its result shows here, with the review of every question.">
             <Link href="/practice" className={BTN_GO}>

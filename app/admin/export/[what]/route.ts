@@ -1,3 +1,4 @@
+import { otherExam } from "@/lib/exam/others";
 import { NextResponse } from "next/server";
 import { mayOpen, requirePanel, requireResults } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -131,8 +132,10 @@ async function results(write: Write): Promise<void> {
 
 async function mocks(write: Write): Promise<void> {
   const supabase = createAdminClient();
-  const { data: mockRows } = await supabase.from("mock_tests").select("id, name");
+  const { data: mockRows } = await supabase.from("mock_tests").select("id, name, exam");
   const mockName = new Map((mockRows ?? []).map((m) => [m.id as string, m.name as string]));
+  // This sheet's columns are ALP's (five batteries, a score out of 30): a result of a mock of another exam (Station Master) is left out of it.
+  const otherMocks = new Set((mockRows ?? []).filter((m) => otherExam(m.exam as string | null)).map((m) => m.id as string));
   write(
     row([
       "Submitted (IST)", "Student", "Mobile", "Full Mock", "Score out of 30", "Composite T", "Qualified",
@@ -150,6 +153,7 @@ async function mocks(write: Write): Promise<void> {
     if (!data?.length) break;
     const who = await namesOf(data.map((r) => r.user_id as string));
     for (const r of data) {
+      if (otherMocks.has(r.mock_id as string)) continue;
       const tests = (Array.isArray(r.tests) ? r.tests : []) as MockTestResult[];
       const t = (battery: number) => {
         const one = tests.find((x) => x.battery === battery);

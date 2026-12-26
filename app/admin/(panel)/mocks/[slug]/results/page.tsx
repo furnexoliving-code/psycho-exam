@@ -5,6 +5,8 @@ import { formatDateTime } from "@/lib/format-time";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadMock, mockResultsOf, scoreOutOf30 } from "@/lib/wt/mock";
 import { MockResultsTable, type MockResultRow } from "./MockResultsTable";
+import { HallMockResultsTable } from "./HallMockResultsTable";
+import { otherExam } from "@/lib/exam/others";
 
 export default async function MockResultsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -54,6 +56,8 @@ export default async function MockResultsPage({ params }: { params: Promise<{ sl
   const batteries = papers.map((p) => p.battery);
   const qualified = rows.filter((r) => r.latest && r.qualified === true).length;
   const candidates = rows.filter((r) => r.latest).length;
+  // A mock of another exam (Station Master): its own tests, no mark out of 30.
+  const other = otherExam(mock.exam);
 
   return (
     <>
@@ -62,11 +66,13 @@ export default async function MockResultsPage({ params }: { params: Promise<{ sl
         <h1 className="text-xl font-bold text-gray-900">{mock.name} — results</h1>
       </div>
       <p className="mt-1 text-[13px] text-gray-600">
-        {candidates} candidates · {results.length} sittings · {candidates ? Math.round((qualified / candidates) * 100) : 0}% qualified (every battery T ≥ {mock.cutOffT}).
+        {candidates} candidates · {results.length} sittings · {candidates ? Math.round((qualified / candidates) * 100) : 0}% qualified (every {other ? "marked test" : "battery"} T ≥ {mock.cutOffT}).
         Rank is by each candidate&apos;s best composite.
       </p>
       {rows.length === 0 ? (
         <p className="mt-5 rounded border border-dashed border-gray-300 bg-white p-8 text-center text-[13px] text-gray-500">Nobody has finished this mock yet.</p>
+      ) : other ? (
+        <HallMockResultsTable rows={rows} exam={other} />
       ) : (
         <MockResultsTable rows={rows} batteries={batteries} />
       )}

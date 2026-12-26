@@ -8,6 +8,8 @@ import { loadMock, mockMinutes, mockStatus } from "@/lib/wt/mock";
 import { SaveForm } from "@/components/admin/SaveForm";
 import { PendingButton } from "@/components/admin/PendingButton";
 import { deleteMock, saveMock } from "../actions";
+import { otherExam } from "@/lib/exam/others";
+import { HallMockBuilder } from "./HallMockBuilder";
 
 export default async function MockEditor({
   params,
@@ -21,6 +23,9 @@ export default async function MockEditor({
   const [loaded, papers, { error }] = await Promise.all([loadMock(slug), listPapersForAdmin(), searchParams]);
   if (!loaded) notFound();
   const { mock, papers: chosen } = loaded;
+  // A mock of another exam (Station Master) has its own editor: that exam's tests as its rows. Everything below is ALP's, as it was.
+  const other = otherExam(mock.exam);
+  if (other) return <HallMockBuilder slug={slug} exam={other} mock={mock} chosen={chosen} papers={papers} admin={who.role === "admin"} error={error} />;
   const chosenByBattery = new Map(chosen.map((p) => [p.battery, p.id]));
   const status = mockStatus(mock);
   const minutes = mockMinutes(mock, chosen);
