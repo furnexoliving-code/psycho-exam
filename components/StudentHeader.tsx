@@ -55,7 +55,8 @@ export function StudentHeader({
     // The typeface's own class sits here too: font-brand names a variable that only this class defines.
     <header className={`${brand.variable} bg-white font-brand shadow-[0_1px_8px_rgba(13,42,107,0.08)]`}>
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5 sm:px-5">
-        <Link href="/dashboard" className="flex shrink-0 items-center gap-2.5">
+        {/* The mark leads to the front page of the site; the first tab is the way to the dashboard. */}
+        <Link href="/" aria-label="Kautilya Classes, home page" className="flex shrink-0 items-center gap-2.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/kautilya-logo.png" alt="Kautilya Classes" className="h-10 w-auto" draggable={false} />
           <span className="leading-none">

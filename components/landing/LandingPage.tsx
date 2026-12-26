@@ -7,6 +7,7 @@ import mocks from "@/public/landing/mocks.jpg";
 import { KIND_LABEL, rupees, validityText, type Package } from "@/lib/packages";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { FreeMockCta } from "@/components/FreeMockCta";
+import { SignedInSwap } from "@/components/landing/SignedInSwap";
 import { LAUNCH } from "@/lib/launch";
 import type { PublicStatuses } from "@/lib/series/public";
 import { PUBLIC_SERIES, type PublicKey } from "@/lib/series/public-map";
@@ -233,9 +234,18 @@ export function LandingPage({ packages = [], statuses = null }: { packages?: Pac
                 {START.label} <Icon name="arrow" className="h-4 w-4" strokeWidth={2.4} />
               </Link>
               {LAUNCH.signup ? (
-                <Link href="/login" className="rounded-xl border border-white/25 bg-white/[0.06] px-6 py-3.5 text-[15px] font-bold text-white transition hover:bg-white/15">
-                  Student Login
-                </Link>
+                <SignedInSwap
+                  signedIn={
+                    <Link href="/dashboard" className="rounded-xl border border-white/25 bg-white/[0.06] px-6 py-3.5 text-[15px] font-bold text-white transition hover:bg-white/15">
+                      My Dashboard
+                    </Link>
+                  }
+                  visitor={
+                    <Link href="/login" className="rounded-xl border border-white/25 bg-white/[0.06] px-6 py-3.5 text-[15px] font-bold text-white transition hover:bg-white/15">
+                      Student Login
+                    </Link>
+                  }
+                />
               ) : (
                 <a href={CONTACT.whatsapp} className="rounded-xl border border-white/25 bg-white/[0.06] px-6 py-3.5 text-[15px] font-bold text-white transition hover:bg-white/15">
                   New student? Message us on WhatsApp
@@ -590,9 +600,18 @@ export function LandingPage({ packages = [], statuses = null }: { packages?: Pac
               {START.label} <Icon name="arrow" className="h-4 w-4" strokeWidth={2.4} />
             </Link>
             {LAUNCH.signup && (
-              <Link href="/login" className="rounded-xl border border-white/25 bg-white/[0.06] px-6 py-3.5 text-[15px] font-bold text-white transition hover:bg-white/15">
-                Student Login
-              </Link>
+              <SignedInSwap
+                signedIn={
+                  <Link href="/dashboard" className="rounded-xl border border-white/25 bg-white/[0.06] px-6 py-3.5 text-[15px] font-bold text-white transition hover:bg-white/15">
+                    My Dashboard
+                  </Link>
+                }
+                visitor={
+                  <Link href="/login" className="rounded-xl border border-white/25 bg-white/[0.06] px-6 py-3.5 text-[15px] font-bold text-white transition hover:bg-white/15">
+                    Student Login
+                  </Link>
+                }
+              />
             )}
             <a href={CONTACT.whatsapp} className="rounded-xl border border-white/25 bg-white/[0.06] px-6 py-3.5 text-[15px] font-bold text-white transition hover:bg-white/15">
               Ask on WhatsApp
@@ -672,18 +691,30 @@ export function PublicHeader() {
         </nav>
 
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          <Link href="/login" className="hidden rounded-xl border border-brand-line px-4 py-2 text-[14px] font-bold text-brand-navy transition hover:bg-brand-mist sm:block">
-            Student Login
-          </Link>
-          <Link href={START.href} className="whitespace-nowrap rounded-xl bg-brand-navy px-3.5 py-2 text-[13.5px] font-bold text-white shadow-soft transition hover:bg-brand-deep sm:px-4 sm:text-[14px]">
-            {LAUNCH.signup ? (
+          {/* Someone signed in is reading the public site: their way back is the dashboard, not the login. */}
+          <SignedInSwap
+            signedIn={
+              <Link href="/dashboard" className="whitespace-nowrap rounded-xl bg-brand-navy px-3.5 py-2 text-[13.5px] font-bold text-white shadow-soft transition hover:bg-brand-deep sm:px-4 sm:text-[14px]">
+                My Dashboard
+              </Link>
+            }
+            visitor={
               <>
-                Free Mock<span className="hidden sm:inline"> Test</span>
+                <Link href="/login" className="hidden rounded-xl border border-brand-line px-4 py-2 text-[14px] font-bold text-brand-navy transition hover:bg-brand-mist sm:block">
+                  Student Login
+                </Link>
+                <Link href={START.href} className="whitespace-nowrap rounded-xl bg-brand-navy px-3.5 py-2 text-[13.5px] font-bold text-white shadow-soft transition hover:bg-brand-deep sm:px-4 sm:text-[14px]">
+                  {LAUNCH.signup ? (
+                    <>
+                      Free Mock<span className="hidden sm:inline"> Test</span>
+                    </>
+                  ) : (
+                    "Student Login"
+                  )}
+                </Link>
               </>
-            ) : (
-              "Student Login"
-            )}
-          </Link>
+            }
+          />
 
           {/* The menu on a phone or tablet: a native <details>, so it opens without a line of script. */}
           <details className="kc-plain group relative lg:hidden">
@@ -697,14 +728,25 @@ export function PublicHeader() {
                 </Link>
               ))}
               <div className="mt-1 grid gap-2 border-t border-brand-line p-2 pt-3">
-                <Link href="/login" className="rounded-xl border border-brand-line px-4 py-3 text-center text-[15px] font-bold text-brand-navy">
-                  Student Login
-                </Link>
-                {LAUNCH.signup && (
-                  <Link href="/signup" className="rounded-xl bg-brand-navy px-4 py-3 text-center text-[15px] font-bold text-white">
-                    Create a free account
-                  </Link>
-                )}
+                <SignedInSwap
+                  signedIn={
+                    <Link href="/dashboard" className="rounded-xl bg-brand-navy px-4 py-3 text-center text-[15px] font-bold text-white">
+                      My Dashboard
+                    </Link>
+                  }
+                  visitor={
+                    <>
+                      <Link href="/login" className="rounded-xl border border-brand-line px-4 py-3 text-center text-[15px] font-bold text-brand-navy">
+                        Student Login
+                      </Link>
+                      {LAUNCH.signup && (
+                        <Link href="/signup" className="rounded-xl bg-brand-navy px-4 py-3 text-center text-[15px] font-bold text-white">
+                          Create a free account
+                        </Link>
+                      )}
+                    </>
+                  }
+                />
               </div>
             </nav>
           </details>

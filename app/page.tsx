@@ -7,9 +7,9 @@ import { publicStatuses } from "@/lib/series/public";
 export const revalidate = 300;
 
 /**
- * The public front page, the one address search engines may index. A
- * signed-in student never sees it: the middleware sends them to the
- * dashboard before this renders.
+ * The public front page, the one address search engines may index. It is
+ * built once for everyone; a signed-in student sees the same page, with
+ * "My Dashboard" in the header in place of the login buttons.
  */
 export const metadata: Metadata = {
   title: "Railway Psycho Test (CBAT) Mock Practice | Kautilya Classes",

@@ -8,6 +8,8 @@ const nextConfig = {
       { source: "/watch-table/:path*", destination: "/test/:path*", permanent: true },
       { source: "/admin/watch-table/:path*", destination: "/admin/papers/:path*", permanent: true },
       { source: "/admin/watch-table", destination: "/admin/papers", permanent: true },
+      // People type /home for the front page.
+      { source: "/home", destination: "/", permanent: false },
     ];
   },
   experimental: {

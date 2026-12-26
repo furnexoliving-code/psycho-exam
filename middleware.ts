@@ -89,14 +89,10 @@ export async function middleware(request: NextRequest) {
   }
   const user = session?.user ?? null;
 
-  // The front page is the public one; a signed-in student goes straight to
-  // their dashboard instead.
-  if (path === "/" && user) {
-    const to = request.nextUrl.clone();
-    to.pathname = "/dashboard";
-    to.search = "";
-    return NextResponse.redirect(to);
-  }
+  // The front page is open to everyone, a signed-in student too: they come
+  // back to it from the logo to read about the exams and the prices. The
+  // login page itself sends a fresh sign-in to the dashboard, and the public
+  // header shows them "My Dashboard" (components/landing/SignedInSwap.tsx).
 
   // Everything a candidate does needs an account: there is no public paper.
   // The pages check again on the server; this only saves the round trip.
