@@ -220,6 +220,11 @@ export function isPictureAddress(address: string): boolean {
  * keep topics yet, so a sheet made from the template can always be brought in.
  */
 export function templateCsv(sections: CbtSection[], withTopic = true): string {
+  return templateRows(sections, withTopic).map((cells) => cells.map(csvCell).join(",")).join("\r\n") + "\r\n";
+}
+
+/** The rows of the template: the headings, then the two examples. The Word template is the same rows in a table. */
+export function templateRows(sections: CbtSection[], withTopic = true): string[][] {
   const name = (i: number): string => {
     const s = sections[Math.min(i, sections.length - 1)];
     return s ? s.en || s.key : "";
@@ -263,8 +268,7 @@ export function templateCsv(sections: CbtSection[], withTopic = true): string {
     ],
   ];
   const topicAt = IMPORT_COLUMNS.indexOf("topic");
-  const rows = [[...IMPORT_COLUMNS] as string[], ...examples].map((cells) => (withTopic ? cells : cells.filter((_, i) => i !== topicAt)));
-  return rows.map((cells) => cells.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  return [[...IMPORT_COLUMNS] as string[], ...examples].map((cells) => (withTopic ? cells : cells.filter((_, i) => i !== topicAt)));
 }
 
 /** A cell as a .csv file holds it: in quotes when it has a comma, a quote or a line break in it. */

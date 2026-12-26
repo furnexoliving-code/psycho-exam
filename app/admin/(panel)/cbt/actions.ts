@@ -191,7 +191,9 @@ export async function moveQuestion(_prev: SaveState | null, formData: FormData):
 
 /** Brings in a pasted sheet: added after the questions there, or in their place. All of it or none. */
 export async function importQuestions(_prev: SaveState | null, formData: FormData): Promise<SaveState> {
-  return attempt("Questions from your sheet", async () => {
+  // A Word file reaches here as the rows of its table, its pictures already uploaded and given as links: it is checked as a sheet is.
+  const from = text(formData, "source") === "word" ? "Word file" : "sheet";
+  return attempt(`Questions from your ${from}`, async () => {
     await requireEditor(BACK);
     const testId = idOf(formData, "test_id");
     const mode = text(formData, "mode");
@@ -207,7 +209,7 @@ export async function importQuestions(_prev: SaveState | null, formData: FormDat
     }
     const added = await store.addQuestions(testId, rows, mode);
     refresh(testId);
-    await logAction(mode === "replace" ? "CBT questions replaced from a sheet" : "CBT questions added from a sheet", `${test.titleEn}: ${added} question${added === 1 ? "" : "s"}`);
+    await logAction(mode === "replace" ? `CBT questions replaced from a ${from}` : `CBT questions added from a ${from}`, `${test.titleEn}: ${added} question${added === 1 ? "" : "s"}`);
     return mode === "replace" ? `the test now holds these ${added} and no others` : `${added} added`;
   });
 }
