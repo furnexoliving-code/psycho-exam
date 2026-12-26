@@ -5,8 +5,8 @@ import { uploadPicture } from "@/components/admin/upload";
 import { QuestionRow } from "@/components/hall/shapes";
 import type { HallShape } from "@/lib/exam/types";
 import type { AdminHallRow } from "@/lib/hall/db";
-import { digitsSummary, mapHeader, orderingSummary, pictureProblem, readLines, shapeModule, stripLine } from "@/lib/hall/shapes";
-import type { KindSettings } from "@/lib/hall/types";
+import { digitsSummary, gridHeader, mapHeader, orderingSummary, pictureProblem, readLines, shapeModule, stripLine } from "@/lib/hall/shapes";
+import { groupOf as groupOfStimulus, type KindSettings } from "@/lib/hall/types";
 import type { OptionValue } from "@/lib/wt/types";
 import { deleteHallQuestion, moveHallQuestion, replaceHallPicture, setHallAnswers, updateHallQuestion, type HallOutcome } from "../../hall-actions";
 import { asQuestion, storedLine, withoutLine } from "./lines";
@@ -14,16 +14,16 @@ import { danger, heading, lead, plain, primary, small, typedBox } from "./look";
 import { Said } from "./Said";
 import { NO_ANSWER_FROM_PORTAL } from "./useRun";
 
-/** What is being worked on: a question by its id, or a whole map. */
+/** What is being worked on: a question by its id, or a whole map (or grid of dots). */
 type Target = string;
 const mapTarget = (group: number): Target => `map-${group}`;
 
 function groupOf(row: AdminHallRow): number | null {
-  return row.stimulus?.t === "route" ? row.stimulus.group : null;
+  return groupOfStimulus(row.stimulus);
 }
 
 /**
- * The questions of a Station Master paper, each drawn as the student will
+ * The questions of a paper of an exam other than ALP, each drawn as the student will
  * see it, with the right answer marked and the four things an admin does to
  * a question: Edit, Move up, Move down, Delete.
  *
@@ -63,7 +63,11 @@ export function QuestionList({ slug, shape, settings, rows }: { slug: string; sh
       return then(await uploadPicture(file));
     });
 
-  const noun = shape === "statement" ? "statement" : "question";
+  const noun = shape === "statement" || shape === "yesno" ? "statement" : "question";
+  // Spatial Scanning and Concentration: the questions stand in groups, each under one picture.
+  const grouped = rules.paging === "group";
+  const groupName = shape === "dots" ? "Grid" : "Map";
+  const inGroup = shape === "dots" ? "question" : "route";
   const unset = rules.scored && !rules.computed ? rows.filter((row) => row.answer === "").length : 0;
   const shown = new Set<Target>([...rows.map((row) => row.id), ...rows.flatMap((row) => (groupOf(row) === null ? [] : [mapTarget(groupOf(row) as number)]))]);
 
@@ -86,11 +90,11 @@ export function QuestionList({ slug, shape, settings, rows }: { slug: string; sh
       <ol className="mt-4 space-y-3">
         {rows.map((row, i) => {
           const group = groupOf(row);
-          // A map's own bar stands above the first of its routes.
+          // A map's (or a grid's) own bar stands above the first of its questions.
           const opensMap = group !== null && (i === 0 || groupOf(rows[i - 1]) !== group);
           const mapRows = opensMap ? rows.filter((other) => groupOf(other) === group) : [];
-          const first = i === 0 || (shape === "route" && groupOf(rows[i - 1]) !== group);
-          const last = i === rows.length - 1 || (shape === "route" && groupOf(rows[i + 1]) !== group);
+          const first = i === 0 || (grouped && groupOf(rows[i - 1]) !== group);
+          const last = i === rows.length - 1 || (grouped && groupOf(rows[i + 1]) !== group);
           const question = asQuestion(row);
           const working = !row.stimulus ? "" : shape === "digits" ? digitsSummary(row.stimulus, settings) : shape === "ordering" ? orderingSummary(row.stimulus, settings) : "";
           const rowBusy = busy !== null;
@@ -99,9 +103,11 @@ export function QuestionList({ slug, shape, settings, rows }: { slug: string; sh
               {opensMap && group !== null && (
                 <div className="rounded border border-indigo-200 bg-indigo-50/60 p-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-[13px] font-bold text-gray-900">Map {group}</h3>
+                    <h3 className="text-[13px] font-bold text-gray-900">
+                      {groupName} {group}
+                    </h3>
                     <span className="text-[12px] text-gray-600">
-                      {mapRows.length === 1 ? "1 route" : `${mapRows.length} routes`} · houses 1 to {row.options.length}
+                      {mapRows.length === 1 ? `1 ${inGroup}` : `${mapRows.length} ${inGroup}s`} · {shape === "dots" ? "choices" : "houses"} 1 to {row.options.length}
                     </span>
                     <span className="ml-auto flex flex-wrap gap-1.5">
                       <PictureButton label={busy === mapTarget(group) ? "Working…" : "Replace the picture…"} disabled={rowBusy} onFile={(file) => void withPicture(mapTarget(group), file, (url) => replaceHallPicture(slug, row.id, url))} />
@@ -110,24 +116,26 @@ export function QuestionList({ slug, shape, settings, rows }: { slug: string; sh
                         disabled={rowBusy}
                         className={danger}
                         onClick={() => {
-                          if (!window.confirm(`Delete Map ${group} with ${mapRows.length === 1 ? "its 1 route" : `all ${mapRows.length} of its routes`}? This cannot be undone.`)) return;
+                          if (!window.confirm(`Delete ${groupName} ${group} with ${mapRows.length === 1 ? `its 1 ${inGroup}` : `all ${mapRows.length} of its ${inGroup}s`}? This cannot be undone.`)) return;
                           void act(
                             mapTarget(group),
                             () => deleteHallQuestion(slug, mapRows.map((other) => other.id)),
                           );
                         }}
                       >
-                        Delete this map
+                        Delete this {groupName.toLowerCase()}
                       </button>
                     </span>
                   </div>
                   {row.imageUrl ? (
                     <a href={row.imageUrl} target="_blank" rel="noreferrer" title="Open the picture at its full size in a new tab" className="mt-2 inline-block">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={row.imageUrl} alt={`The picture of Map ${group}`} className="max-h-64 w-auto max-w-full rounded border border-gray-300 bg-white" draggable={false} />
+                      <img src={row.imageUrl} alt={`The picture of ${groupName} ${group}`} className="max-h-64 w-auto max-w-full rounded border border-gray-300 bg-white" draggable={false} />
                     </a>
                   ) : (
-                    <p className="mt-2 text-[12px] font-semibold text-red-700">Map {group} has no picture.</p>
+                    <p className="mt-2 text-[12px] font-semibold text-red-700">
+                      {groupName} {group} has no picture.
+                    </p>
                   )}
                   {note?.at === mapTarget(group) && <Said outcome={note.outcome} className="mt-2" />}
                 </div>
@@ -386,6 +394,12 @@ function LineEditor({
     problems = read.problems.map((problem) => withoutLine(problem.message));
     const question = read.questions[0];
     if (problems.length === 0 && question?.stimulus.t === "route") summary = `From ${question.stimulus.from} to ${question.stimulus.to}${question.typedAnswer == null ? ", no answer yet" : `, the answer is house ${question.typedAnswer}`}`;
+  } else if (typed.length === 1 && shape === "dots" && row.stimulus?.t === "dots") {
+    // A question about a grid is read under the line of its own grid: the same picture.
+    const read = shapeModule("dots").parse(`${gridHeader(row.stimulus.group, row.imageUrl)}\n${typed[0]}`, settings);
+    problems = read.problems.map((problem) => withoutLine(problem.message));
+    const question = read.questions[0];
+    if (problems.length === 0 && question?.stimulus.t === "dots") summary = `Groups of ${question.stimulus.size} dots: the answer is ${question.typedAnswer}`;
   } else if (typed.length === 1) {
     const read = readLines(shape, typed[0], settings)[0];
     problems = (read?.problems ?? []).map(withoutLine);
@@ -397,13 +411,15 @@ function LineEditor({
     ordering: "Test figure | the crosses of boxes A B C D | the five answer figures. The portal works the answer out again when you save.",
     statement: "Statement in English | A | B | C | statement in Hindi | A | B | C",
     route: "The two letters, then the house that is the answer: E-R = 2",
+    dots: "The dots of the group (5, 6 or 7), then how many such groups the grid has: 5 = 10",
+    yesno: "Statement in English | statement in Hindi",
   };
 
   return (
     <div>
       <label className="block">
         <span className="mb-1 block text-[12px] font-semibold text-gray-700">Change this {noun}</span>
-        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={shape === "statement" ? 3 : shape === "route" ? 1 : 2} spellCheck={false} disabled={busy} className={`${typedBox} bg-white`} />
+        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={shape === "statement" ? 3 : shape === "route" || shape === "dots" ? 1 : 2} spellCheck={false} disabled={busy} className={`${typedBox} bg-white`} />
         <span className="mt-1 block text-[11px] text-gray-500">{hints[shape] ?? ""}</span>
       </label>
       {problems.length > 0 && (

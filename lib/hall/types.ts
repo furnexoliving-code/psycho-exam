@@ -55,7 +55,16 @@ export type Stimulus =
   /** Test 4. `figure`: the test figure, 1 to 12. `marks`: twelve characters, X or -, boxes A B C D, three levels each. `row`: the five answer figures. */
   | { v: 1; t: "ordering"; figure: number; marks: string; row: number[] }
   /** Test 5. The statement is in prompt_en / prompt_hi; these are its three choices A, B, C. */
-  | { v: 1; t: "statement"; en: [string, string, string]; hi: [string, string, string] };
+  | { v: 1; t: "statement"; en: [string, string, string]; hi: [string, string, string] }
+  /** Section Controller, Test 2. `group`: which grid (1, 2, ...); the grid is a picture in image_url. `size`: the dots of the groups to count (5, 6 or 7). */
+  | { v: 1; t: "dots"; group: number; size: number }
+  /** Section Controller, Test 5. The statement is in prompt_en / prompt_hi; the two choices are Y and N. */
+  | { v: 1; t: "yesno" };
+
+/** The map or grid a question belongs to, for the two shapes that show one group at a time; null for every other question. */
+export function groupOf(stimulus: Stimulus | null | undefined): number | null {
+  return stimulus && (stimulus.t === "route" || stimulus.t === "dots") && Number.isInteger(stimulus.group) ? stimulus.group : null;
+}
 
 /** watch_questions.scoring: server only. Phase 6; null until then. */
 export interface Scoring {

@@ -105,6 +105,8 @@ const DRAWABLE: Readonly<Record<HallShape, readonly DrawName[]>> = {
   route: [],
   ordering: ["table1", "table2", "example1", "solution1", "example2", "solution2"],
   statement: [],
+  dots: [],
+  yesno: [],
 };
 
 /** The names the portal can draw for a kind, in the order the help box lists them. */

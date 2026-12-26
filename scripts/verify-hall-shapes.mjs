@@ -1,5 +1,5 @@
 /**
- * Checks the rules of the five shapes of a hall question (lib/hall/shapes),
+ * Checks the rules of the shapes of a hall question (lib/hall/shapes),
  * the starting instruction texts (lib/hall/instructions.ts) and the lines
  * of such a text that the screen draws instead of printing
  * (lib/hall/inserts.ts).
@@ -30,7 +30,7 @@ const TSC = `--outDir "${out}" --rootDir . --module commonjs --target ES2022 --s
 execSync(`npx tsc lib/hall/shapes/index.ts lib/hall/instructions.ts lib/hall/inserts.ts lib/wt/parse-instructions.ts ${TSC}`, { cwd: root, stdio: "inherit" });
 
 // Two neighbours the shapes must agree with. They are checked against when they are there and compile.
-const neighbours = ["lib/hall/paper.ts", "lib/exam/asm.ts"].filter((file) => existsSync(join(root, file)));
+const neighbours = ["lib/hall/paper.ts", "lib/exam/asm.ts", "lib/exam/sc.ts"].filter((file) => existsSync(join(root, file)));
 let neighboursCompiled = neighbours.length > 0;
 if (neighboursCompiled) {
   try {
@@ -50,6 +50,8 @@ const { ordering } = lib("hall/shapes/ordering.js");
 const { route } = lib("hall/shapes/route.js");
 const { statement } = lib("hall/shapes/statement.js");
 const { strip } = lib("hall/shapes/strip.js");
+const { dots } = lib("hall/shapes/dots.js");
+const { yesno } = lib("hall/shapes/yesno.js");
 const figures = lib("hall/figures.js");
 const { OFFICIAL_TABLE1 } = lib("hall/types.js");
 const instructions = lib("hall/instructions.js");
@@ -57,6 +59,7 @@ const inserts = lib("hall/inserts.js");
 const editor = lib("wt/parse-instructions.js");
 const paper = optional("hall/paper.js");
 const catalogue = optional("exam/asm.js");
+const sectionController = optional("exam/sc.js");
 
 let passed = 0;
 let failed = 0;
@@ -1338,6 +1341,137 @@ const printed = (blocks) => blocks.filter((block) => inserts.paragraphOf(block).
       inserts.insertWarnings(orderingText, "ordering", OWN).every((sentence) => /^Instructions, line \d+: /.test(sentence) && sentence.endsWith(".")),
     "insertWarnings: every warning is a whole sentence that starts with its line",
   );
+}
+
+// ---------------------------------------------------------------------------
+// 14. Section Controller: the Concentration Test (grids of dots), the
+//     Personality Test answered Y or N, and the five starting texts.
+// ---------------------------------------------------------------------------
+
+{
+  const PIC = "https://pictures.example/grid-1.png";
+  const PIC2 = "https://pictures.example/grid-2.png";
+  const manners = (rules) => `${rules.layout} ${rules.paging} ${rules.computed ? "worked out" : "typed"} ${rules.scored ? "marked" : "not marked"}`;
+  check(manners(dots) === "D group typed marked" && shapes.shapeModule("dots") === dots, "Concentration (dots): two panes, one grid a page, the answer typed, marked", manners(dots));
+  check(manners(yesno) === "S all typed not marked" && shapes.shapeModule("yesno") === yesno, "Personality Y/N (yesno): one column, one page, no key, not marked", manners(yesno));
+
+  // The first example grid of the official booklet: 10 groups of 5 dots, 9 of 6, 7 of 7.
+  const one = dots.parse(`Grid 1 | ${PIC}\n5 = 10\n6 = 9\n7 = 7`, {});
+  check(one.problems.length === 0 && one.questions.length === 3, "dots: a grid with its three questions is read without a problem", show(said(one)));
+  check(
+    same(one.questions[0], { promptEn: "Number of 5 dot group", promptHi: "5 बिंदु समूह की संख्या", options: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], stimulus: { v: 1, t: "dots", group: 1, size: 5 }, imageUrl: PIC, typedAnswer: 10 }),
+    "dots: a question is stored with the booklet's words, the ten choices of the answer sheet, its grid's picture and the typed answer",
+    show(one.questions[0]),
+  );
+  check(same(one.questions.map((q) => [q.stimulus.size, q.typedAnswer]), [[5, 10], [6, 9], [7, 7]]), "dots: the three sizes with the counts of the booklet's example (10, 9, 7)");
+  check(one.questions.every((q) => q.imageUrl === PIC && same(q.options, shapes.DOT_CHOICES)), "dots: every question of a grid carries the grid's picture and the choices 1 to 10");
+  check(same(shapes.dotsPrompt(7), { en: "Number of 7 dot group", hi: "7 बिंदु समूह की संख्या" }), "dots: the words of a question follow the size");
+
+  // The order is the admin's own, and the ways a line may be typed.
+  const turned = dots.parse(`Grid 3 | ${PIC}\n7 = 8\n5: 9\n6 dots - 9`, {});
+  check(turned.problems.length === 0 && same(turned.questions.map((q) => [q.stimulus.group, q.stimulus.size, q.typedAnswer]), [[3, 7, 8], [3, 5, 9], [3, 6, 9]]), "dots: the questions keep the order they were typed in, and = : - all part the size from the count", show(said(turned)));
+  const two = dots.parse(`Grid 1 | ${PIC}\n5 = 10\n6 = 9\n7 = 7\n\nGrid 2 | ${PIC2}\n5 = 9\n6 = 9\n7 = 8`, {});
+  check(two.problems.length === 0 && same(two.questions.map((q) => q.stimulus.group), [1, 1, 1, 2, 2, 2]) && two.questions[3].imageUrl === PIC2, "dots: two grids in one text, each question under its own grid and picture");
+  const bare = dots.parse("5 = 3\n6 = 4", {});
+  check(bare.problems.length === 0 && same(bare.questions.map((q) => [q.stimulus.group, q.imageUrl]), [[1, null], [1, null]]), "dots: a text that names no grid is the box of grid 1, with no picture yet");
+
+  // What is refused, each in words with its place.
+  const wrong = (text) => said(dots.parse(text, {}));
+  check(same(wrong(`Grid 1 | ${PIC}\n4 = 2`), ['Grid 1, line 1: only groups of 5, 6 or 7 dots are asked. Found "4".']), "dots: a size that is not 5, 6 or 7 is refused (groups of 4 and 8 are never counted)", show(wrong(`Grid 1 | ${PIC}\n4 = 2`)));
+  check(same(wrong(`Grid 1 | ${PIC}\n8 = 2`), ['Grid 1, line 1: only groups of 5, 6 or 7 dots are asked. Found "8".']), "dots: and so is 8");
+  check(same(wrong(`Grid 1 | ${PIC}\n5 = 11`), ["Grid 1, line 1: the answer must be a number from 1 to 10, the choices of this test. Found 11."]), "dots: an answer above 10 is refused");
+  check(same(wrong(`Grid 1 | ${PIC}\n5 = 0`), ["Grid 1, line 1: the answer must be a number from 1 to 10, the choices of this test. Found 0."]), "dots: an answer of 0 is refused");
+  check(same(wrong(`Grid 1 | ${PIC}\n5`), ["Grid 1, line 1: write the dots of the group and how many such groups the grid has, like 5 = 10."]), "dots: a line without its answer is refused");
+  check(same(wrong(`Grid 1 | ${PIC}\nfive = ten`), ["Grid 1, line 1: write the dots of the group and how many such groups the grid has, like 5 = 10."]), "dots: a line that is not two numbers is refused");
+  check(same(wrong(`Grid 1 | ${PIC}\n5 = 10\n5 = 9`), ["Grid 1, line 2: the groups of 5 dots are already asked on this grid."]), "dots: the same size asked twice on a grid is refused");
+  check(same(wrong("Grid 1 |\n5 = 10"), ["Grid 1 has no picture."]) && dots.parse("Grid 1 |\n5 = 10", {}).questions.length === 0, "dots: a grid without a picture makes no question");
+  check(same(wrong("Grid 1 | grid.png\n5 = 10"), ["Grid 1: the address of the picture is not a link. It must start with https://."]), "dots: a picture that is not a link is refused");
+  check(same(wrong(`Grid 1 | ${PIC}\n5 = 10\nGrid 1 | ${PIC2}\n6 = 9`), ["Grid 1 is in the text twice."]), "dots: a grid named twice is refused");
+  check(same(wrong(`Grid 2 | ${PIC}`), ["Grid 2 has no question. Type at least one."]), "dots: a grid with no question is refused");
+  check(same(wrong(`5 = 10\nGrid 1 | ${PIC}\n6 = 9`), ["Line 1: this question stands above the first grid. Every question belongs under the line of its grid."]), "dots: a question above the first grid is refused");
+  check(same(wrong(`Grid x | ${PIC}\n5 = 1`), ['Line 1: a grid starts with a line like "Grid 2 | the address of its picture".']), "dots: a Grid line that cannot be read is refused");
+  check(dots.parse("", {}).questions.length === 0 && dots.parse("", {}).problems.length === 0 && dots.parse("# a note\n\n", {}).problems.length === 0, "dots: an empty box, or one with only a note, is nothing to add and no problem");
+
+  // The stored question, and the paper as a whole.
+  const rows = two.questions.map((q, i) => stored(dots, q, {}, i));
+  check(rows.every((row) => same(dots.check(row, {}), [])) && same(shapes.checkQuestions("dots", rows, {}), []), "dots: the stored questions of two whole grids are in order");
+  check(dots.key(rows[0].stimulus, {}) === null, "dots: the portal never works a count out itself");
+  check(same(dots.check({ ...rows[0], answer: "" }, {}), [shapes.NO_ANSWER]), "dots: a question whose answer is not set yet is caught", show(dots.check({ ...rows[0], answer: "" }, {})));
+  check(dots.check({ ...rows[0], imageUrl: null }, {}).join() === "grid 1 has no picture.", "dots: a stored question without its picture is caught");
+  check(dots.check({ ...rows[0], options: [1, 2, 3, 4, 5] }, {}).length === 1 && dots.check({ ...rows[0], answer: 11 }, {}).length === 1, "dots: choices that are not 1 to 10, and an answer that is no choice, are caught");
+  check(dots.check({ ...rows[0], stimulus: { v: 1, t: "dots", group: 1, size: 4 } }, {}).length === 1 && dots.check({ ...rows[0], stimulus: null }, {}).length === 1, "dots: a size nobody asks, and damaged data, are caught");
+  const apart = [rows[0], rows[3], rows[1]];
+  check(same(shapes.checkGrids(apart), ["Grid 1: its questions do not stand together in the list. Move them next to one another."]), "checkGrids: the questions of a grid must stand together", show(shapes.checkGrids(apart)));
+  check(same(shapes.checkGrids([rows[0], { ...rows[1], imageUrl: PIC2 }]), ["Grid 1: its questions do not all show the same picture."]), "checkGrids: one grid, one picture");
+  check(same(shapes.checkGrids([rows[0], { ...rows[1], stimulus: rows[0].stimulus }]), ["Grid 1: the groups of 5 dots are asked twice."]), "checkGrids: a size asked twice on a grid");
+  check(same(shapes.checkGrids(rows), []) && same(shapes.gridNotes(rows), []), "checkGrids and gridNotes: two whole grids need nothing said");
+  check(same(shapes.gridNotes(rows.slice(0, 2)), ["Grid 1 does not ask for the groups of 7 dots. The exam asks all three (5, 6 and 7) of every grid."]), "gridNotes: a grid that has lost a question is worth a look, and stops nothing", show(shapes.gridNotes(rows.slice(0, 2))));
+
+  // Round trip: what is saved, written as text, reads back as the same questions.
+  const text = shapes.gridsText(rows);
+  check(text === `Grid 1 | ${PIC}\n5 = 10\n6 = 9\n7 = 7\nGrid 2 | ${PIC2}\n5 = 9\n6 = 9\n7 = 8`, "gridsText: the saved grids as the text the admin would type", text);
+  check(same(dots.parse(text, {}).questions, two.questions), "round trip, dots: the text of the saved grids reads back as the same questions");
+  check(dots.line(rows[0]) === "5 = 10" && dots.line({ ...rows[0], answer: "" }) === "5", "dots: the line of one question, with and without its answer");
+  check(same(dots.parse(`${shapes.gridHeader(2, PIC2)}\n${dots.line(rows[3])}`, {}).questions, [two.questions[3]]), "dots: one question read under the line of its own grid is the same question (the row's own editor)");
+
+  // The Personality Test answered Y or N.
+  const LINES = ["In my free time, I like to read books. | खाली समय में मुझे किताबें पढ़ना पसंद है।", "When making decisions, I carefully think things through before deciding. | निर्णय लेते समय मैं सोच-समझकर फैसला करता हूँ।"];
+  const read = yesno.parse(LINES.join("\n"), {});
+  check(read.problems.length === 0 && read.questions.length === 2, "yesno: the two sample statements of the booklet are read without a problem", show(said(read)));
+  check(
+    same(read.questions[0], { promptEn: "In my free time, I like to read books.", promptHi: "खाली समय में मुझे किताबें पढ़ना पसंद है।", options: ["Y", "N"], stimulus: { v: 1, t: "yesno" }, imageUrl: null, typedAnswer: null }),
+    "yesno: a statement is stored with its two sides, the choices Y and N, and no answer",
+    show(read.questions[0]),
+  );
+  check(same(said(yesno.parse("Only English", {})), ["Line 1 has 1 part. It needs 2: the statement in English, a bar |, then the statement in Hindi."]), "yesno: a line with one part is refused in words");
+  check(same(said(yesno.parse("a | b | c", {})), ["Line 1 has 3 parts. It needs 2: the statement in English, a bar |, then the statement in Hindi."]), "yesno: a line with three parts is refused");
+  check(same(said(yesno.parse(" | हिंदी", {})), ["Line 1: the statement in English is empty."]) && same(said(yesno.parse("English | ", {})), ["Line 1: the statement in Hindi is empty."]), "yesno: an empty side is refused");
+  check(same(yesno.parse(LINES[0].split(" | ").join("\t"), {}).questions, [read.questions[0]]) && same(yesno.parse(`${LINES[0]} |`, {}).questions, [read.questions[0]]), "yesno: a spreadsheet row of two columns, and a bar after the last part, give the same statement");
+  const kept = stored(yesno, read.questions[0]);
+  check(kept.answer === "" && same(yesno.check(kept, {}), []) && yesno.key(kept.stimulus, {}) === null, "yesno: a stored statement has the answer \"\", is in order, and no key is ever returned");
+  check(yesno.check({ ...kept, answer: "Y" }, {}).length === 1 && yesno.check({ ...kept, options: ["A", "B", "C"] }, {}).length === 1 && yesno.check({ ...kept, promptHi: " " }, {}).length === 1, "yesno: a stored answer, other choices, and an empty side are each caught");
+  check(yesno.line(kept) === LINES[0] && same(yesno.parse(yesno.line(kept), {}).questions, [read.questions[0]]), "round trip, yesno: the line written back reads as the same statement");
+  check(same(shapes.readLines("yesno", LINES.join("\n"), {}).map((line) => line.question), read.questions), "readLines: the lines of a Y/N box give the same statements as parse");
+
+  // The five starting texts and the general instructions.
+  const SC_KINDS = { "section-controller_intelligence": "strip", "section-controller_concentration": "dots", "section-controller_spatial": "route", "section-controller_ordering": "ordering", "section-controller_personality": "yesno" };
+  const texts = Object.fromEntries(Object.keys(SC_KINDS).map((kind) => [kind, instructions.startingInstructions(kind)]));
+  check(Object.values(texts).every((blocks) => blocks.length >= 5), "each of Section Controller's five tests has a starting instruction text", show(Object.values(texts).map((blocks) => blocks.length)));
+  if (sectionController) {
+    check(same(Object.fromEntries(sectionController.SC.kinds.map((kind) => [kind.id, kind.shape])), SC_KINDS), "every kind of the Section Controller catalogue has its text, and is drawn with the shape these checks take it for");
+  }
+  check(
+    same(texts["section-controller_intelligence"], instructions.startingInstructions("asm_intelligence")) &&
+      same(texts["section-controller_spatial"], instructions.startingInstructions("asm_spatial")) &&
+      same(texts["section-controller_ordering"], instructions.startingInstructions("asm_ordering")),
+    "Tests 1, 3 and 4 start with the same text as Station Master's (the same tests, the same official examples)",
+  );
+  const everyBlock = Object.values(texts).flat();
+  check(everyBlock.every((block) => block.en.trim() !== "" && block.hi.trim() !== "" && !/[|\r\n]/.test(block.en + block.hi)), "no paragraph has an empty side, a bar or a line break (the editor keeps one paragraph a line)");
+  check(everyBlock.every((block) => !/[\u2013\u2014]/.test(block.en + block.hi)), "no paragraph holds a long dash");
+  const conc = texts["section-controller_concentration"];
+  check(conc.filter((block) => inserts.paragraphOf(block).kind === "picture").length === 2, "Concentration: its two example grids are places for pictures the owner uploads");
+  check(conc.some((block) => block.en.includes("groups of 4 and 8 dots, but you should not count them")) && conc.some((block) => block.hi.includes("4 और 8 बिंदुओं के समूह भी होंगे")), "Concentration: the booklet's sentence about the groups of 4 and 8, in each language");
+  check(conc.some((block) => block.en.includes("5 dots is 10") && block.en.includes("6 dots is 9") && block.en.includes("7 dots is 7")) && conc.some((block) => block.en.includes("5 dots is 9") && block.en.includes("7 dots is 8")), "Concentration: the counts of the booklet's two example grids (10, 9, 7 and 9, 9, 8)");
+  const warned = inserts.insertWarnings(conc, "dots", {});
+  check(warned.length === 2 && warned.every((sentence) => /^Instructions, line \d+: a picture belongs here \(example grid [12]\)/.test(sentence)), "Concentration: Check this paper asks for the two example pictures until they are added", show(warned));
+  const pers = texts["section-controller_personality"];
+  check(pers.some((block) => block.en === instructions.NOT_MARKED_HERE.en) && pers.some((block) => block.en.startsWith("1. In my free time, I like to read books.")), "Personality: the booklet's first example, and the line that it is not marked here");
+  check(inserts.insertWarnings(pers, "yesno", {}).length === 0 && inserts.drawable("dots").length === 0 && inserts.drawable("yesno").length === 0, "the portal draws nothing of its own for the two new tests, and the Personality text needs no warning");
+  if (paper) {
+    const counts = { questions: 30, minutes: 8, maps: 10, perMap: 3 };
+    const filled = conc.flatMap((block) => [paper.fillInstruction(block.en, counts), paper.fillInstruction(block.hi, counts)]);
+    check(filled.every((text) => !/\{(?!picture:)/.test(text)) && filled.includes("There are a total of 10 grids in this test, with 30 questions related to them."), "Concentration, filled from a paper of 10 grids: the booklet's own sentence, 10 grids and 30 questions", firstBad(filled.filter((text) => /\{(?!picture:)/.test(text))));
+    const made = (groups) => ({ category: "section-controller_concentration", timeLimitMin: 8, questions: groups.map((group, i) => ({ id: `q${i}`, stimulus: { v: 1, t: "dots", group, size: 5 + (i % 3) } })) });
+    check(same(paper.instructionCounts(made([1, 1, 1, 2, 2, 2])), { questions: 6, minutes: 8, maps: 2, perMap: 3 }), "instructionCounts: the grids of a Concentration paper are counted as its maps", show(paper.instructionCounts(made([1, 1, 1, 2, 2, 2]))));
+  }
+
+  const general = instructions.generalInstructions("section-controller");
+  const asm = instructions.generalInstructions("asm");
+  check(general !== null && same(general.parts.map((part) => part.points.length), asm.parts.map((part) => part.points.length)) && same(general.title, asm.title) && same(general.ready, asm.ready), "Section Controller has the general instructions, point for point as many as Station Master's");
+  const differ = general.parts.flatMap((part, p) => part.points.flatMap((point, i) => (same(point, asm.parts[p].points[i]) ? [] : [point])));
+  check(differ.length === 3 && differ.every((point) => /test number 2/.test(point.en) && /एकाग्रता परीक्षण/.test(point.hi)), "only the three points about the test shown one grid at a time differ: they name the Concentration Test beside the Spatial Scanning Test", show(differ.map((point) => point.en.slice(0, 60))));
+  check(same(asm, instructions.generalInstructions("asm")) && !JSON.stringify(asm).includes("Concentration"), "and Station Master's own general instructions are as they were");
 }
 
 console.log(failed === 0 ? `\nALL GOOD (${passed} checks)` : `\n${failed} FAILED (${passed} passed)`);

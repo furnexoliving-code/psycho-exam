@@ -20,7 +20,7 @@ export const STATION_MASTER_VERSION = 1;
 
 /** The one sentence the admin reads while the SQL file has not been run. */
 export const NOT_READY =
-  "Station Master needs one more step in the database. Open Supabase, then SQL Editor, paste the file supabase/station-master.sql and press Run. It is safe to run twice. Then reload this page.";
+  "Station Master and Section Controller need one more step in the database. Open Supabase, then SQL Editor, paste the file supabase/station-master.sql and press Run. It is safe to run twice. Then reload this page.";
 
 /** A "yes" is remembered for the life of the server process; a "no" is asked again every time. */
 let known = false;

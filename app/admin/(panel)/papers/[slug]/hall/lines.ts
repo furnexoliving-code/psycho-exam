@@ -12,7 +12,7 @@
 import type { HallShape } from "@/lib/exam/types";
 import type { AdminHallRow } from "@/lib/hall/db";
 import type { HallQuestion } from "@/lib/hall/paper";
-import { routesText, shapeModule } from "@/lib/hall/shapes";
+import { gridsText, routesText, shapeModule } from "@/lib/hall/shapes";
 import type { StoredLine } from "@/lib/hall/types";
 
 /** One call saves at most this many questions; a longer paste goes in several calls. */
@@ -32,14 +32,20 @@ function isTyped(line: string): boolean {
   return typed !== "" && !typed.startsWith("#");
 }
 
-/** The line that opens a map in a text of routes ("Map 2 | the picture | 10"), as the route rules read it. */
-function opensMap(line: string): boolean {
-  return /^map(?![a-z])/i.test(line.trim());
+/**
+ * The line that opens a map in a text of routes ("Map 2 | the picture | 10")
+ * or a grid in a text of dot questions ("Grid 2 | the picture"), as the rules
+ * of the test read it. No other test has such a line.
+ */
+function opensGroup(shape: HallShape, line: string): boolean {
+  if (shape === "route") return /^map(?![a-z])/i.test(line.trim());
+  if (shape === "dots") return /^grid(?![a-z])/i.test(line.trim());
+  return false;
 }
 
 /** How many questions a text holds, counted by its typed lines. Good for a limit, not for a promise: a line may still be wrong. */
 export function typedCount(shape: HallShape, text: string): number {
-  return linesOf(text).filter((line) => isTyped(line) && !(shape === "route" && opensMap(line))).length;
+  return linesOf(text).filter((line) => isTyped(line) && !opensGroup(shape, line)).length;
 }
 
 /**
@@ -48,20 +54,21 @@ export function typedCount(shape: HallShape, text: string): number {
  *
  * The sentences about a line name its number in the box ("Line 73: ..."),
  * so a later piece starts with as many empty lines as came before it and
- * every line keeps its own number. The routes of Test 3 are counted inside
- * their map ("Map 2, line 1: ..."), so there a map is never cut in two.
+ * every line keeps its own number. The routes of a map and the questions
+ * of a grid are counted inside their group ("Map 2, line 1: ..."), so there
+ * a map or a grid is never cut in two.
  */
 export function batchesOf(shape: HallShape, text: string): string[] {
   const lines = linesOf(text);
   const out: string[] = [];
 
-  if (shape === "route") {
+  if (shape === "route" || shape === "dots") {
     const maps: { lines: string[]; routes: number }[] = [];
     for (const line of lines) {
-      if (opensMap(line) || maps.length === 0) maps.push({ lines: [], routes: 0 });
+      if (opensGroup(shape, line) || maps.length === 0) maps.push({ lines: [], routes: 0 });
       const map = maps[maps.length - 1];
       map.lines.push(line);
-      if (isTyped(line) && !opensMap(line)) map.routes += 1;
+      if (isTyped(line) && !opensGroup(shape, line)) map.routes += 1;
     }
     let piece: string[] = [];
     let held = 0;
@@ -106,6 +113,7 @@ export function storedLine(row: AdminHallRow): StoredLine {
  */
 export function savedText(shape: HallShape, rows: readonly AdminHallRow[]): string {
   if (shape === "route") return routesText(rows.map(storedLine));
+  if (shape === "dots") return gridsText(rows.map(storedLine));
   const rules = shapeModule(shape);
   return rows
     .flatMap((row) => {
@@ -137,6 +145,6 @@ export function asQuestion(row: AdminHallRow): HallQuestion | null {
  * digits ...". In a box of one line they tell the admin nothing.
  */
 export function withoutLine(message: string): string {
-  const said = message.replace(/^(?:Line \d+|Map \d+, line \d+): /, "");
+  const said = message.replace(/^(?:Line \d+|(?:Map|Grid) \d+, line \d+): /, "");
   return said === message ? message : said.charAt(0).toUpperCase() + said.slice(1);
 }

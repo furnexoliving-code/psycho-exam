@@ -1,6 +1,7 @@
 /**
- * The words a Station Master paper starts with: the instruction text of
- * each of its five tests, and the general instructions of the exam.
+ * The words a paper of an exam other than ALP starts with (Station Master,
+ * Section Controller): the instruction text of each of its tests, and the
+ * general instructions of the exam.
  *
  * The text is the hall's own, word for word and in the hall's own order. A
  * new paper is given the text of its test in the form every paper keeps
@@ -324,13 +325,86 @@ const PERSONALITY: readonly InstructionBlock[] = [
   NOT_MARKED_HERE,
 ];
 
-/** The starting text by the id of the kind (lib/exam/asm.ts). */
+/**
+ * Section Controller, Test 2, the Concentration Test, in the words of the
+ * official sample booklet. Its two examples are pictures of grids, so each
+ * is a place for a picture the owner uploads; the sentence under each
+ * gives the counts of the booklet's own example grid. The booklet names
+ * its 10 grids and 30 questions; here those are the paper's own numbers.
+ */
+const CONCENTRATION: readonly InstructionBlock[] = [
+  WILL_VARY,
+  one("# Test instructions"),
+  one(
+    "This aptitude test assesses your concentration. In this test, you will see groups of dots in different grids. These dots are arranged in groups of 5, 6, and 7 and are placed randomly. Your task is to determine how many groups of 5, 6, and 7 dots are present in each grid. Note that the grids also contain groups of 4 and 8 dots, but you should not count them.",
+  ),
+  one("There are a total of {maps} grids in this test, with {questions} questions related to them."),
+  HINDI_HEADING,
+  one(
+    "यह अभिवृत्ति परीक्षण आपकी एकाग्रता का आकलन करता है। इस परीक्षण में आपको विभिन्न ग्रिडों में बिंदुओं के समूह दिखाई देंगे। ये बिंदु 5, 6 और 7 के समूहों में व्यवस्थित हैं तथा इन्हें यादृच्छिक (रैंडम) रूप से रखा गया है। आपका कार्य है कि प्रत्येक ग्रिड में 5, 6 और 7 बिंदुओं वाले समूहों की संख्या ज्ञात करें। ध्यान दें कि ग्रिडों में 4 और 8 बिंदुओं के समूह भी होंगे, लेकिन आपको उन्हें नहीं गिनना है।",
+  ),
+  one("इस परीक्षण में कुल {maps} ग्रिड हैं, जिनसे संबंधित {questions} प्रश्न पूछे जाएंगे।"),
+  both("For example, look at Grid 1 below.", "उदाहरण के रूप में नीचे दिए गए ग्रिड 1 को देखें।"),
+  one("{picture: example grid 1}"),
+  both(
+    "In example 1 for questions 1-3, the number of groups containing 5 dots is 10, the number of groups containing 6 dots is 9, and the number of groups containing 7 dots is 7. Here, the number of groups containing 4 dots is 1 and the number of groups containing 8 dots is also 1, but these are not to be counted.",
+    "उदाहरण 1 के प्रश्न 1 से 3 में, 5 बिंदुओं वाले समूहों की संख्या 10, 6 बिंदुओं वाले समूहों की संख्या 9 तथा 7 बिंदुओं वाले समूहों की संख्या 7 है। यहाँ 4 बिंदुओं वाले समूहों की संख्या 1 तथा 8 बिंदुओं वाले समूहों की संख्या भी 1 है, परंतु इनकी गणना नहीं करनी हैं।",
+  ),
+  both("Similarly, look at Example Grid 2.", "इसी प्रकार, उदाहरण ग्रिड 2 को देखें।"),
+  one("{picture: example grid 2}"),
+  both(
+    "In example 2 for questions 4-6, the number of groups containing 5 dots is 9, the number of groups containing 6 dots is 9, and the number of groups containing 7 dots is 8. Here also, the number of groups containing 4 dots is 1 and the number of groups containing 8 dots is 1, but these are not to be counted.",
+    "उदाहरण 2 के प्रश्न 4 से 6 में, 5 बिंदुओं वाले समूहों की संख्या 9, 6 बिंदुओं वाले समूहों की संख्या 9 तथा 7 बिंदुओं वाले समूहों की संख्या 8 है। यहां 4 बिंदु वाले समूह की संख्या 1 तथा 8 बिंदु वाले समूह की संख्या भी 1 है परंतु इनकी गणना नहीं करनी है।",
+  ),
+];
+
+/**
+ * Section Controller, Test 5, the Personality Test, in the words of the
+ * official sample booklet. The booklet is on paper and speaks of "this
+ * booklet" and of marking Y or N "on your answer sheet"; here the
+ * candidate chooses Y or N on the screen, and those few words say so.
+ */
+const PERSONALITY_YN: readonly InstructionBlock[] = [
+  WILL_VARY,
+  one("# Test instructions"),
+  one(
+    "In this test, you will find several statements. Read each statement carefully. If the statement appears to be true or you agree with it, choose Y. If the statement appears to be false than true or you disagree with it, choose N.",
+  ),
+  one("Please make sure to answer every statement. You may feel that many statements are similar, but in reality, no two statements are exactly the same."),
+  HINDI_HEADING,
+  one(
+    "इस परीक्षण में आपको कुछ कथन मिलेंगे। प्रत्येक कथन को सावधानीपूर्वक पढ़ें। यदि कथन सही प्रतीत होता है या आप उससे सहमत हैं, तो Y चुनें। यदि कथन आपको गलत प्रतीत होता है या आप उससे असहमत हैं, तो N चुनें।",
+  ),
+  one("कृपया प्रत्येक कथन का उत्तर अवश्य दें। आपको लग सकता है कि कई कथन एक जैसे हैं, लेकिन वास्तव में कोई भी दो कथन पूर्णतः समान नहीं हैं।"),
+  both("Look at the examples given below. Each question has two possible responses.", "नीचे दिए गए उदाहरणों को पढ़ें। प्रत्येक प्रश्न के दो संभावित उत्तर दिए गए हैं।"),
+  both("1. In my free time, I like to read books. (Y) (N)", "1. खाली समय में मुझे किताबें पढ़ना पसंद है। (Y) (N)"),
+  both("2. When making decisions, I carefully think things through before deciding. (Y) (N)", "2. निर्णय लेते समय मैं सोच-समझकर फैसला करता हूँ। (Y) (N)"),
+  both("While answering the questions, keep the following points in mind:", "प्रश्नों का उत्तर देते समय निम्नलिखित बातों का ध्यान रखें:"),
+  both(
+    "There is no need to spend too much time thinking about any question. Mark the answer that first comes to your mind.",
+    "किसी भी प्रश्न पर अधिक सोच-विचार करने की आवश्यकता नहीं है। जो उत्तर सबसे पहले मन में आए, उसी को चिह्नित करें।",
+  ),
+  both("Make sure that no question is left unanswered. It is mandatory to answer all questions.", "ध्यान रखें कि कोई भी प्रश्न छूटने न पाए। सभी प्रश्नों का उत्तर देना अनिवार्य है।"),
+  both("Choose the answer that is true for you and respond with honesty and sincerity.", "जो उत्तर आपके लिए सही हो, वही उत्तर सत्यता और ईमानदारी से दें।"),
+  NOT_MARKED_HERE,
+];
+
+/**
+ * The starting text by the id of the kind (lib/exam/asm.ts, lib/exam/sc.ts).
+ * Section Controller's Tests 1, 3 and 4 are the same tests as Station
+ * Master's, with the same official examples, and start with the same text.
+ */
 const STARTING: Readonly<Record<string, readonly InstructionBlock[]>> = {
   asm_intelligence: INTELLIGENCE,
   asm_attention: ATTENTION,
   asm_spatial: SPATIAL,
   asm_ordering: ORDERING,
   asm_personality: PERSONALITY,
+  "section-controller_intelligence": INTELLIGENCE,
+  "section-controller_concentration": CONCENTRATION,
+  "section-controller_spatial": SPATIAL,
+  "section-controller_ordering": ORDERING,
+  "section-controller_personality": PERSONALITY_YN,
 };
 
 /**
@@ -363,6 +437,20 @@ export function instructionsFor(blocks: readonly InstructionBlock[], counts: { p
   const reworded = (text: string) => text.split(GRIDS_EACH.en).join(GRIDS_TOTAL.en).split(GRIDS_EACH.hi).join(GRIDS_TOTAL.hi);
   return blocks.map((block) => ({ ...block, en: reworded(block.en), hi: reworded(block.hi) }));
 }
+
+/**
+ * The words of the general instructions that name the one test with grids
+ * (Station Master's Test 3), and the words that name Section Controller's
+ * two (its Tests 2 and 3). Nothing else of the three points changes.
+ */
+const TWO_GRID_TESTS: readonly (readonly [string, string])[] = [
+  ["Special instructions for test number 3 (Spatial Scanning test):", "Special instructions for test number 2 (Concentration test) and test number 3 (Spatial Scanning test):"],
+  ["Except for test number 3 of Spatial Scanning,", "Except for test number 2 of Concentration and test number 3 of Spatial Scanning,"],
+  ["In test number 3 of Spatial Scanning,", "In test number 2 of Concentration and test number 3 of Spatial Scanning,"],
+  ["परीक्षण संख्या तीन (स्पेशियल स्कैनिंग परीक्षण) के सम्बंध में", "परीक्षण संख्या दो (एकाग्रता परीक्षण) तथा परीक्षण संख्या तीन (स्थानिक क्षमता परीक्षण) के सम्बंध में"],
+  ["जब आप परीक्षण तीन (स्पेशियल स्कैनिंग परीक्षण) के अतिरिक्त", "जब आप परीक्षण दो (एकाग्रता परीक्षण) तथा परीक्षण तीन (स्थानिक क्षमता परीक्षण) के अतिरिक्त"],
+  ["परीक्षण 3 (स्पेशियल स्कैनिंग परीक्षण) में जब आप", "परीक्षण 2 (एकाग्रता परीक्षण) तथा परीक्षण 3 (स्थानिक क्षमता परीक्षण) में जब आप"],
+];
 
 export type PaletteStatus = "Answered" | "Not Answered" | "Not Visited";
 
@@ -413,7 +501,7 @@ export interface GeneralInstructions {
  * said about a sample paper).
  */
 export function generalInstructions(exam: string, restMin: number = 1): GeneralInstructions | null {
-  if (exam !== "asm") return null;
+  if (exam !== "asm" && exam !== "section-controller") return null;
   const rest = Number.isInteger(restMin) && restMin >= 1 ? restMin : 0;
 
   const general: GeneralPoint[] = [
@@ -530,6 +618,16 @@ export function generalInstructions(exam: string, restMin: number = 1): GeneralI
         ]
       : []),
   ];
+
+  // Section Controller shows one grid at a time in two of its tests, the Concentration Test as well as the Spatial Scanning Test.
+  if (exam === "section-controller") {
+    for (const list of [general, procedure, before]) {
+      for (const point of list) {
+        point.en = TWO_GRID_TESTS.reduce((text, [from, to]) => text.split(from).join(to), point.en);
+        point.hi = TWO_GRID_TESTS.reduce((text, [from, to]) => text.split(from).join(to), point.hi);
+      }
+    }
+  }
 
   return {
     title: {

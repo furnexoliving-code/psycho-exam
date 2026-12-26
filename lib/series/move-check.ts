@@ -1,11 +1,14 @@
 import { LAUNCH } from "@/lib/launch";
 import { todayInIndia } from "@/lib/package-validity";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { otherExam, otherKind } from "@/lib/exam/others";
+import { OTHER_EXAMS, otherExam, otherKind } from "@/lib/exam/others";
 import { openToStudents, readHiddenBatteries } from "@/lib/wt/visibility";
 import { moveDiff, type MovePackage, type MoveRow } from "./move";
 import { loadPackageSections, readPlacements, type SeriesCheck } from "./store";
 import type { TestSeries } from "./types";
+
+/** "Station Master and Section Controller": the exams other than ALP, as the two rows about their papers name them. */
+const OTHER_EXAM_NAMES = OTHER_EXAMS.map((exam) => exam.short).join(" and ");
 
 /**
  * What would change for students if their pages moved to the test series
@@ -116,7 +119,7 @@ export async function moveCheck(tree: readonly TestSeries[]): Promise<MoveCheck 
     if (others.length > 0) {
       rows.push({
         key: "other-exams",
-        label: "Station Master papers placed in a test series",
+        label: `${OTHER_EXAM_NAMES} papers placed in a test series`,
         count: others.length,
         what: `${others.length.toLocaleString("en-IN")} ${others.length === 1 ? "paper" : "papers"}`,
         examples: others.slice(0, 3).map((r) => r.display_name),
@@ -127,7 +130,7 @@ export async function moveCheck(tree: readonly TestSeries[]): Promise<MoveCheck 
     if (otherMocks.length > 0) {
       rows.push({
         key: "other-exam-mocks",
-        label: "Station Master Full Mocks placed in a test series",
+        label: `${OTHER_EXAM_NAMES} Full Mocks placed in a test series`,
         count: otherMocks.length,
         what: `${otherMocks.length.toLocaleString("en-IN")} ${otherMocks.length === 1 ? "Full Mock" : "Full Mocks"}`,
         examples: otherMocks.slice(0, 3).map((r) => r.name),

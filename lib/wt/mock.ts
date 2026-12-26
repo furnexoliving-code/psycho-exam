@@ -13,6 +13,13 @@ import { PAPERS_TAG } from "./db";
 import { missingFunction } from "./session";
 import { isScoredKind, shapeOf } from "@/lib/exam";
 import { otherExam, otherKind, otherTest } from "@/lib/exam/others";
+import type { HallShape } from "@/lib/exam/types";
+import { shapeModule } from "@/lib/hall/shapes";
+
+/** A test shown one map or one grid at a time (Spatial Scanning, Concentration): only there can a question be never shown. */
+function showsOneGroupAtATime(shape: HallShape | null | undefined): boolean {
+  return !!shape && shapeModule(shape).paging === "group";
+}
 
 /**
  * Full Mock tests: five published papers, one per battery, sat in the
@@ -477,7 +484,7 @@ export async function mockSummary(papers: MockPaper[], attemptIds: string[], nam
   // Scanning Test): how many of its questions the candidate was shown.
   // Read only when the mock has such a paper finished; never for ALP.
   const shown = await questionsShown(
-    papers.filter((p) => done.has(p.id) && shapeOf(p.category) === "route").map((p) => p.id),
+    papers.filter((p) => done.has(p.id) && showsOneGroupAtATime(shapeOf(p.category))).map((p) => p.id),
     candidateId ?? userId,
   );
 
@@ -493,7 +500,7 @@ export async function mockSummary(papers: MockPaper[], attemptIds: string[], nam
       const qids = (questions ?? []).filter((q) => q.paper_id === paper.id).map((q) => q.id as string);
       const given = new Set(Object.keys((attemptByPaper.get(paper.id)?.responses as Record<string, unknown> | null) ?? {}));
       const answered = qids.filter((id) => given.has(id)).length;
-      const seen = hall.shape === "route" ? Math.max(answered, Math.min(qids.length, shown.get(paper.id) ?? 0)) : qids.length;
+      const seen = showsOneGroupAtATime(hall.shape) ? Math.max(answered, Math.min(qids.length, shown.get(paper.id) ?? 0)) : qids.length;
       return { battery: paper.battery, title, hindi, status: "done", rows: [{ name: title, total: qids.length, answered, notVisited: qids.length - seen }] };
     }
     const battery = BATTERIES.find((b) => b.id === paper.battery);

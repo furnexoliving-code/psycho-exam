@@ -1,5 +1,5 @@
 /**
- * The rules of the five shapes of a hall question, behind one door.
+ * The rules of the shapes of a hall question, behind one door.
  *
  * A shape's module is the one place that knows how its questions are typed,
  * what is wrong with one, and (for the two shapes the portal can solve) what
@@ -17,12 +17,14 @@
 import type { HallShape } from "../../exam/types";
 import type { KindSettings, ParsedQuestion, ShapeModule, StoredQuestion } from "../types";
 import { digits, digitsSummary } from "./digits";
+import { checkGrids, dots } from "./dots";
 import { NO_TABLE, ordering, orderingSummary } from "./ordering";
 import { checkMaps, route } from "./route";
 import { statement } from "./statement";
 import { NO_ANSWER, strip } from "./strip";
+import { yesno } from "./yesno";
 
-const MODULES: Record<HallShape, ShapeModule> = { strip, digits, route, ordering, statement };
+const MODULES: Record<HallShape, ShapeModule> = { strip, digits, route, ordering, statement, dots, yesno };
 
 /** The rules of one shape of question. */
 export function shapeModule(shape: HallShape): ShapeModule {
@@ -53,6 +55,7 @@ export function checkQuestions(shape: HallShape, questions: readonly StoredQuest
   }
   if (tableMissing) out.unshift(NO_TABLE);
   if (shape === "route") out.push(...checkMaps(questions));
+  if (shape === "dots") out.push(...checkGrids(questions));
   return out;
 }
 
@@ -98,6 +101,8 @@ export function readLines(shape: HallShape, text: string, settings: KindSettings
 }
 
 export { digitsNotes, digitsSummary } from "./digits";
+export { DOT_CHOICES, DOT_SIZES, checkGrids, dotsPrompt, gridHeader, gridNotes, gridsText } from "./dots";
 export { NO_TABLE, orderingSummary, runBoxes } from "./ordering";
 export { ROUTE_HOUSES, checkMaps, mapHeader, routesText } from "./route";
+export { YES_NO } from "./yesno";
 export { NO_ANSWER, STRIP_CHOICES, isPictureAddress, pictureProblem, readKey, stripLine } from "./strip";

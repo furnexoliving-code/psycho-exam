@@ -12,8 +12,11 @@ import { amberBox, plain, primary, typedBox } from "./look";
 import { Said } from "./Said";
 import { NO_ANSWER_FROM_PORTAL } from "./useRun";
 
-/** The tests whose questions are typed lines. Test 1 is pictures and has no box. */
-type TypedShape = "digits" | "ordering" | "statement" | "route";
+/** The tests whose questions are typed lines. The Intelligence Test is pictures and has no box. */
+type TypedShape = "digits" | "ordering" | "statement" | "route" | "dots" | "yesno";
+
+/** The routes of a map and the questions of a grid depend on the line that opens their group, so such a text is read whole. */
+const isGrouped = (shape: TypedShape) => shape === "route" || shape === "dots";
 
 /** What the typed text comes to, said under the box while the admin types. */
 interface Reading {
@@ -30,9 +33,9 @@ interface Reading {
  * not decide once more.
  */
 function readBox(shape: TypedShape, text: string, settings: KindSettings, savedDigits: readonly number[]): Reading {
-  if (shape === "route") {
+  if (isGrouped(shape)) {
     // The routes of a map are read under the line of their map, so the whole text is read at once.
-    const read = shapeModule("route").parse(text, settings);
+    const read = shapeModule(shape).parse(text, settings);
     return {
       good: read.problems.length > 0 ? [] : read.questions.map((question, i) => ({ line: i + 1, summary: "", question })),
       problems: read.problems.map((problem) => problem.message),
@@ -287,7 +290,7 @@ function ReadingPanel({ shape, reading, settings, draw, first, empty, noun }: { 
             ✓ {good.length} {noun}
             {good.length === 1 ? "" : "s"} in order
           </p>
-          {shape !== "route" && (
+          {!isGrouped(shape) && (
             <ol className="mt-1 space-y-1">
               {good.slice(0, SHOWN).map((line, i) => (
                 <li key={line.line}>
@@ -302,7 +305,7 @@ function ReadingPanel({ shape, reading, settings, draw, first, empty, noun }: { 
               ))}
             </ol>
           )}
-          {shape !== "route" && good.length > SHOWN && <p className="mt-1">And {good.length - SHOWN} more lines in order.</p>}
+          {!isGrouped(shape) && good.length > SHOWN && <p className="mt-1">And {good.length - SHOWN} more lines in order.</p>}
           {draw && good.length > DRAWN && <p className="mt-1 text-gray-500">The drawing is shown for the first {DRAWN} lines. After saving, every question is drawn in the list below.</p>}
         </div>
       )}

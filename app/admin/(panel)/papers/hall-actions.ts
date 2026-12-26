@@ -6,15 +6,15 @@ import type { SaveState } from "@/lib/admin-result";
 import { logAction } from "@/lib/audit";
 import { requireAdmin, requireEditor } from "@/lib/auth";
 import { isScoredKind } from "@/lib/exam";
-import { otherExamOfKind, otherKind, otherTest } from "@/lib/exam/others";
-import type { ExamKind } from "@/lib/exam/types";
+import { OTHER_EXAMS, otherExam, otherExamOfKind, otherKind, otherTest } from "@/lib/exam/others";
+import type { ExamKind, ExamSpec } from "@/lib/exam/types";
 import { loadHallPaperForAdmin, type AdminHallRow } from "@/lib/hall/db";
 import { insertWarnings } from "@/lib/hall/inserts";
 import { startingInstructions } from "@/lib/hall/instructions";
 import { isTable1 } from "@/lib/hall/paper";
 import { NOT_READY, stationMasterReady } from "@/lib/hall/ready";
-import { checkMaps, checkQuestions, isPictureAddress, mapHeader, readKey, shapeModule } from "@/lib/hall/shapes";
-import { OFFICIAL_TABLE1, type KindSettings, type ParsedQuestion, type ShapeModule, type StoredQuestion, type Table1 } from "@/lib/hall/types";
+import { checkGrids, checkMaps, checkQuestions, gridHeader, gridNotes, isPictureAddress, mapHeader, readKey, shapeModule } from "@/lib/hall/shapes";
+import { OFFICIAL_TABLE1, groupOf, type KindSettings, type ParsedQuestion, type ShapeModule, type StoredQuestion, type Table1 } from "@/lib/hall/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { seriesSettings } from "@/lib/settings";
@@ -24,11 +24,12 @@ import { HALL_BATCH, HALL_TEXT_MAX, TOO_MUCH, storedLine, typedCount, withoutLin
 import { RESULT_VIEW_LABELS } from "./[slug]/labels";
 
 /**
- * Everything the panel does to a Station Master paper.
+ * Everything the panel does to a paper of an exam other than ALP
+ * (Station Master, Section Controller).
  *
  * Every action starts the same way: the caller must be an editor, the
  * database must have had supabase/station-master.sql, and the paper must be
- * a Station Master paper. ALP's papers are never touched from here; ALP's
+ * a paper of such an exam. ALP's papers are never touched from here; ALP's
  * own actions (actions.ts, figure-actions.ts) are not changed and know
  * nothing of these.
  *
@@ -66,9 +67,10 @@ export interface HallPublished extends HallOutcome {
   note?: string;
 }
 
-/** Said after Publish while the student pages still work the old way. The Station Master tab says the same. */
-const OLD_WAY_NOTE =
-  "Students can open Station Master only after the student pages are moved to Test Series (Test Series, then Move students to the series). Until then this paper stays hidden from students.";
+/** Said after Publish while the student pages still work the old way. The exam's tab says the same. */
+function oldWayNote(exam: string): string {
+  return `Students can open ${exam} only after the student pages are moved to Test Series (Test Series, then Move students to the series). Until then this paper stays hidden from students.`;
+}
 
 /** What "Check this paper" answers. */
 export interface HallCheck extends HallOutcome {
@@ -78,7 +80,7 @@ export interface HallCheck extends HallOutcome {
   warnings: string[];
 }
 
-const NOT_HALL = "This is not a Station Master paper.";
+const NOT_HALL = "This is an ALP paper, and this form is not for it. Go back to Test papers and open the paper again.";
 const GONE = "That paper no longer exists. Go back to Test papers and open it again.";
 const QUESTION_GONE = "That question is no longer in the paper. Reload the page.";
 const NOT_A_QUESTION = "The portal could not tell which question you mean. Reload the page and try again.";
@@ -169,10 +171,12 @@ interface Opened {
   instructions: InstructionBlock[];
   /** Every stored question in the order the student sees them, a damaged one too. */
   rows: AdminHallRow[];
+  /** The exam the paper belongs to (Station Master, Section Controller). */
+  exam: ExamSpec;
 }
 
 /**
- * Reads the paper and refuses what is not a Station Master paper.
+ * Reads the paper and refuses what is not a paper of an exam other than ALP.
  *
  * Asked through the editor's own session first, so the database's rule for
  * watch_papers has its say, as in ALP's actions.
@@ -184,7 +188,8 @@ async function openHallPaper(slug: unknown): Promise<Opened> {
   if (error) throw databaseSaid("The paper", error);
   if (!data) throw new Refusal(GONE);
   const kind = otherKind(data.category as string | null);
-  if (!kind) throw new Refusal(NOT_HALL);
+  const exam = otherExamOfKind(kind?.id);
+  if (!kind || !exam) throw new Refusal(NOT_HALL);
 
   const loaded = await loadHallPaperForAdmin(asked);
   if (!loaded || loaded.id !== data.id) throw new Refusal(NOT_HALL);
@@ -199,6 +204,7 @@ async function openHallPaper(slug: unknown): Promise<Opened> {
     minutes: loaded.paper.timeLimitMin,
     instructions: loaded.paper.instructions,
     rows: loaded.rows,
+    exam,
   };
 }
 
@@ -213,9 +219,14 @@ function asStored(row: AdminHallRow): StoredQuestion {
   return { position: row.position, options: row.options, answer: row.answer, imageUrl: row.imageUrl, stimulus: row.stimulus };
 }
 
-/** The map a stored question belongs to; null for a question that is not a route. */
+/** The map (or the grid of dots) a stored question belongs to; null for a question of any other test. */
 function mapOf(row: AdminHallRow): number | null {
-  return row.stimulus?.t === "route" ? row.stimulus.group : null;
+  return groupOf(row.stimulus);
+}
+
+/** What a group of questions under one picture is called on this paper: a map, or a grid. */
+function groupWord(paper: Opened): "Map" | "Grid" {
+  return paper.kind.shape === "dots" ? "Grid" : "Map";
 }
 
 /**
@@ -316,13 +327,15 @@ function numberOrNull(value: FormDataEntryValue | null, name: string): number | 
 }
 
 /**
- * Makes a Station Master paper: an empty draft of one of the five tests,
+ * Makes a paper of an exam other than ALP: an empty draft of one of its five tests,
  * with that test's instruction text. Then the browser goes to its page.
  */
 export async function createHallPaper(formData: FormData): Promise<never> {
   await requireEditor();
   let made: { slug: string } | null = null;
   let problem = "";
+  // The tab the form stands on, to come back to when the paper cannot be made.
+  const tab = otherExam(String(formData.get("exam") ?? ""))?.id ?? OTHER_EXAMS[0].id;
   try {
     if (!(await stationMasterReady())) throw new Refusal(NOT_READY);
 
@@ -370,13 +383,13 @@ export async function createHallPaper(formData: FormData): Promise<never> {
 
     made = { slug: String(data.slug) };
     paperChanged(made.slug);
-    await logAction("Paper created", `${name} (${made.slug}), Station Master ${test.title}`);
+    await logAction("Paper created", `${name} (${made.slug}), ${exam.short} ${test.title}`);
   } catch (error) {
     const answer = failed(error);
     problem = answer.message;
   }
   // Outside the try: a redirect travels as a throw and must not be caught.
-  if (!made) redirect(`/admin/papers?exam=asm&error=${encodeURIComponent(problem)}`);
+  if (!made) redirect(`/admin/papers?exam=${encodeURIComponent(tab)}&error=${encodeURIComponent(problem)}`);
   redirect(`/admin/papers/${made.slug}?saved=${encodeURIComponent("Paper made. It starts with the instructions of this test. Add its questions below.")}`);
 }
 
@@ -547,9 +560,10 @@ export async function addHallQuestions(slug: string, payload: { text: string }):
 
     // A new map takes a number no map of the paper has: two maps with one number would be shown as one.
     const taken = new Set(paper.rows.map(mapOf));
-    const twice = questions.map((q) => (q.stimulus.t === "route" ? q.stimulus.group : null)).find((group) => group !== null && taken.has(group));
+    const twice = questions.map((q) => groupOf(q.stimulus)).find((group) => group !== null && taken.has(group));
     if (twice !== undefined && twice !== null) {
-      throw new Refusal(`Map ${twice} is already on this paper. Reload the page and add the map again: it will get the next free number.`);
+      const word = groupWord(paper);
+      throw new Refusal(`${word} ${twice} is already on this paper. Reload the page and add the ${word.toLowerCase()} again: it will get the next free number.`);
     }
 
     const ids = await storeQuestions(paper, questions);
@@ -621,23 +635,25 @@ export async function updateHallQuestion(slug: string, id: string, line: string)
     if (typed === "") throw new Refusal("The line is empty. Type the question, or use Delete to remove it.");
 
     // A route is read under the line of its own map: the same picture and the same number of houses.
+    // A question about a grid of dots likewise, under the line of its own grid.
     let text = typed;
-    if (paper.kind.shape === "route") {
+    if (paper.kind.shape === "route" || paper.kind.shape === "dots") {
       const group = mapOf(row);
       if (group === null) throw new Refusal("The data of this question is damaged, so it cannot be changed. Delete it and add it again.");
-      text = `${mapHeader(group, row.imageUrl, row.options.length)}\n${typed}`;
+      text = `${paper.kind.shape === "route" ? mapHeader(group, row.imageUrl, row.options.length) : gridHeader(group, row.imageUrl)}\n${typed}`;
     }
     const read = paper.rules.parse(text, paper.settings);
     if (read.problems.length > 0) throw new Refusal(PUT_RIGHT, read.problems.map((problem) => withoutLine(problem.message)));
     if (read.questions.length !== 1) throw new Refusal("Type one question, on one line.");
     const values = rowOf(paper, read.questions[0], row.position, at + 1);
 
-    // A change must not bring a new fault into its map (the same route asked twice).
-    if (paper.kind.shape === "route") {
+    // A change must not bring a new fault into its map or grid (the same route, or the same size of group, asked twice).
+    if (paper.kind.shape === "route" || paper.kind.shape === "dots") {
+      const whole = paper.kind.shape === "route" ? checkMaps : checkGrids;
       const before = paper.rows.map(asStored);
       const after = before.map((stored, i) => (i === at ? { ...stored, options: values.options, answer: values.answer, imageUrl: values.image_url, stimulus: values.stimulus } : stored));
-      const known = new Set(checkMaps(before));
-      const fresh = checkMaps(after).filter((message) => !known.has(message));
+      const known = new Set(whole(before));
+      const fresh = whole(after).filter((message) => !known.has(message));
       if (fresh.length > 0) throw new Refusal(PUT_RIGHT, fresh);
     }
 
@@ -713,8 +729,9 @@ export async function moveHallQuestion(slug: string, id: string, direction: "up"
     const up = direction === "up";
     const to = up ? at - 1 : at + 1;
     if (to < 0 || to >= paper.rows.length) throw new Refusal(up ? "This question is already the first." : "This question is already the last.");
-    if (paper.kind.shape === "route" && mapOf(paper.rows[at]) !== mapOf(paper.rows[to])) {
-      throw new Refusal(`This is the ${up ? "first" : "last"} route of its map. To change the order of the maps, use Edit all.`);
+    if (paper.rules.paging === "group" && mapOf(paper.rows[at]) !== mapOf(paper.rows[to])) {
+      const word = groupWord(paper).toLowerCase();
+      throw new Refusal(`This is the ${up ? "first" : "last"} ${paper.kind.shape === "route" ? "route" : "question"} of its ${word}. To change the order of the ${word}s, use Edit all.`);
     }
 
     // The two questions change places. The places themselves are kept when
@@ -762,7 +779,7 @@ export async function replaceHallPicture(slug: string, id: string, url: string):
   try {
     if (!(await stationMasterReady())) throw new Refusal(NOT_READY);
     const paper = await openHallPaper(slug);
-    if (paper.kind.shape !== "strip" && paper.kind.shape !== "route") throw new Refusal("The questions of this test have no pictures.");
+    if (paper.kind.shape !== "strip" && paper.kind.shape !== "route" && paper.kind.shape !== "dots") throw new Refusal("The questions of this test have no pictures.");
     if (!isId(id)) throw new Refusal(NOT_A_QUESTION);
     const at = paper.rows.findIndex((row) => row.id === id);
     if (at < 0) throw new Refusal(QUESTION_GONE);
@@ -770,11 +787,11 @@ export async function replaceHallPicture(slug: string, id: string, url: string):
     if (!isPictureAddress(link)) throw new Refusal("That is not the address of a picture. Upload the picture again.");
 
     const group = mapOf(paper.rows[at]);
-    const targets = paper.kind.shape === "route" && group !== null ? paper.rows.filter((row) => mapOf(row) === group) : [paper.rows[at]];
+    const targets = paper.rules.paging === "group" && group !== null ? paper.rows.filter((row) => mapOf(row) === group) : [paper.rows[at]];
     for (const row of targets) await writeQuestion(paper, row.id, { image_url: link });
-    const what = group !== null ? `Map ${group}` : `question ${at + 1}`;
+    const what = group !== null ? `${groupWord(paper)} ${group}` : `question ${at + 1}`;
     await finish(paper, "Picture replaced", what);
-    return { ok: true, message: group !== null ? `The picture of Map ${group} is replaced on ${targets.length === 1 ? "its one question" : `all ${targets.length} of its questions`}.` : `The picture of question ${at + 1} is replaced.` };
+    return { ok: true, message: group !== null ? `The picture of ${groupWord(paper)} ${group} is replaced on ${targets.length === 1 ? "its one question" : `all ${targets.length} of its questions`}.` : `The picture of question ${at + 1} is replaced.` };
   } catch (error) {
     return failed(error);
   }
@@ -819,7 +836,11 @@ export async function checkHallPaper(slug: string): Promise<HallCheck> {
 
     const problems = checkQuestions(paper.kind.shape, paper.rows.map(asStored), paper.settings);
     if (count === 0) problems.unshift("This paper has no questions yet. Add at least one.");
-    const warnings = [...staleNumbers(paper.instructions, { questions: count, minutes: paper.minutes }), ...insertWarnings(paper.instructions, paper.kind.shape, paper.settings)];
+    const warnings = [
+      ...(paper.kind.shape === "dots" ? gridNotes(paper.rows.map(asStored)) : []),
+      ...staleNumbers(paper.instructions, { questions: count, minutes: paper.minutes }),
+      ...insertWarnings(paper.instructions, paper.kind.shape, paper.settings),
+    ];
 
     if (problems.length > 0) return { ok: false, message: "This paper is not in order yet. Put these right:", list: problems, count, warnings };
     return { ok: true, message: count === 1 ? "The one question is in order." : `All ${count} questions are in order.`, count, warnings };
@@ -856,28 +877,30 @@ export async function publishHallPaper(slug: string, on: boolean): Promise<HallP
     if (error) throw databaseSaid("The change", error);
     if (!changed?.length) throw new Refusal(NO_CHANGE);
 
-    await finish(paper, publish ? "Station Master paper published" : "Station Master paper taken back to draft");
+    await finish(paper, publish ? `${paper.exam.short} paper published` : `${paper.exam.short} paper taken back to draft`);
     revalidatePath("/admin/papers");
     if (!publish) return { ok: true, message: "This paper is a draft again. Students can no longer open it; the results already recorded are kept." };
     const oldWay = !(await seriesSettings()).students;
-    return { ok: true, message: "Published.", ...(oldWay ? { note: OLD_WAY_NOTE } : {}) };
+    return { ok: true, message: "Published.", ...(oldWay ? { note: oldWayNote(paper.exam.short) } : {}) };
   } catch (error) {
     return failed(error);
   }
 }
 
 /**
- * Deletes a Station Master paper, with its questions and its results (the
+ * Deletes such a paper, with its questions and its results (the
  * database removes those with the paper). For the admin only, as for an
- * ALP paper. It lands on the Station Master tab.
+ * ALP paper. It lands on the tab of the paper's exam.
  */
 export async function deleteHallPaper(slug: string): Promise<never> {
   await requireAdmin();
   let gone = "";
+  let tab = "";
   let problem = "";
   try {
     if (!(await stationMasterReady())) throw new Refusal(NOT_READY);
     const paper = await openHallPaper(slug);
+    tab = paper.exam.id;
     const supabase = await createClient();
     const { data: removed, error } = await supabase.from("watch_papers").delete().eq("id", paper.id).select("id");
     if (error) throw databaseSaid("The deletion", error);
@@ -891,14 +914,14 @@ export async function deleteHallPaper(slug: string): Promise<never> {
   }
   // Outside the try: a redirect travels as a throw and must not be caught.
   if (problem) redirect(`/admin/papers/${encodeURIComponent(String(slug ?? ""))}?error=${encodeURIComponent(problem)}`);
-  redirect(`/admin/papers?exam=asm&saved=${encodeURIComponent(`Deleted: ${gone}, with its questions and results`)}`);
+  redirect(`/admin/papers?exam=${encodeURIComponent(tab)}&saved=${encodeURIComponent(`Deleted: ${gone}, with its questions and results`)}`);
 }
 
 /**
  * A copy of the paper as a new draft: every setting, the instructions and
  * every question with all it holds (what it shows, its answer, its
  * scoring). ALP's own copy action leaves those columns out, so it is not
- * used for a Station Master paper.
+ * used for a paper of another exam.
  */
 export async function duplicateHallPaper(slug: string, formData: FormData): Promise<never> {
   await requireEditor();

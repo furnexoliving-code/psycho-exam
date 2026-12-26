@@ -16,6 +16,7 @@ import { seriesSettings } from "@/lib/settings";
 import { deleteHallPaper, duplicateHallPaper, saveHallSettings } from "../hall-actions";
 import { CheckPanel } from "./hall/CheckPanel";
 import { DigitsForm } from "./hall/DigitsForm";
+import { DotsForm } from "./hall/DotsForm";
 import { HallSaveForm } from "./hall/HallSaveForm";
 import { amberBox, card, field, heading, helpBox, hint, label, lead, plain, primary, subHeading } from "./hall/look";
 import { OrderingForm } from "./hall/OrderingForm";
@@ -25,6 +26,7 @@ import { RouteForm } from "./hall/RouteForm";
 import { StatementForm } from "./hall/StatementForm";
 import { StripForm } from "./hall/StripForm";
 import { Table1Field } from "./hall/Table1Field";
+import { YesNoForm } from "./hall/YesNoForm";
 import { InstructionsEditor } from "./InstructionsEditor";
 import { RESULT_VIEW_LABELS } from "./labels";
 
@@ -42,7 +44,8 @@ const DRAWN: Record<DrawName, string> = {
 const SWITCH_HINTS: Record<string, string> = { review: "Every question as it was shown, with the student's answer." };
 
 /**
- * The page of one Station Master paper: its settings, its instructions,
+ * The page of one paper of an exam other than ALP (Station Master,
+ * Section Controller): its settings, its instructions,
  * the upload form of its test, the questions drawn as the student will see
  * them, the check and the preview.
  *
@@ -99,7 +102,7 @@ export async function HallPaperEditor({ slug, isAdmin, error, saved }: { slug: s
 
   return (
     <>
-      <BackLink />
+      <BackLink exam={exam} />
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-bold text-gray-900">{paper.displayName}</h1>
         <span className={`rounded px-2 py-0.5 text-[11px] font-semibold ${loaded.isPublished ? "bg-green-100 text-green-800" : "bg-gray-200 text-gray-700"}`}>{loaded.isPublished ? "Published" : "Draft"}</span>
@@ -282,6 +285,12 @@ export async function HallPaperEditor({ slug, isAdmin, error, saved }: { slug: s
                   {" "}
                   <Mark>{"{maps}"}</Mark> is the number of maps and <Mark>{"{perMap}"}</Mark> the number of questions on each map.
                 </>
+              )}
+              {shape === "dots" && (
+                <>
+                  {" "}
+                  <Mark>{"{maps}"}</Mark> is the number of grids.
+                </>
               )}{" "}
               So the sentences stay true when you add questions or change the time.
             </li>
@@ -301,6 +310,8 @@ export async function HallPaperEditor({ slug, isAdmin, error, saved }: { slug: s
         {shape === "statement" && <StatementForm slug={slug} settings={settings} rows={rows} />}
         {shape === "strip" && <StripForm slug={slug} rows={rows} />}
         {shape === "route" && <RouteForm slug={slug} settings={settings} rows={rows} />}
+        {shape === "dots" && <DotsForm slug={slug} settings={settings} rows={rows} />}
+        {shape === "yesno" && <YesNoForm slug={slug} settings={settings} rows={rows} />}
       </section>
 
       <section id="question-list" className={card}>
@@ -321,14 +332,14 @@ export async function HallPaperEditor({ slug, isAdmin, error, saved }: { slug: s
       <section id="publish" className={card}>
         <h2 className={heading}>Publish</h2>
         <p className={lead}>
-          A draft is seen by you alone. Publishing checks every question first and refuses when one is not in order. A published paper reaches students through the Station
-          Master test series, never through ALP&apos;s lists. &quot;Sit it for real&quot; opens the paper as a real sitting of your own, draft or published, with its result
+          A draft is seen by you alone. Publishing checks every question first and refuses when one is not in order. A published paper reaches students through the{" "}
+          {exam.short} test series, never through ALP&apos;s lists. &quot;Sit it for real&quot; opens the paper as a real sitting of your own, draft or published, with its result
           {scored ? " and marks" : ""} recorded.
         </p>
         <PublishPanel slug={slug} published={loaded.isPublished} scored={scored} />
         {oldWay && (
           <p className={`mt-3 ${amberBox}`}>
-            Students can open Station Master only after the student pages are moved to Test Series (Test Series, then Move students to the series). Until then this paper stays
+            Students can open {exam.short} only after the student pages are moved to Test Series (Test Series, then Move students to the series). Until then this paper stays
             hidden from students{loaded.isPublished ? ", published or not" : ""}.
           </p>
         )}
@@ -369,10 +380,11 @@ export async function HallPaperEditor({ slug, isAdmin, error, saved }: { slug: s
   );
 }
 
-function BackLink() {
+/** The way back to the tab of the paper's exam; to Test papers itself while the exam is not known. */
+function BackLink({ exam }: { exam?: { id: string; short: string } }) {
   return (
-    <Link href="/admin/papers?exam=asm" className="text-[12px] font-semibold text-rrb-banner hover:underline">
-      ← Station Master papers
+    <Link href={exam ? `/admin/papers?exam=${exam.id}` : "/admin/papers"} className="text-[12px] font-semibold text-rrb-banner hover:underline">
+      ← {exam ? `${exam.short} papers` : "Test papers"}
     </Link>
   );
 }

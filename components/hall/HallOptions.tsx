@@ -41,7 +41,7 @@ export function HallOptions(props: {
   const marked = answer !== undefined && answer !== "";
   // The hall prints the numbers of the two-pane tests in plain letters and the choices of the others in bold ones.
   const shape = question.stimulus?.t;
-  const label = shape === "route" || shape === "ordering" ? "text-[16px]" : "text-[14px] font-bold";
+  const label = shape === "route" || shape === "ordering" || shape === "dots" ? "text-[16px]" : "text-[14px] font-bold";
 
   return (
     <div role="radiogroup" aria-label="Choices" className="flex shrink-0 flex-nowrap items-center gap-x-[10px] sm:gap-x-[22px]">

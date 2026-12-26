@@ -32,6 +32,7 @@ const categories = lib("wt/categories.js");
 const others = lib("exam/others.js");
 const exam = lib("exam/index.js");
 const { ASM } = lib("exam/asm.js");
+const { SC } = lib("exam/sc.js");
 const hall = lib("hall/paper.js");
 const figures = lib("hall/figures.js");
 const hallTypes = lib("hall/types.js");
@@ -61,16 +62,19 @@ const tests = exams.flatMap((e) => e.tests.map((t) => ({ exam: e.id, ...t })));
 const kinds = exams.flatMap((e) => e.kinds.map((k) => ({ exam: e.id, ...k })));
 const alpIds = categories.CATEGORIES.map((c) => c.id);
 const alpBatteries = categories.BATTERIES.map((b) => b.id);
-const SHAPES = ["strip", "digits", "route", "ordering", "statement"];
+const SHAPES = ["strip", "digits", "route", "ordering", "statement", "dots", "yesno"];
 
 check(exams.length > 0 && new Set(exams.map((e) => e.id)).size === exams.length, "every exam of the catalogue has an id of its own");
-check(exams.every((e) => e.id !== "alp" && /^[a-z][a-z0-9]*$/.test(e.id)), "no exam is called alp, and an exam's id is small letters and digits");
+// The form the database ties a kind to its exam by: the exam, an underscore, a name (supabase/station-master.sql).
+const KIND_FORM = /^[a-z][a-z0-9-]*_[a-z0-9][a-z0-9_-]*$/;
+check(exams.every((e) => e.id !== "alp" && /^[a-z][a-z0-9-]*$/.test(e.id) && !e.id.includes("_")), "no exam is called alp, and an exam's id is small letters, digits and hyphens, with no underscore");
+check(kinds.every((k) => KIND_FORM.test(k.id) && k.id.split("_")[0] === k.exam), "every kind's id has the form the database ties to its exam: the part before the first underscore is the exam");
 check(new Set(tests.map((t) => t.key)).size === tests.length, "every test key is used once over all exams");
 check(tests.every((t) => Number.isInteger(t.key) && !(t.key >= 1 && t.key <= 5)), "no test key is 1 to 5", tests.map((t) => t.key).join(" "));
 check(tests.every((t) => !alpBatteries.includes(t.key)), "no test key is the number of an ALP battery");
 check(
   exams.every((e, i) => e.tests.every((t) => t.key === (i + 1) * 100 + t.order)),
-  "a test key is the exam's hundred plus the test's place (asm: 101 to 105)",
+  "a test key is the exam's hundred plus the test's place (asm: 101 to 105, section-controller: 201 to 205)",
 );
 check(
   exams.every((e) => same(e.tests.map((t) => t.order), range(1, e.tests.length))),
@@ -87,7 +91,7 @@ check(
   exams.every((e) => e.tests.every((t) => e.kinds.some((k) => k.test === t.key))),
   "every test has a kind of paper",
 );
-check(kinds.every((k) => k.engine === "hall" && SHAPES.includes(k.shape)), "every kind is sat on the hall screen in one of the five shapes");
+check(kinds.every((k) => k.engine === "hall" && SHAPES.includes(k.shape)), "every kind is sat on the hall screen in one of the seven shapes");
 check(
   kinds.every((k) => Number.isInteger(k.starts.instructionMin) && k.starts.instructionMin > 0 && Number.isInteger(k.starts.testMin) && k.starts.testMin > 0),
   "the minutes a new paper starts with are whole and above zero",
@@ -98,7 +102,7 @@ check(alpIds.every((id) => !exams.some((e) => id.startsWith(`${e.id}_`))), "no A
 // an import the other way would close a circle.
 {
   const importsOf = (file) => [...readFileSync(join(root, file), "utf8").matchAll(/^\s*(?:import|export)\s[^;]*?\sfrom\s+["']([^"']+)["']/gm)].map((m) => m[1]);
-  const leaf = ["lib/exam/types.ts", "lib/exam/asm.ts", "lib/exam/others.ts"];
+  const leaf = ["lib/exam/types.ts", "lib/exam/asm.ts", "lib/exam/sc.ts", "lib/exam/others.ts"];
   const outside = leaf.flatMap((file) => importsOf(file).filter((from) => !/^\.\/[^/]+$/.test(from)).map((from) => `${file} imports ${from}`));
   check(importsOf("lib/exam/others.ts").length > 0 && outside.length === 0, "the registry of the other exams imports from its own folder only, and nothing from lib/wt", outside.join("; "));
 }
@@ -123,6 +127,40 @@ check(same(ASM.kinds.map((k) => [k.starts.instructionMin, k.starts.testMin]), AS
 check(ASM.kinds.every((k) => ASM.tests.find((t) => t.key === k.test)?.hindi === k.hindi), "a kind carries the Hindi name of its test");
 check(same(ASM.mock, { cutOffT: 42, gapMin: 1, outOf30: false }), "a new Full Mock of asm starts with cut-off 42, a break of 1 minute and no marks out of 30");
 
+// Section Controller: the five tests of the official sample booklet. Its id
+// is the slug of its test series (supabase/series.sql), so a paper is filed
+// into that series by the database without a step of its own.
+const SC_KINDS = [
+  { id: "section-controller_intelligence", test: 201, shape: "strip", title: "Intelligence Test", hindi: "बुद्धि परीक्षण", scored: true },
+  { id: "section-controller_concentration", test: 202, shape: "dots", title: "Concentration Test", hindi: "ध्यान/एकाग्रता परीक्षण", scored: true },
+  { id: "section-controller_spatial", test: 203, shape: "route", title: "Spatial Scanning Test", hindi: "स्थानिक क्षमता परीक्षण", scored: true },
+  { id: "section-controller_ordering", test: 204, shape: "ordering", title: "Information Ordering Test", hindi: "निर्देश समझ सकने की योग्यता का परीक्षण", scored: true },
+  { id: "section-controller_personality", test: 205, shape: "yesno", title: "Personality Test", hindi: "व्यक्तित्व परीक्षण", scored: false },
+];
+check(others.otherExam("section-controller") === SC && SC.id === "section-controller", "the exam section-controller is in the catalogue");
+check(same(SC.kinds.map((k) => [k.id, k.test, k.shape, k.title, k.hindi]), SC_KINDS.map((k) => [k.id, k.test, k.shape, k.title, k.hindi])), "section-controller has its five kinds, each on its test and in its shape");
+check(same(SC.tests.map((t) => [t.key, t.order, t.title, t.hindi, t.scored]), SC_KINDS.map((k, i) => [k.test, i + 1, k.title, k.hindi, k.scored])), "section-controller has the tests 201 to 205 in the booklet's order and under its names; only the Personality Test is not marked");
+check(same(SC.mock, { cutOffT: 42, gapMin: 1, outOf30: false }), "a new Full Mock of section-controller starts with cut-off 42, a break of 1 minute and no marks out of 30");
+check(
+  existsSync(join(root, "supabase/series.sql")) && readFileSync(join(root, "supabase/series.sql"), "utf8").includes("('section-controller', 'Section Controller'"),
+  "the test series section-controller, which the exam is named after, is made by supabase/series.sql",
+);
+for (const k of SC_KINDS) {
+  const got = {
+    kind: others.otherKind(k.id)?.id,
+    examOfKind: exam.examOfKind(k.id),
+    isAlpKind: exam.isAlpKind(k.id),
+    engineOf: exam.engineOf(k.id),
+    shapeOf: exam.shapeOf(k.id),
+    testKeyOf: exam.testKeyOf(k.id),
+    isScoredKind: exam.isScoredKind(k.id),
+    otherTest: others.otherTest(k.test)?.title,
+    kindsOfTest: exam.kindsOfTest("section-controller", k.test),
+  };
+  const want = { kind: k.id, examOfKind: "section-controller", isAlpKind: false, engineOf: "hall", shapeOf: k.shape, testKeyOf: k.test, isScoredKind: k.scored, otherTest: k.title, kindsOfTest: [{ id: k.id, title: k.title }] };
+  check(same(got, want), `${k.id}: exam section-controller, hall screen, shape ${k.shape}, test ${k.test}, ${k.scored ? "marked" : "not marked"}`, same(got, want) ? "" : show(got));
+}
+
 // A paper can be stored only when the database allows its kind. The exam's
 // own SQL file lists its kinds. So does every older SQL file that builds the
 // list of kinds again from its own text: run again with a shorter list, such
@@ -135,8 +173,18 @@ const listFiles = existsSync(join(root, "supabase"))
   : [];
 for (const e of exams) {
   const file = SQL_FILES[e.id];
-  if (!file || !existsSync(join(root, file))) {
-    console.log(`SKIP  the kinds of ${e.id} and the lists of kinds in the SQL files  (${file ?? "this script names no file for it"}${file ? " is not in the repo yet" : ""})`);
+  if (!file) {
+    // An exam with no file of its own: its kinds are allowed by their form alone, and tied to the exam by the part
+    // before the underscore. Both rules stand in supabase/station-master.sql, which the database has had.
+    const general = existsSync(join(root, "supabase/station-master.sql")) ? sqlOf("supabase/station-master.sql") : "";
+    check(
+      general.includes(`'${KIND_FORM.source}'`) && general.includes("coalesce(exam, 'alp') = split_part(category, '_', 1)"),
+      `the kinds of ${e.id} need no SQL file: supabase/station-master.sql allows every kind of the form exam_name and ties it to its exam`,
+    );
+    continue;
+  }
+  if (!existsSync(join(root, file))) {
+    console.log(`SKIP  the kinds of ${e.id} and the lists of kinds in the SQL files  (${file} is not in the repo yet)`);
     continue;
   }
   const ids = e.kinds.map((k) => k.id);
@@ -257,11 +305,13 @@ all("testKeyOf gives each of the 23 ALP kinds its own battery", ALP_TODAY, ([id,
 all("testKeyOf is 2 for an unknown kind", UNKNOWN, (id) => exam.testKeyOf(id) !== 2);
 all("isScoredKind is true for every ALP kind and every unknown kind", ALP_AND_UNKNOWN, (id) => exam.isScoredKind(id) !== true);
 
-// Numbers: 101 to 105 are Station Master's, and nothing else is anybody's.
-const OTHER_NUMBERS = [...range(-1, 1000).filter((n) => n < 101 || n > 105), null, undefined, Number.NaN, 101.5, "101", "1"];
-all("otherTest knows no number but 101 to 105", OTHER_NUMBERS, (n) => others.otherTest(n) !== undefined);
+// Numbers: 101 to 105 are Station Master's, 201 to 205 Section Controller's, and nothing else is anybody's.
+const taken = (n) => (n >= 101 && n <= 105) || (n >= 201 && n <= 205);
+const OTHER_NUMBERS = [...range(-1, 1000).filter((n) => !taken(n)), null, undefined, Number.NaN, 101.5, "101", "1"];
+all("otherTest knows no number but 101 to 105 and 201 to 205", OTHER_NUMBERS, (n) => others.otherTest(n) !== undefined);
+check(same(range(201, 205).map((n) => others.otherTest(n)?.order), [1, 2, 3, 4, 5]), "otherTest gives 201 to 205 their places 1 to 5");
 check(same(range(101, 105).map((n) => others.otherTest(n)?.order), [1, 2, 3, 4, 5]), "otherTest gives 101 to 105 their places 1 to 5");
-all("otherExam knows no exam but asm", ["alp", "", null, undefined, "ASM", "nonsense", "asm "], (id) => others.otherExam(id) !== undefined);
+all("otherExam knows no exam but asm and section-controller", ["alp", "", null, undefined, "ASM", "nonsense", "asm ", "section_controller", "Section-Controller", "sc"], (id) => others.otherExam(id) !== undefined);
 
 {
   const batteries = categories.HALL_ORDER.flatMap((id, i) => {
@@ -275,10 +325,10 @@ all("otherExam knows no exam but asm", ["alp", "", null, undefined, "ASM", "nons
 // The four look-ups of lib/wt/categories.ts against the copy kept above.
 all("categoryTitle answers as today for every ALP kind and every unknown kind", ALP_AND_UNKNOWN, (id) => categories.categoryTitle(id) !== today.categoryTitle(id));
 all("categoryKind answers as today for every ALP kind and every unknown kind", ALP_AND_UNKNOWN, (id) => categories.categoryKind(id) !== today.categoryKind(id));
-all("hallPosition answers as today for every number but 101 to 105", range(-1, 1000).filter((n) => n < 101 || n > 105), (n) => categories.hallPosition(n) !== today.hallPosition(n));
+all("hallPosition answers as today for every number but those of the other exams", range(-1, 1000).filter((n) => !taken(n)), (n) => categories.hallPosition(n) !== today.hallPosition(n));
 all(
-  "testNameOf answers as today for every number but 101 to 105, with and without a fallback",
-  [...range(-1, 1000).filter((n) => n < 101 || n > 105), null, undefined],
+  "testNameOf answers as today for every number but those of the other exams, with and without a fallback",
+  [...range(-1, 1000).filter((n) => !taken(n)), null, undefined],
   (n) => categories.testNameOf(n) !== today.testNameOf(n) || categories.testNameOf(n, "Other") !== today.testNameOf(n, "Other"),
 );
 
@@ -328,6 +378,8 @@ const GOOD = {
   route: { v: 1, t: "route", group: 1, from: "E", to: "R" },
   ordering: { v: 1, t: "ordering", figure: 6, marks: "XXX-XXXX-X-X", row: [8, 6, 2, 7, 3] },
   statement: { v: 1, t: "statement", en: ["Yes", "Sometimes", "No"], hi: ["हाँ", "कभी-कभी", "नहीं"] },
+  dots: { v: 1, t: "dots", group: 1, size: 5 },
+  yesno: { v: 1, t: "yesno" },
 };
 const GRID = {
   cols: 8,
@@ -403,6 +455,17 @@ const BAD = {
     { ...GOOD.statement, hi: "हाँ | कभी-कभी | नहीं" },
     { ...GOOD.statement, hi: ["हाँ", null, "नहीं"] },
   ],
+  dots: [
+    without(GOOD.dots, "group"),
+    { ...GOOD.dots, group: 0 },
+    { ...GOOD.dots, group: 1.5 },
+    { ...GOOD.dots, group: "1" },
+    without(GOOD.dots, "size"),
+    { ...GOOD.dots, size: "5" },
+    { ...GOOD.dots, size: 5.5 },
+  ],
+  // A statement answered Y or N holds nothing beside its shape: its words are the question's prompt.
+  yesno: [],
 };
 
 for (const shape of SHAPES) {

@@ -20,7 +20,7 @@ import { currentMockStep, mockSummary as mockSummaryOf, type MockStep } from "@/
 import { photoUrlOf } from "@/lib/photo";
 import { accessFor, canPractice } from "@/lib/packages";
 import { gateOf, opensOn, studentScope } from "@/lib/series/student";
-import { otherKind } from "@/lib/exam/others";
+import { otherExamOfKind, otherKind } from "@/lib/exam/others";
 import { asHallPaper } from "@/lib/hall/paper";
 
 
@@ -114,7 +114,7 @@ export default async function WatchTablePage({
   // list, and by its address it is not there either: asked before the
   // package gate below, which would let an all-access account in.
   if (who && isConfigured() && !editor && !mockHere && !scope && otherKind(paper.category)) {
-    if (preview) return <PreviewShut reason="Students can open Station Master only after the student pages are moved to Test Series (Test Series, then Move students to the series). Until then this paper stays hidden from them." paperId={paperId} />;
+    if (preview) return <PreviewShut reason={`Students can open ${otherExamOfKind(paper.category)?.short ?? "this exam"} only after the student pages are moved to Test Series (Test Series, then Move students to the series). Until then this paper stays hidden from them.`} paperId={paperId} />;
     notFound();
   }
   if (scope && paper.dbId) {

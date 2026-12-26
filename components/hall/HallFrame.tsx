@@ -9,6 +9,7 @@ import type { ExamTest, HallShape } from "@/lib/exam/types";
 import { generalInstructions } from "@/lib/hall/instructions";
 import type { HallPaper, HallQuestion } from "@/lib/hall/paper";
 import { shapeModule } from "@/lib/hall/shapes";
+import { groupOf } from "@/lib/hall/types";
 import type { OptionValue } from "@/lib/wt/types";
 import { HallGeneralInstructions } from "./HallGeneralInstructions";
 import { HallInstructions } from "./HallInstructions";
@@ -423,8 +424,7 @@ function TwoPanes({ paper, shape, questions, firstNumber, rows }: { paper: HallP
   const column = useRef<HTMLDivElement | null>(null);
   const left = useRef<HTMLDivElement | null>(null);
   const right = useRef<HTMLDivElement | null>(null);
-  const first = questions[0]?.stimulus;
-  const group = first?.t === "route" ? first.group : undefined;
+  const group = groupOf(questions[0]?.stimulus) ?? undefined;
   // A new map: both panes start again at their top left corner.
   useEffect(() => {
     for (const pane of [column, left, right]) pane.current?.scrollTo({ top: 0, left: 0 });

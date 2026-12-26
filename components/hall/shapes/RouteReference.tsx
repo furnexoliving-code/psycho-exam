@@ -1,13 +1,14 @@
 import type { HallPaper, HallQuestion } from "@/lib/hall/paper";
+import { groupOf } from "@/lib/hall/types";
 
 /** The fixed line above every map of the Spatial Scanning Test, as the hall prints it. */
 export const ROUTE_LINE = "Find the shortest route from map (grid) as shown below (नक्शा (ग्रिड) को देखकर सबसे नजदीक का रास्ता तलाशे)";
 
-/** The picture of one map: every question of a map carries the same picture, so the first one that has it gives it. */
+/** The picture of one map (or of one grid of dots): every question of a group carries the same picture, so the first one that has it gives it. */
 export function mapPicture(paper: HallPaper, group?: number): string | null {
   // Named with their own type: the paper's list is typed as two lists at once, and the plain one would win.
   const questions: HallQuestion[] = paper.questions;
-  const ofMap = questions.filter((question) => question.stimulus.t === "route" && (group === undefined || question.stimulus.group === group));
+  const ofMap = questions.filter((question) => groupOf(question.stimulus) !== null && (group === undefined || groupOf(question.stimulus) === group));
   return ofMap.find((question) => question.image)?.image ?? null;
 }
 

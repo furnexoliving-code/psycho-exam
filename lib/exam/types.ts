@@ -13,12 +13,16 @@
 /** Which screen sits a paper of a kind. "directions" and "figure" are ALP's two. */
 export type Engine = "directions" | "figure" | "hall";
 
-/** The five builds of a hall question. One module of rules and one drawing per shape. */
-export type HallShape = "strip" | "digits" | "route" | "ordering" | "statement";
+/**
+ * The builds of a hall question. One module of rules and one drawing per shape.
+ * "dots" (a grid of dot groups with a count asked of it) and "yesno" (a
+ * statement answered Y or N) are Section Controller's two own.
+ */
+export type HallShape = "strip" | "digits" | "route" | "ordering" | "statement" | "dots" | "yesno";
 
 /** One test of an exam other than ALP. */
 export interface ExamTest {
-  /** Unique over every exam and never 1 to 5 (those are ALP's batteries). asm: 101 to 105. */
+  /** Unique over every exam and never 1 to 5 (those are ALP's batteries). asm: 101 to 105, section-controller: 201 to 205. */
   key: number;
   /** Its place in the hall: 1 for Test 1. */
   order: number;

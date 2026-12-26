@@ -2,6 +2,7 @@ import type { HallShape } from "@/lib/exam/types";
 import { otherKind, otherTest } from "@/lib/exam/others";
 import type { HallPaper, HallQuestion } from "@/lib/hall/paper";
 import { shapeModule } from "@/lib/hall/shapes";
+import { groupOf } from "@/lib/hall/types";
 import type { Bilingual, OptionValue } from "@/lib/wt/types";
 import { QuestionRow } from "./shapes";
 import { OrderingReference } from "./shapes/OrderingReference";
@@ -119,10 +120,11 @@ export function HallReview(props: {
   const count = (verdict: Verdict) => rows.filter((row) => row.verdict === verdict).length;
   const open = count("open");
 
-  // Test 3: the questions of one map stand together under their map. Every other test is one list.
+  // The questions of one map (or of one grid of dots) stand together under their picture. Every other test is one list.
+  const groupName = shape === "dots" ? "Grid" : "Map";
   const maps: { group: number | null; rows: Row[] }[] = [];
   for (const row of rows) {
-    const group = shape === "route" && row.question.stimulus?.t === "route" ? row.question.stimulus.group : null;
+    const group = groupOf(row.question.stimulus);
     const last = maps[maps.length - 1];
     if (last && last.group === group) last.rows.push(row);
     else maps.push({ group, rows: [row] });
@@ -187,14 +189,16 @@ export function HallReview(props: {
           <div key={m}>
             {map.group !== null && (
               <div className="mt-6 border-t border-[#dddddd] pt-4">
-                <h3 className="text-[15px] font-bold text-[#1e2428]">Map {map.group}</h3>
+                <h3 className="text-[15px] font-bold text-[#1e2428]">
+                  {groupName} {map.group}
+                </h3>
                 {picture ? (
                   <div className="mt-2 overflow-x-auto pb-1">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={picture} alt={`Map ${map.group}`} className="block h-auto w-full min-w-[420px] max-w-[520px] select-none" draggable={false} />
+                    <img src={picture} alt={`${groupName} ${map.group}`} className={`block h-auto w-full min-w-[420px] select-none ${shape === "dots" ? "max-w-[640px]" : "max-w-[520px]"}`} draggable={false} />
                   </div>
                 ) : (
-                  <p className="mt-1 text-[13px] italic text-[#6b6b6b]">This map has no picture yet.</p>
+                  <p className="mt-1 text-[13px] italic text-[#6b6b6b]">This {groupName.toLowerCase()} has no picture yet.</p>
                 )}
               </div>
             )}

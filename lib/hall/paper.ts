@@ -16,6 +16,7 @@ import { otherKind } from "../exam/others";
 import type { HallShape } from "../exam/types";
 import type { WatchPaper, WatchQuestion } from "../wt/types";
 import { isFigureNumber } from "./figures";
+import { groupOf } from "./types";
 import type { Box, KindSettings, RouteGrid, Stimulus, Table1 } from "./types";
 
 export type HallQuestion = WatchQuestion & { stimulus: Stimulus };
@@ -89,6 +90,10 @@ export function isStimulus(value: unknown, shape: HallShape): value is Stimulus 
       );
     case "statement":
       return isThreeTexts(value.en) && isThreeTexts(value.hi);
+    case "dots":
+      return isWhole(value.group) && value.group >= 1 && isWhole(value.size);
+    case "yesno":
+      return true;
   }
 }
 
@@ -166,7 +171,9 @@ export function instructionCounts(paper: { timeLimitMin: number; questions: read
   const sizes = new Map<number, number>();
   for (const question of paper.questions) {
     const stimulus = "stimulus" in question ? question.stimulus : undefined;
-    if (isStimulus(stimulus, "route") && stimulus.t === "route") sizes.set(stimulus.group, (sizes.get(stimulus.group) ?? 0) + 1);
+    // The maps of a Spatial Scanning paper, or the grids of a Concentration paper: a paper holds one of the two.
+    const group = isStimulus(stimulus, "route") || isStimulus(stimulus, "dots") ? groupOf(stimulus) : null;
+    if (group !== null) sizes.set(group, (sizes.get(group) ?? 0) + 1);
   }
   const each = Array.from(sizes.values());
   const perMap = each.length > 0 && each.every((size) => size === each[0]) ? each[0] : null;

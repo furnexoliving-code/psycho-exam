@@ -6,16 +6,19 @@
  * must never import each other in a circle.
  *
  * How the catalogue comes to know one more exam: write lib/exam/<id>.ts
- * with its tests (keys 201 onward) and its kinds ("<id>_<name>"), add it to
- * OTHER_EXAMS below, and add its ids to the category list in that exam's
- * own SQL file. Nothing else in the catalogue changes.
+ * with its tests (the next free hundred: 301 onward) and its kinds
+ * ("<id>_<name>", where <id> is the slug of its test series), and add it to
+ * OTHER_EXAMS below. The database allows every kind written that way and
+ * ties it to its exam by the part before the underscore, so it needs no
+ * step of its own (Section Controller had none).
  */
 
 import { ASM } from "./asm";
+import { SC } from "./sc";
 import type { ExamKind, ExamSpec, ExamTest } from "./types";
 
 /** Every exam but ALP. ALP's own table is lib/wt/categories.ts and is always asked first. */
-export const OTHER_EXAMS: readonly ExamSpec[] = [ASM];
+export const OTHER_EXAMS: readonly ExamSpec[] = [ASM, SC];
 
 const KINDS = new Map<string, { exam: ExamSpec; kind: ExamKind }>();
 const TESTS = new Map<number, { exam: ExamSpec; test: ExamTest }>();

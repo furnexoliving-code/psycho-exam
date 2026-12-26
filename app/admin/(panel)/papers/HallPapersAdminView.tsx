@@ -1,23 +1,23 @@
 import Link from "next/link";
 import { AdminNotice } from "@/components/admin/AdminNotice";
-import { otherExam } from "@/lib/exam/others";
+import type { ExamSpec } from "@/lib/exam/types";
 import { NOT_READY, stationMasterReady } from "@/lib/hall/ready";
 import { seriesSettings } from "@/lib/settings";
 import type { PaperSummary } from "@/lib/wt/db";
 import { NewHallPaperForm, type NewPaperChoice } from "./NewHallPaperForm";
 
 /**
- * The Station Master tab of Test papers: the form that makes a paper, and
- * under it the five tests in the hall's order, each with its papers.
+ * The tab of an exam other than ALP (Station Master, Section Controller) on
+ * Test papers: the form that makes a paper, and under it the five tests in
+ * the hall's order, each with its papers.
  *
  * Until supabase/station-master.sql has been run it shows the one sentence
- * that says so and nothing else, since no Station Master paper can be made
- * or kept before that.
+ * that says so and nothing else, since no such paper can be made or kept
+ * before that.
  */
-export async function HallPapersAdminView({ papers, error, saved }: { papers: PaperSummary[]; error?: string; saved?: string }) {
-  const exam = otherExam("asm");
+export async function HallPapersAdminView({ exam, papers, error, saved }: { exam: ExamSpec; papers: PaperSummary[]; error?: string; saved?: string }) {
   const [ready, series] = await Promise.all([stationMasterReady(), seriesSettings()]);
-  if (!ready || !exam) {
+  if (!ready) {
     return (
       <p role="alert" className="max-w-3xl rounded border border-amber-300 bg-amber-50 px-4 py-3 text-[13px] leading-relaxed text-amber-900">
         {NOT_READY}
@@ -54,21 +54,22 @@ export async function HallPapersAdminView({ papers, error, saved }: { papers: Pa
 
       <AdminNotice error={error} saved={saved} />
 
-      {/* Station Master reaches students only through the test series. Said while their pages still work the old way. */}
+      {/* Such an exam reaches students only through the test series. Said while their pages still work the old way. */}
       {!series.students && (
         <p className="mt-4 rounded border border-amber-300 bg-amber-50 px-4 py-2.5 text-[13px] leading-relaxed text-amber-900">
-          Students can open Station Master only after the student pages are moved to Test Series (Test Series, then Move students to the series). Until then these papers stay
+          Students can open {exam.short} only after the student pages are moved to Test Series (Test Series, then Move students to the series). Until then these papers stay
           hidden from students.
         </p>
       )}
 
       {/* What can be done today, said whichever way the student pages work. */}
       <p className="mt-3 max-w-3xl text-[13px] leading-relaxed text-gray-600">
-        Make a paper, add its questions, preview it, then publish it from the paper&apos;s own page. A published paper reaches students through the Station Master test series,
+        Make a paper, add its questions, preview it, then publish it from the paper&apos;s own page. A published paper reaches students through the {exam.short} test series,
         never through ALP&apos;s lists.
       </p>
 
-      <NewHallPaperForm choices={choices} />
+      {/* The key makes the form anew on another exam's tab, so that it never holds a test of the tab that was open before. */}
+      <NewHallPaperForm key={exam.id} exam={exam.id} choices={choices} />
 
       {tests.map(({ test, papers: mine }) => (
         <section key={test.key} id={`test-${test.order}`} className="mt-5 scroll-mt-4 rounded border border-gray-300 bg-white">

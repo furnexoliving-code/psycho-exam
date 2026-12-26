@@ -16,13 +16,14 @@ export interface NewPaperChoice {
 }
 
 /**
- * The form that makes a Station Master paper.
+ * The form that makes a paper of an exam other than ALP (Station Master,
+ * Section Controller). `exam` is the tab it stands on.
  *
  * The two clocks show the usual times of the chosen test and follow it
  * when another test is chosen, until the admin types a number of his own:
  * what he typed is then kept. Both are settings of the paper afterwards.
  */
-export function NewHallPaperForm({ choices }: { choices: NewPaperChoice[] }) {
+export function NewHallPaperForm({ exam, choices }: { exam: string; choices: NewPaperChoice[] }) {
   const [kind, setKind] = useState(choices[0]?.kind ?? "");
   // Null: not typed yet, so the box shows the chosen test's own time.
   const [instructionMin, setInstructionMin] = useState<string | null>(null);
@@ -32,6 +33,7 @@ export function NewHallPaperForm({ choices }: { choices: NewPaperChoice[] }) {
 
   return (
     <form id="new-paper" action={createHallPaper} className="mt-5 scroll-mt-4 rounded border border-indigo-200 bg-indigo-50 p-4">
+      <input type="hidden" name="exam" value={exam} />
       <h2 className="text-[14px] font-bold text-gray-900">New paper</h2>
       <div className="mt-2 flex flex-wrap items-end gap-3">
         <label className="block min-w-[240px] flex-1">

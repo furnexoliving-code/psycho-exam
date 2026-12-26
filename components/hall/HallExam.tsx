@@ -7,7 +7,7 @@ import { useExamChrome } from "@/components/wt/ExamChrome";
 import { groupLabel, otherKind, otherTest } from "@/lib/exam/others";
 import type { HallPaper, HallQuestion } from "@/lib/hall/paper";
 import { shapeModule } from "@/lib/hall/shapes";
-import { REACHED_KEY } from "@/lib/hall/types";
+import { REACHED_KEY, groupOf } from "@/lib/hall/types";
 import { useAttempt } from "@/lib/wt/state";
 import type { OptionValue } from "@/lib/wt/types";
 import { HallFrame, HallWaiting } from "./HallFrame";
@@ -341,11 +341,11 @@ export function HallPreviewBar({ label, note, children }: { label: string; note?
 /** The paper cut into the pages the candidate is shown: all of it, or the questions of one map after another. */
 function pagesOf(questions: readonly HallQuestion[], paging: "all" | "group"): HallQuestion[][] {
   if (paging !== "group") return [[...questions]];
-  const groupOf = (question: HallQuestion) => (question.stimulus.t === "route" ? question.stimulus.group : 0);
+  const pageOf = (question: HallQuestion) => groupOf(question.stimulus) ?? 0;
   const pages: HallQuestion[][] = [];
   for (const question of questions) {
     const open = pages[pages.length - 1];
-    if (open && groupOf(open[0]) === groupOf(question)) open.push(question);
+    if (open && pageOf(open[0]) === pageOf(question)) open.push(question);
     else pages.push([question]);
   }
   return pages.length > 0 ? pages : [[]];

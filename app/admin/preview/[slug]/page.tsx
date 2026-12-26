@@ -24,7 +24,7 @@ export default async function HallPreviewPage({ params }: { params: Promise<{ sl
   const back = `/admin/papers/${slug}`;
 
   if (!(await stationMasterReady())) {
-    return <Shut title="Station Master is not ready on this database" text={NOT_READY} href="/admin/papers" link="Back to the papers" />;
+    return <Shut title="This exam is not ready on this database" text={NOT_READY} href="/admin/papers" link="Back to the papers" />;
   }
   const found = await loadHallPaperForAdmin(slug);
   if (!found) notFound();
