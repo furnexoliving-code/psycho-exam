@@ -4,6 +4,7 @@ import { isConfigured, panelHome, requireUser } from "@/lib/auth";
 import { studentScope } from "@/lib/series/student";
 import { photoUrlOf } from "@/lib/photo";
 import { examSettings } from "@/lib/settings";
+import { isAlpKind } from "@/lib/exam";
 import { attemptsFor } from "@/lib/wt/history";
 import { mockResultsFor } from "@/lib/wt/mock";
 
@@ -21,7 +22,8 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
     <ResultsView
       profile={{ full_name: profile.full_name, photoUrl: photoUrlOf(profile) }}
       mockResults={mockResults}
-      attempts={attempts}
+      // This view sorts attempts into ALP's five tests: an attempt on a paper of another exam is not its to show.
+      attempts={attempts.filter((a) => isAlpKind(a.category))}
       battery={battery}
       passT={exam.passT}
     />

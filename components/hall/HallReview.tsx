@@ -26,7 +26,7 @@ interface Row {
  * languages. It says nothing about saving: the admin's preview shows this
  * same review and saves nothing, so the page round it says what was kept.
  */
-const NOT_MARKED: Bilingual = {
+export const NOT_MARKED: Bilingual = {
   en: "This test has no right or wrong answers, so it is not marked.",
   hi: "इस परीक्षण में सही या गलत उत्तर नहीं होते, इसलिए इसमें अंक नहीं दिए जाते।",
 };
@@ -74,7 +74,8 @@ function said(row: Row, scored: boolean): string {
   const chose = row.choice === null ? "" : `You chose ${row.choice}.`;
   if (!scored) return chose;
   if (row.verdict === "right") return chose;
-  if (row.verdict === "wrong") return `${chose} The right answer is ${row.key}.`;
+  // Wrong by the server's own marking while the paper keeps its key back: the choice, and no more.
+  if (row.verdict === "wrong") return row.key === null ? chose : `${chose} The right answer is ${row.key}.`;
   if (row.verdict === "blank") return row.key === null ? "" : `The right answer is ${row.key}.`;
   // Answered, and nothing to check it against. A question the list of keys does not name says no more than the choice.
   return row.listed ? `${chose} This question has no answer key yet, so it could not be checked.` : chose;
@@ -88,9 +89,14 @@ function said(row: Row, scored: boolean): string {
 export function HallReview(props: {
   paper: HallPaper; // without keys, as the candidate holds it
   given: Record<string, OptionValue | null | undefined>; // the candidate's choices by question id
-  keys: Record<string, OptionValue | "">; // Phase 1: from the editor's page. Phase 2: from the score route's answer
+  keys: Record<string, OptionValue | "">; // from the editor's page (preview), or from the score route's answer (a real result)
+  /** Right or wrong per question as the server marked it. Used for a question `keys` does not name: a paper that keeps its key back still says which answers were right. */
+  verdicts?: Record<string, boolean>;
+  /** False: the tiles of counts at the top are left out, for a page that prints the server's own counts above this. */
+  counts?: boolean;
 }): React.ReactElement {
-  const { paper, given, keys } = props;
+  const { paper, given, keys, verdicts } = props;
+  const showCounts = props.counts !== false;
   const kind = otherKind(paper.category);
   const shape: HallShape = kind?.shape ?? "strip";
   // A test that is not marked shows no key and no mark, whatever `keys` holds.
@@ -106,7 +112,8 @@ export function HallReview(props: {
     const listed = scored && !!keys && Object.prototype.hasOwnProperty.call(keys, question.id);
     const stored = listed ? keys[question.id] : "";
     const key = stored === "" || stored === null || stored === undefined ? null : stored;
-    const verdict: Verdict = choice === null ? "blank" : key === null ? "open" : sameAnswer(choice, key) ? "right" : "wrong";
+    const marked = !listed && scored && verdicts && Object.prototype.hasOwnProperty.call(verdicts, question.id) ? verdicts[question.id] : undefined;
+    const verdict: Verdict = choice === null ? "blank" : key !== null ? (sameAnswer(choice, key) ? "right" : "wrong") : marked === undefined ? "open" : marked ? "right" : "wrong";
     return { question, number: i + 1, choice, key, listed, verdict };
   });
   const count = (verdict: Verdict) => rows.filter((row) => row.verdict === verdict).length;
@@ -125,13 +132,15 @@ export function HallReview(props: {
     <div className="text-[14px] leading-[1.5] text-[#201f1d]">
       {scored ? (
         <>
-          <div className="flex flex-wrap gap-2">
-            <Count label="Right" value={count("right")} tone="green" />
-            <Count label="Wrong" value={count("wrong")} tone="red" />
-            <Count label="Not answered" value={count("blank")} tone="grey" />
-            {open > 0 && <Count label="Not checked" value={open} tone="amber" />}
-            <Count label="Questions in all" value={rows.length} tone="plain" />
-          </div>
+          {showCounts && (
+            <div className="flex flex-wrap gap-2">
+              <Count label="Right" value={count("right")} tone="green" />
+              <Count label="Wrong" value={count("wrong")} tone="red" />
+              <Count label="Not answered" value={count("blank")} tone="grey" />
+              {open > 0 && <Count label="Not checked" value={open} tone="amber" />}
+              <Count label="Questions in all" value={rows.length} tone="plain" />
+            </div>
+          )}
           {open > 0 && (
             <p className="mt-2 text-[13px] text-[#5f4300]">
               {open === 1 ? "1 answered question was" : `${open} answered questions were`} not checked, because no answer key is stored for {open === 1 ? "it" : "them"}.
@@ -148,7 +157,7 @@ export function HallReview(props: {
             </span>
           </p>
         </>
-      ) : (
+      ) : showCounts ? (
         <>
           <div className="flex flex-wrap gap-2">
             <Count label="Answered" value={rows.length - count("blank")} tone="grey" />
@@ -159,7 +168,7 @@ export function HallReview(props: {
             {NOT_MARKED.hi}
           </p>
         </>
-      )}
+      ) : null}
 
       {shape === "ordering" && (
         <details open className="mt-5 rounded-lg border border-[#d9dde0] bg-[#fafbfb] px-3 py-2">

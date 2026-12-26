@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { SAMPLE_PAPER, defaultInstructions } from "./paper";
 import { categoryKind, categoryTitle } from "./categories";
 import { resolveFeatures, type OptionValue, type WatchCell, type WatchPaper, type WatchQuestion, type WatchTable } from "./types";
+import { kindSettingsOf } from "@/lib/hall/paper";
+import type { KindSettings, Stimulus } from "@/lib/hall/types";
 
 /**
  * Loads Watch Table papers from Supabase, mapping them onto the same shape the
@@ -60,6 +62,8 @@ interface PaperRow {
   result_view: WatchPaper["resultView"];
   max_attempts: number | null;
   category?: string | null;
+  /** A paper of another exam only (supabase/station-master.sql): its public settings. */
+  kind_settings?: unknown;
 }
 
 interface QuestionRow {
@@ -75,6 +79,8 @@ interface QuestionRow {
   image_url?: string | null;
   option_images?: string[] | null;
   prompt_image?: string | null;
+  /** Read only for a paper of another exam: what the question shows, as data. Never a key. */
+  stimulus?: unknown;
 }
 
 /**
@@ -94,6 +100,9 @@ export async function readQuestionRows<T>(
 }
 
 function toPaper(row: PaperRow, rows: QuestionRow[]): WatchPaper {
+  // A paper of another exam (Station Master). Everything it adds below is
+  // added for such a paper only, so an ALP paper is built exactly as before.
+  const hall = otherKind(row.category) !== undefined;
   const cells = row.cells?.length ? row.cells : SAMPLE_PAPER.tables[0].cells;
   const example = row.example_cells?.length ? row.example_cells : cells;
   // A paper in parts (the Letter Table Test Type-II): a table per part,
@@ -118,6 +127,8 @@ function toPaper(row: PaperRow, rows: QuestionRow[]): WatchPaper {
     ...(q.image_url ? { image: q.image_url } : {}),
     ...(q.option_images?.length ? { optionImages: q.option_images } : {}),
     ...(q.prompt_image ? { promptImage: q.prompt_image } : {}),
+    // Loose data from the database: the hall screen checks it (asHallPaper) before it draws anything.
+    ...(hall && q.stimulus ? { stimulus: q.stimulus as Stimulus } : {}),
   }));
 
   return {
@@ -133,15 +144,19 @@ function toPaper(row: PaperRow, rows: QuestionRow[]): WatchPaper {
     features: row.features ?? {},
     timeLimitMin: row.time_limit_min,
     instructionTimeLimitMin: row.instruction_time_min,
-    instructions: row.instructions?.length
-      ? row.instructions
-      : defaultInstructions(row.instruction_time_min, row.time_limit_min),
+    // A hall paper shows what is stored and nothing else: the Watch Table
+    // sample's wording never stands in for it.
+    instructions: hall
+      ? Array.isArray(row.instructions) ? row.instructions : []
+      : row.instructions?.length
+        ? row.instructions
+        : defaultInstructions(row.instruction_time_min, row.time_limit_min),
     example: {
       table: { label: "Example", cells: example },
       // Null means never set, and the sample's wording stands in. An empty
       // list is the institute's own choice — a cleared example stays cleared
-      // rather than the sample coming back.
-      text: row.example_text === null ? SAMPLE_PAPER.example.text : row.example_text,
+      // rather than the sample coming back. (A hall paper: no example at all.)
+      text: hall ? (Array.isArray(row.example_text) ? row.example_text : []) : row.example_text === null ? SAMPLE_PAPER.example.text : row.example_text,
     },
     tables,
     questions,
@@ -149,12 +164,24 @@ function toPaper(row: PaperRow, rows: QuestionRow[]): WatchPaper {
     fontScale: row.font_scale ?? undefined,
     imageWidthPct: row.image_width_pct ?? undefined,
     resultView: row.result_view ?? {},
+    // As stored. Public by its own rule (never a key); the hall screen lets only the settings it knows through.
+    ...(hall && row.kind_settings && typeof row.kind_settings === "object" ? { kindSettings: row.kind_settings as KindSettings } : {}),
   };
 }
 
 /** The columns of a question a candidate may see. The key is not among them. */
 const PUBLIC_QUESTION_COLUMNS =
   "id, position, prompt_en, prompt_hi, options, topic, image_url, option_images, prompt_image";
+
+/**
+ * The question columns read for a candidate's paper of this kind: the public
+ * ones, and for a paper of another exam (Station Master) also what its
+ * questions show, kept as data in `stimulus`. Still no key. For every ALP
+ * kind this is the same text as before, so the same query is sent.
+ */
+function columnsFor(category: string | null | undefined): string {
+  return otherKind(category) ? `${PUBLIC_QUESTION_COLUMNS}, stimulus` : PUBLIC_QUESTION_COLUMNS;
+}
 
 /**
  * The paper a candidate sits. Never carries the answer key.
@@ -191,7 +218,7 @@ export async function loadPaperForCandidate(slug: string): Promise<WatchPaper | 
 
         const { data: questions, error } = await readQuestionRows<QuestionRow>(
           (columns) => supabase.from("watch_questions").select(columns).eq("paper_id", (row as PaperRow).id).order("position") as unknown as PromiseLike<{ data: QuestionRow[] | null; error: { message: string } | null }>,
-          PUBLIC_QUESTION_COLUMNS,
+          columnsFor((row as PaperRow).category),
         );
         if (error) throw new Error(`Could not read the questions for "${slug}": ${error.message}`);
 
@@ -223,10 +250,21 @@ export async function loadPaperLive(slug: string): Promise<WatchPaper | null> {
     .maybeSingle();
   if (!row) return null;
 
-  const { data: questions, error } = await readQuestionRows<QuestionRow>(
-    (columns) => supabase.from("watch_questions_public").select(columns).eq("paper_id", (row as PaperRow).id).order("position") as unknown as PromiseLike<{ data: QuestionRow[] | null; error: { message: string } | null }>,
-    PUBLIC_QUESTION_COLUMNS,
-  );
+  // What a question of another exam shows is kept in a column the public
+  // view does not have and no signed-in account may read. The caller's own
+  // read of the paper row has just succeeded, so the questions of such a
+  // paper are read with the server's key: the same public columns and that
+  // one, and still no answer.
+  const hall = otherKind((row as PaperRow).category) !== undefined;
+  const { data: questions, error } = hall
+    ? await readQuestionRows<QuestionRow>(
+        (columns) => createAdminClient().from("watch_questions").select(columns).eq("paper_id", (row as PaperRow).id).order("position") as unknown as PromiseLike<{ data: QuestionRow[] | null; error: { message: string } | null }>,
+        columnsFor((row as PaperRow).category),
+      )
+    : await readQuestionRows<QuestionRow>(
+        (columns) => supabase.from("watch_questions_public").select(columns).eq("paper_id", (row as PaperRow).id).order("position") as unknown as PromiseLike<{ data: QuestionRow[] | null; error: { message: string } | null }>,
+        PUBLIC_QUESTION_COLUMNS,
+      );
 
   // Ignoring this error made a failed read look exactly like a paper with no
   // questions, so the exam said "This paper has no questions yet" over a paper
@@ -429,6 +467,8 @@ export interface PaperHeader {
   questionsPerPart: number;
   /** Which battery's paper it is, for the window title. */
   category: string | null;
+  /** A paper of another exam only: its public settings, for the review (Table 1 of the Information Ordering Test). */
+  kindSettings?: KindSettings;
 }
 
 /**
@@ -476,6 +516,14 @@ async function readHeader(
     ? (row.cells as WatchCell[])
     : SAMPLE_PAPER.tables[0].cells;
   const headerFeatures = resolveFeatures((row.features ?? {}) as WatchPaper["features"]);
+  // Asked only for a paper of another exam, and in a read of its own: the
+  // read above stays the one every ALP paper has always had.
+  let kindSettings: KindSettings | undefined;
+  if (otherKind(row.category as string | null)) {
+    const { data: more, error: moreError } = await supabase.from("watch_papers").select("kind_settings").eq("slug", slug).maybeSingle();
+    if (moreError) throw new Error(`Could not read the paper "${slug}": ${moreError.message}`);
+    kindSettings = kindSettingsOf((more as { kind_settings?: unknown } | null)?.kind_settings);
+  }
 
   return {
     displayName: row.display_name,
@@ -488,6 +536,7 @@ async function readHeader(
     partImages: headerFeatures.partImages.filter((url) => typeof url === "string" && url),
     questionsPerPart: headerFeatures.questionsPerPart,
     category: (row.category as string | null) ?? null,
+    ...(kindSettings ? { kindSettings } : {}),
   };
 }
 

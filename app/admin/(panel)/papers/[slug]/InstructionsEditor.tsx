@@ -23,12 +23,19 @@ export function InstructionsEditor({
   instructions,
   exampleText,
   part = 0,
+  exampleBox = true,
 }: {
   slug: string;
   instructions: string;
   exampleText: string;
   /** A later part's own screen (1 for Part 2), on a test whose parts are introduced one by one; 0 for the paper's. */
   part?: number;
+  /**
+   * False on the page of a paper whose examples are part of its
+   * instructions (Station Master): the second box is left out, and what is
+   * stored for it is sent back as it is. Every ALP page leaves this alone.
+   */
+  exampleBox?: boolean;
 }) {
   const [body, setBody] = useState(instructions);
   const [example, setExample] = useState(exampleText);
@@ -47,7 +54,7 @@ export function InstructionsEditor({
 {SAMPLE}
         </pre>
         <ul className="mt-2 list-disc space-y-0.5 pl-5 text-[11px] text-gray-600">
-          <li>Leave the Hindi side empty if you do not need it — but keep the bar.</li>
+          <li>{exampleBox ? "Leave the Hindi side empty if you do not need it — but keep the bar." : "Leave the Hindi side empty if you do not need it, but keep the bar."}</li>
           <li>
             For a picture on its own, leave both text sides empty and give only the
             link: <code>| | https://…</code>
@@ -83,25 +90,31 @@ export function InstructionsEditor({
       </div>
       <PictureSizes text={body} onChange={setBody} />
 
-      <label className="mt-6 block">
-        <span className="mb-1 block text-[12px] font-semibold text-gray-700">
-          The worked example, below the instructions
-        </span>
-        <textarea
-          name="example_text"
-          rows={5}
-          value={example}
-          onChange={(e) => setExample(e.target.value)}
-          className="w-full rounded border border-gray-400 px-3 py-2 font-mono text-[12px]"
-        />
-      </label>
-      <div className="mt-2">
-        <ImageUpload
-          label="Upload a picture into the example…"
-          onUploaded={(url) => setExample((b) => appendLine(b, ` | | ${url}`))}
-        />
-      </div>
-      <PictureSizes text={example} onChange={setExample} />
+      {exampleBox ? (
+        <>
+        <label className="mt-6 block">
+          <span className="mb-1 block text-[12px] font-semibold text-gray-700">
+            The worked example, below the instructions
+          </span>
+          <textarea
+            name="example_text"
+            rows={5}
+            value={example}
+            onChange={(e) => setExample(e.target.value)}
+            className="w-full rounded border border-gray-400 px-3 py-2 font-mono text-[12px]"
+          />
+        </label>
+        <div className="mt-2">
+          <ImageUpload
+            label="Upload a picture into the example…"
+            onUploaded={(url) => setExample((b) => appendLine(b, ` | | ${url}`))}
+          />
+        </div>
+        <PictureSizes text={example} onChange={setExample} />
+        </>
+      ) : (
+        <input type="hidden" name="example_text" value={example} />
+      )}
     </SaveForm>
   );
 }

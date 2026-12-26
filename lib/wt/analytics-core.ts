@@ -1,6 +1,7 @@
 import { indianDay } from "@/lib/format-time";
 import { cohortFor } from "./cohort";
 import { outOf30, tScore, type Cohort } from "./tscore";
+import { OTHER_EXAMS } from "../exam/others";
 import { BATTERIES, CATEGORIES } from "./categories";
 import { batteryOf } from "./series";
 
@@ -204,7 +205,9 @@ export interface AnalyticsRows {
 
 /** Which test each kind of paper belongs to, for admin_analytics(). */
 export function batteryByCategory(): Record<string, number> {
-  return Object.fromEntries(CATEGORIES.map((c) => [c.id, c.battery]));
+  // The kinds of the other exams are named too, each with its own test's
+  // number: left out, the database would count them under Test 2.
+  return Object.fromEntries([...CATEGORIES.map((c) => [c.id, c.battery] as const), ...OTHER_EXAMS.flatMap((e) => e.kinds.map((k) => [k.id, k.test] as const))]);
 }
 
 function mean(xs: number[]): number | null {
@@ -447,7 +450,10 @@ function dayBefore(day: string, n: number): string {
 
 /** The page from the figures: rounded, ordered, every day and every battery present. */
 export function assemble(agg: Aggregates, passT: number, targetT: number, now: number): Analytics {
+  // This page is ALP's: a paper of another exam is not in its table.
+  const alp = new Set<number>(BATTERIES.map((b) => b.id));
   const papers: PaperDifficulty[] = agg.papers
+    .filter((p) => alp.has(p.battery))
     .map((p) => ({
       id: p.id,
       slug: p.slug,

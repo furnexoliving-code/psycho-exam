@@ -7,6 +7,8 @@
  * always one of the numbers inside the squares.
  */
 
+import type { KindSettings, Stimulus } from "../hall/types";
+
 /** The eight compass points, in clockwise order starting at the top. */
 export const DIRECTIONS = [
   "N",
@@ -116,6 +118,8 @@ export interface WatchQuestion {
    * part's map, as on every map test.
    */
   promptImage?: string;
+  /** A hall paper's question as data (Station Master). Absent on every ALP question. Never holds a key. */
+  stimulus?: Stimulus;
 }
 
 /**
@@ -299,7 +303,7 @@ export interface WatchPaper {
    * every paper that existed before) is the Following Directions engine;
    * "figure" is the Perceptual Speed Test, a picture matched against five.
    */
-  kind?: "directions" | "figure";
+  kind?: "directions" | "figure" | "hall";
   /** Which category the paper is listed under: watch, letter, number, figure. */
   category?: string;
   /** The database row's own id, so the server never re-resolves the slug. */
@@ -339,4 +343,6 @@ export interface WatchPaper {
   imageWidthPct?: number;
   /** Which parts of the result this paper shows. */
   resultView?: ResultView;
+  /** A hall paper's public settings (Station Master). Absent on every ALP paper. */
+  kindSettings?: KindSettings;
 }

@@ -10,6 +10,7 @@ import { examSettings } from "@/lib/settings";
 import { enrollmentsOf, listAllPackages } from "@/lib/packages";
 import { tScoresOf } from "@/lib/wt/cohorts";
 import { listPublishedPapers } from "@/lib/wt/db";
+import { isAlpKind } from "@/lib/exam";
 import { batteryOf } from "@/lib/wt/series";
 import { StudentDetailView } from "@/components/admin/StudentDetailView";
 import { seriesTree } from "@/lib/series/store";
@@ -85,11 +86,14 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         trade: student.trade ?? "",
         now: Date.now(),
         progress,
-        attempts: attempts.map((a, i) => ({
-          ...a,
-          battery: batteryOf(a.category),
-          t: ts[i] ?? null,
-        })),
+        // ALP's part of the page: an attempt on a paper of another exam is not counted under an ALP test.
+        attempts: attempts
+          .map((a, i) => ({
+            ...a,
+            battery: batteryOf(a.category),
+            t: ts[i] ?? null,
+          }))
+          .filter((a) => isAlpKind(a.category)),
         mocks,
         enrollments: held ?? [],
         packages,

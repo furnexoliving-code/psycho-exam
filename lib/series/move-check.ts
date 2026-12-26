@@ -1,6 +1,7 @@
 import { LAUNCH } from "@/lib/launch";
 import { todayInIndia } from "@/lib/package-validity";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { otherKind } from "@/lib/exam/others";
 import { openToStudents, readHiddenBatteries } from "@/lib/wt/visibility";
 import { moveDiff, type MovePackage, type MoveRow } from "./move";
 import { loadPackageSections, readPlacements, type SeriesCheck } from "./store";
@@ -80,6 +81,12 @@ export async function moveCheck(tree: readonly TestSeries[]): Promise<MoveCheck 
         if (await isHeld(supabase, p.id, now)) held.add(p.id);
       }),
     );
+    // A paper of another exam (Station Master) is on no student page while the pages work the old way, and by its
+    // address it is not there either: nobody has it today, so it is not handed to the comparison. Those placed
+    // in a test series are said in one line of their own below (one placed nowhere opens for nobody after the
+    // move either).
+    const placed = new Set(placements.filter((p) => p.kind === "paper").map((p) => p.testId));
+    const others = paperRows.filter((r) => otherKind(r.category) && placed.has(r.id));
     const { rows, choice, asked } = moveDiff({
       tree,
       placements,
@@ -87,7 +94,7 @@ export async function moveCheck(tree: readonly TestSeries[]): Promise<MoveCheck 
       packages,
       held,
       // As the old pages offer them: a paper kept for Full Mocks, or of a kind hidden from students, is on no list.
-      papers: paperRows.filter((r) => r.mock_only !== true && openToStudents(r.category, hidden)).map((r) => ({ id: r.id, name: r.display_name, exam: r.exam ?? "alp" })),
+      papers: paperRows.filter((r) => !otherKind(r.category) && r.mock_only !== true && openToStudents(r.category, hidden)).map((r) => ({ id: r.id, name: r.display_name, exam: r.exam ?? "alp" })),
       // The mock's own window, read as lib/wt/mock.ts mockStatus() reads it: not open yet, or over.
       mocks: mockRows.map((r) => ({
         id: r.id,
@@ -103,6 +110,17 @@ export async function moveCheck(tree: readonly TestSeries[]): Promise<MoveCheck 
       now: at,
       today: todayInIndia(at),
     });
+    if (others.length > 0) {
+      rows.push({
+        key: "other-exams",
+        label: "Station Master papers placed in a test series",
+        count: others.length,
+        what: `${others.length.toLocaleString("en-IN")} ${others.length === 1 ? "paper" : "papers"}`,
+        examples: others.slice(0, 3).map((r) => r.display_name),
+        note: "No student can open these today. After the move, each opens for the students of the test series it is placed in, once that series is Live. Nothing changes for ALP because of them.",
+        ids: others.map((r) => `paper:${r.id}`).sort(),
+      });
+    }
     return { rows, choice, asked, heldPackages: held.size };
   } catch (error) {
     console.error(`series: what the move would change could not be worked out (${error instanceof Error ? error.message : String(error)})`);

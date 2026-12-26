@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { mayOpen, requirePanel, requireResults } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatDateTime, indianDay } from "@/lib/format-time";
-import { BATTERIES, CATEGORIES } from "@/lib/wt/categories";
+import { testKeyOf } from "@/lib/exam";
+import { otherExamOfKind, otherKind, otherTest } from "@/lib/exam/others";
+import { BATTERIES } from "@/lib/wt/categories";
 import { scoreOutOf30, type MockTestResult } from "@/lib/wt/mock";
 import { logAction } from "@/lib/audit";
 import { filterOf, filterSlug, prepOf, studentsForExport, type ListFilter } from "@/app/admin/(panel)/students/list";
@@ -105,14 +107,15 @@ async function results(write: Write): Promise<void> {
     for (const a of data) {
       const paper = paperOf.get(a.paper_id as string);
       const category = (paper?.category as string) ?? "watch";
-      const battery = CATEGORIES.find((c) => c.id === category)?.battery ?? 2;
+      const battery = testKeyOf(category);
       const person = who.get(a.user_id as string);
       write(
         row([
           formatDateTime(a.submitted_at as string),
           person?.name ?? "(deleted account)",
           person?.phone ?? "",
-          `Test ${battery} - ${BATTERIES.find((b) => b.id === battery)?.title ?? ""}`,
+          // A test of another exam is named by its own exam and number, never as an ALP battery.
+          otherKind(category) ? `${otherExamOfKind(category)?.short ?? ""} Test ${otherTest(battery)?.order ?? ""} - ${otherTest(battery)?.title ?? ""}` : `Test ${battery} - ${BATTERIES.find((b) => b.id === battery)?.title ?? ""}`,
           paper?.display_name ?? "(deleted paper)",
           a.marks,
           a.total,

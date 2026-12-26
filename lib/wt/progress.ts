@@ -1,8 +1,9 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { indianDay } from "@/lib/format-time";
-import { BATTERIES, CATEGORIES } from "./categories";
+import { BATTERIES } from "./categories";
 import { cohortFromMoments } from "./cohort";
 import { cohortsFor, paperStats } from "./cohorts";
+import { batteryOf } from "./series";
 import { tScore } from "./tscore";
 
 export interface DayScore {
@@ -83,7 +84,8 @@ export async function batteryProgressWithAttempts(userId: string): Promise<{ pro
   for (const a of attempts) {
     const paper = paperById.get(a.paper_id as string);
     if (!paper) continue;
-    const battery = CATEGORIES.find((c) => c.id === paper.category)?.battery ?? 2;
+    // A paper of another exam has its own test number, which is no row here: it is passed over.
+    const battery = batteryOf(paper.category);
     const row = byBattery.get(battery);
     if (!row) continue;
     row.attempts++;

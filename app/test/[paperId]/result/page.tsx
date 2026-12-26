@@ -12,6 +12,8 @@ import { hiddenBatteries, openToStudents } from "@/lib/wt/visibility";
 import { NoPrint } from "@/components/NoPrint";
 import { currentMockStep } from "@/lib/wt/mock";
 import { photoUrlOf } from "@/lib/photo";
+import { HallResult } from "@/components/hall/HallResult";
+import { studentScope } from "@/lib/series/student";
 
 
 /** The window's title on a result: the test's name, then Result. */
@@ -24,9 +26,8 @@ export async function generateMetadata({ params }: { params: Promise<{ paperId: 
         return bundled ? headerOf(bundled) : null;
       })();
   if (!header) return {};
-  // A paper of another exam has no result page here: no battery's name in the title of a page that is not there.
-  if (otherKind(header.category)) return {};
-  const battery = CATEGORIES.find((c) => c.id === header.category)?.battery ?? (header.kind === "figure" ? null : 2);
+  // A paper of another exam (Station Master) is named by its own test, never by an ALP battery.
+  const battery = otherKind(header.category)?.test ?? CATEGORIES.find((c) => c.id === header.category)?.battery ?? (header.kind === "figure" ? null : 2);
   const name = testNameOf(battery, header.displayName);
   return { title: `${battery ? `Test ${hallPosition(battery)} - ` : ""}${name} · Result | KAUTILYA CLASSES` };
 }
@@ -43,8 +44,9 @@ export default async function ResultPage({
 
   // Only the paper's name and diagram: no questions, and no answer key. The
   // marks come from /api/watch-table/score, which looks the key up server-side.
+  const editor = isConfigured() ? await isVerifiedEditor() : false;
   const paper = isConfigured()
-    ? (await isVerifiedEditor())
+    ? editor
       ? await loadPaperHeaderLive(paperId)
       : await loadPaperHeader(paperId)
     : (() => {
@@ -53,9 +55,27 @@ export default async function ResultPage({
       })();
 
   if (!paper) notFound();
-  // A paper of another exam (Station Master) has no result page yet: this one
-  // would draw it as an ALP paper. Until its own page exists it is not there.
-  if (otherKind(paper.category)) notFound();
+  // A paper of another exam (Station Master) has its own result screen. The
+  // page gives it the paper's name and public settings only: no question,
+  // no key. Those come from the score route, after a submission.
+  if (paper.kind === "hall") {
+    // As at the paper's own door: while the student pages work the old way
+    // such a paper is not there for a student, by its address either.
+    if (who && !editor && !(await studentScope(who))) notFound();
+    return (
+      <NoPrint>
+        <HallResult
+          paperId={paperId}
+          displayName={paper.displayName}
+          category={paper.category ?? ""}
+          kindSettings={paper.kindSettings ?? {}}
+          allowedSec={paper.timeLimitMin * 60}
+          candidate={who ? { name: who.full_name || "", photoUrl: photoUrlOf(who) } : null}
+          storageOwner={who?.id ?? "guest"}
+        />
+      </NoPrint>
+    );
+  }
 
   // Where to go next: the next paper of the same kind of test, and that
   // kind's page under Practice. Read from the published list; a result

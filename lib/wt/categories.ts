@@ -1,3 +1,5 @@
+import { otherKind, otherTest } from "../exam/others";
+
 /**
  * The papers the portal offers, grouped by the battery of the ALP
  * psychological test they belong to.
@@ -21,7 +23,7 @@ export const BATTERIES = [
 ] as const;
 
 /** How a paper's questions are shown and answered. */
-export type PaperKind = "directions" | "figure";
+export type PaperKind = "directions" | "figure" | "hall";
 
 export const CATEGORIES = [
   {
@@ -230,7 +232,9 @@ export const HALL_ORDER: readonly number[] = [1, 2, 3, 4, 5];
 /** Where a battery comes in the hall's order, 1 to 5; a battery outside the order keeps its number. */
 export function hallPosition(battery: number): number {
   const i = HALL_ORDER.indexOf(battery);
-  return i < 0 ? battery : i + 1;
+  if (i >= 0) return i + 1;
+  // A test of another exam (Station Master: 101 to 105) stands where its own hall puts it.
+  return otherTest(battery)?.order ?? battery;
 }
 
 /** The batteries in the hall's order. */
@@ -238,18 +242,18 @@ export const BATTERIES_IN_HALL_ORDER = HALL_ORDER.map((id) => BATTERIES.find((b)
 
 /** The battery's own name, as the hall screen writes it: the name of every test in it. */
 export function testNameOf(battery: number | null | undefined, fallback = ""): string {
-  return BATTERIES.find((b) => b.id === battery)?.title ?? fallback;
+  return BATTERIES.find((b) => b.id === battery)?.title ?? otherTest(battery)?.title ?? fallback;
 }
 
 export type CategoryId = (typeof CATEGORIES)[number]["id"];
 
 export function categoryTitle(id: string): string {
-  return CATEGORIES.find((c) => c.id === id)?.title ?? "Watch Table Test";
+  return CATEGORIES.find((c) => c.id === id)?.title ?? otherKind(id)?.title ?? "Watch Table Test";
 }
 
 /** Which kind of paper a category is; unknown or missing means a watch table. */
 export function categoryKind(id: string | null | undefined): PaperKind {
-  return CATEGORIES.find((c) => c.id === id)?.kind ?? "directions";
+  return CATEGORIES.find((c) => c.id === id)?.kind ?? otherKind(id)?.engine ?? "directions";
 }
 
 /**

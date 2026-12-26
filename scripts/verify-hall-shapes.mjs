@@ -656,10 +656,24 @@ const MAP2 = "https://pictures.example/map-2.png";
     !shapes.isPictureAddress("http://pictures.example/1.png") && !shapes.isPictureAddress("//pictures.example/1.png") && !shapes.isPictureAddress("data:image/png;base64,AAAA") && !shapes.isPictureAddress(`https://pictures.example/${"a".repeat(2000)}`),
     "and only an https one of at most 2000 characters, the rule ALP's pictures follow",
   );
-  check(
-    shapes.isPictureAddress("http://127.0.0.1:54399/storage/v1/object/public/watch-diagrams/1.png") && shapes.isPictureAddress("http://localhost:54399/a.png") && !shapes.isPictureAddress("http://127.0.0.1.pictures.example/1.png") && !shapes.isPictureAddress("http://localhost.pictures.example/1.png"),
-    "plain http is taken from the developer's own machine and from nowhere else",
-  );
+  {
+    // Plain http is taken only where the portal's own picture store is a plain http address of this machine.
+    const kept = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const local = "http://127.0.0.1:54399/storage/v1/object/public/watch-diagrams/1.png";
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://project.supabase.example";
+    check(!shapes.isPictureAddress(local) && !shapes.isPictureAddress("http://localhost:54399/a.png") && shapes.isPictureAddress("https://pictures.example/1.png"), "on a site whose picture store is https, plain http is never taken, not even from this machine");
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    check(!shapes.isPictureAddress(local), "nor where the picture store is not named at all");
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1.pictures.example";
+    check(!shapes.isPictureAddress(local), "nor where the store only looks like this machine");
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54399";
+    check(
+      shapes.isPictureAddress(local) && shapes.isPictureAddress("http://localhost:54399/a.png") && !shapes.isPictureAddress("http://127.0.0.1.pictures.example/1.png") && !shapes.isPictureAddress("http://localhost.pictures.example/1.png") && !shapes.isPictureAddress("http://pictures.example/1.png"),
+      "plain http is taken from the developer's own machine, where the picture store runs there too, and from nowhere else",
+    );
+    if (kept === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = kept;
+  }
 }
 
 // ---------------------------------------------------------------------------

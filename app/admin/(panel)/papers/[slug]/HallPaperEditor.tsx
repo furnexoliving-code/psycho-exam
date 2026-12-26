@@ -12,13 +12,14 @@ import { NOT_READY, stationMasterReady } from "@/lib/hall/ready";
 import { createClient } from "@/lib/supabase/server";
 import { formatInstructionLines } from "@/lib/wt/parse-instructions";
 import { resolveResultView } from "@/lib/wt/types";
-import { deletePaper } from "../actions";
-import { duplicateHallPaper, saveHallSettings } from "../hall-actions";
+import { seriesSettings } from "@/lib/settings";
+import { deleteHallPaper, duplicateHallPaper, saveHallSettings } from "../hall-actions";
 import { CheckPanel } from "./hall/CheckPanel";
 import { DigitsForm } from "./hall/DigitsForm";
 import { HallSaveForm } from "./hall/HallSaveForm";
 import { amberBox, card, field, heading, helpBox, hint, label, lead, plain, primary, subHeading } from "./hall/look";
 import { OrderingForm } from "./hall/OrderingForm";
+import { PublishPanel } from "./hall/PublishPanel";
 import { QuestionList } from "./hall/QuestionList";
 import { RouteForm } from "./hall/RouteForm";
 import { StatementForm } from "./hall/StatementForm";
@@ -47,8 +48,8 @@ const SWITCH_HINTS: Record<string, string> = { review: "Every question as it was
  *
  * ALP's paper page hands a paper of another exam over to this component
  * and draws nothing else for it. Everything here writes through
- * hall-actions.ts, except the instructions and the deletion, which are the
- * same for every paper and use the actions ALP's page uses.
+ * hall-actions.ts, except the instructions, which are the same for every
+ * paper and use the action ALP's page uses.
  */
 export async function HallPaperEditor({ slug, isAdmin, error, saved }: { slug: string; isAdmin: boolean; error?: string; saved?: string }) {
   // The page has asked already. Asked here too, so this never draws a paper for anyone else, whoever renders it.
@@ -85,12 +86,14 @@ export async function HallPaperEditor({ slug, isAdmin, error, saved }: { slug: s
   const resultView = resolveResultView(row?.result_view ?? undefined);
   const marks = drawable(shape);
   const count = rows.length;
+  const oldWay = !(await seriesSettings()).students;
   const jumps = [
     { href: "#settings", label: "Settings" },
     ...(shape === "ordering" ? [{ href: "#test-settings", label: "Table 1" }] : []),
     { href: "#instructions", label: "Instructions" },
     { href: "#questions", label: `Questions · ${count}` },
     { href: "#check", label: "Check and preview" },
+    { href: "#publish", label: "Publish" },
     { href: "#copy", label: "Copy" },
   ];
 
@@ -253,7 +256,7 @@ export async function HallPaperEditor({ slug, isAdmin, error, saved }: { slug: s
           separated by a bar.
         </p>
 
-        <InstructionsEditor slug={slug} instructions={formatInstructionLines(paper.instructions)} exampleText={formatInstructionLines(paper.example.text)} />
+        <InstructionsEditor slug={slug} instructions={formatInstructionLines(paper.instructions)} exampleText={formatInstructionLines(paper.example.text)} exampleBox={false} />
 
         <div className={`mt-5 ${helpBox}`}>
           <h3 className="text-[13px] font-bold text-gray-900">Lines the portal draws itself</h3>
@@ -287,7 +290,6 @@ export async function HallPaperEditor({ slug, isAdmin, error, saved }: { slug: s
             </li>
             <li>A draw mark or a picture mark works only when it is the whole English side of its line. Inside a sentence the student would read the mark itself, and Check this paper tells you.</li>
             <li>A line with the same words on both sides of the bar is a paragraph in one language only. The student reads it once.</li>
-            <li>The second box, &quot;The worked example, below the instructions&quot;, is not used by the Station Master tests. Leave it empty: their examples are part of the instructions.</li>
           </ul>
         </div>
       </section>
@@ -315,7 +317,25 @@ export async function HallPaperEditor({ slug, isAdmin, error, saved }: { slug: s
         <CheckPanel slug={slug} />
       </section>
 
-      {/* ------------------------------- 6. Copy --------------------------------- */}
+      {/* ------------------------------ 6. Publish ------------------------------- */}
+      <section id="publish" className={card}>
+        <h2 className={heading}>Publish</h2>
+        <p className={lead}>
+          A draft is seen by you alone. Publishing checks every question first and refuses when one is not in order. A published paper reaches students through the Station
+          Master test series, never through ALP&apos;s lists. &quot;Sit it for real&quot; opens the paper as a real sitting of your own, draft or published, with its result
+          {scored ? " and marks" : ""} recorded.
+        </p>
+        <PublishPanel slug={slug} published={loaded.isPublished} scored={scored} />
+        {oldWay && (
+          <p className={`mt-3 ${amberBox}`}>
+            Students can open Station Master only after the student pages are moved to Test Series (Test Series, then Move students to the series). Until then this paper stays
+            hidden from students{loaded.isPublished ? ", published or not" : ""}.
+          </p>
+        )}
+        {!scored && <p className={`mt-3 ${lead}`}>This test is not marked, so it has no page of results: each student&apos;s answers are stored with their sitting.</p>}
+      </section>
+
+      {/* ------------------------------- 7. Copy --------------------------------- */}
       <section id="copy" className={card}>
         <h2 className={heading}>Copy this paper</h2>
         <p className={lead}>
@@ -334,11 +354,10 @@ export async function HallPaperEditor({ slug, isAdmin, error, saved }: { slug: s
       </section>
 
       {isAdmin && (
-        <form action={deletePaper} className="mt-10 border-t border-gray-300 pt-4">
-          <input type="hidden" name="slug" value={slug} />
+        <form action={deleteHallPaper.bind(null, slug)} className="mt-10 border-t border-gray-300 pt-4">
           <PendingButton
             pendingLabel="Deleting…"
-            confirm={`Delete "${paper.displayName}"?\n\nIts questions go with it. This cannot be undone.`}
+            confirm={`Delete "${paper.displayName}"?\n\nIts questions and its results go with it. This cannot be undone.`}
             className="text-[12px] font-semibold text-red-700 hover:underline disabled:opacity-60"
           >
             Delete this paper
@@ -346,12 +365,6 @@ export async function HallPaperEditor({ slug, isAdmin, error, saved }: { slug: s
         </form>
       )}
 
-      {/* ------------------------- 7. Where the paper stands ---------------------- */}
-      {loaded.isPublished ? (
-        <p className={`mt-6 ${amberBox}`}>This paper is marked as published in the database. Station Master papers are meant to stay drafts until publishing is built: tell the developer.</p>
-      ) : (
-        <p className="mt-6 rounded border border-gray-200 bg-gray-100 px-4 py-2.5 text-[13px] text-gray-600">Draft. Students cannot see Station Master papers yet; publishing comes with the next update.</p>
-      )}
     </>
   );
 }

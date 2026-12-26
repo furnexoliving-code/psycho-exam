@@ -502,7 +502,20 @@ export function HallRails({ target, axes = "both" }: { target: React.RefObject<H
 }
 
 /** The portal's dialog for the two sets of instructions that can be read again during a test. */
-function HallDialog({ label, title, onClose, children }: { label: string; title?: string; onClose: () => void; children: React.ReactNode }) {
+export function HallDialog({
+  label,
+  title,
+  note = "The clock keeps running while this is open.",
+  onClose,
+  children,
+}: {
+  label: string;
+  title?: string;
+  /** The small line beside the title. During a test it warns about the clock; a page with no clock gives none. */
+  note?: string | null;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
   const body = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -516,7 +529,7 @@ function HallDialog({ label, title, onClose, children }: { label: string; title?
       <div className="flex h-full max-h-[92vh] w-full max-w-5xl flex-col bg-white shadow-2xl">
         <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 bg-[#bde9f6] px-4 py-2">
           {title && <h2 className="text-[18px] font-bold text-[#4b626a]">{title}</h2>}
-          <span className="text-[12px] text-[#4b626a]">The clock keeps running while this is open.</span>
+          {note && <span className="text-[12px] text-[#4b626a]">{note}</span>}
           <button type="button" data-allow-mouse="true" onClick={onClose} className="ml-auto border border-[#1a3a53] bg-[#147eb1] px-5 py-1 text-[13px] font-bold text-white hover:bg-[#0f6d9b]">
             Close
           </button>

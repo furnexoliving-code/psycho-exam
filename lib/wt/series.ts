@@ -1,5 +1,6 @@
 import type { PaperSummary } from "./db";
-import { BATTERIES, CATEGORIES } from "./categories";
+import { testKeyOf } from "../exam";
+import { BATTERIES } from "./categories";
 import { SECTIONS, sectionOf, type Section } from "./sections";
 
 /**
@@ -31,8 +32,15 @@ export function seriesSlug(name: string): string {
   );
 }
 
+/**
+ * The number of the test a kind of paper belongs to. A kind of another
+ * exam (Station Master) answers its own test's number (101 to 105), which
+ * is no ALP battery, so nothing of it is ever counted under one. Every ALP
+ * kind, and a kind nobody knows, answers what it always has (proved for
+ * testKeyOf by scripts/verify-exam-catalog.mjs).
+ */
 export function batteryOf(category: string): number {
-  return CATEGORIES.find((c) => c.id === category)?.battery ?? 2;
+  return testKeyOf(category);
 }
 
 /**

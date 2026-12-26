@@ -14,6 +14,8 @@ import { currentMockStep } from "@/lib/wt/mock";
 import type { OptionValue } from "@/lib/wt/types";
 import { aggregateFromRows, cohortFromMoments, fetchAll, momentsFromAggregate, standingFromAggregate, type AttemptMark, type CohortAggregate } from "@/lib/wt/cohort";
 import { cohortAggregate } from "@/lib/wt/counters";
+import { isScoredKind } from "@/lib/exam";
+import { otherKind } from "@/lib/exam/others";
 
 /**
  * Scores an attempt on the server.
@@ -66,6 +68,12 @@ export interface MarkedQuestion {
   /** A map test's question picture (the house to find), shown in place of the prompt's text. */
   promptImage?: string;
   optionImages?: string[];
+  /**
+   * A question of another exam (Station Master): what it showed, as data,
+   * so the review can draw it again. It holds no key. Absent on every ALP
+   * question.
+   */
+  stimulus?: unknown;
 }
 
 export interface TopicRow {
@@ -152,7 +160,7 @@ export async function POST(request: Request) {
 
   // The questions do not depend on which answers are marked, so they are
   // fetched while the sitting is being closed rather than after it.
-  const [rows, closed] = await Promise.all([fetchQuestions(paper.id), wantsRecord ? closeSitting(paper.id, profile.id, instructionSec, limitSec, Object.fromEntries(given), !pauseAllowed) : Promise.resolve(null)]);
+  const [rows, closed] = await Promise.all([fetchQuestions(paper.id, paper.category), wantsRecord ? closeSitting(paper.id, profile.id, instructionSec, limitSec, Object.fromEntries(given), !pauseAllowed) : Promise.resolve(null)]);
 
   // Which answers this call marks, and whether it records an attempt.
   //
@@ -238,7 +246,27 @@ export async function POST(request: Request) {
     durationSec,
   });
 
-  return NextResponse.json(respond(marked, stats, durationSec));
+  // A test that is not marked (the Personality Test of Station Master) is
+  // stored like any other attempt and answered without a mark of any kind.
+  return NextResponse.json(isScoredKind(paper.category) ? respond(marked, stats, durationSec) : respondUnscored(marked, stats, durationSec));
+}
+
+/**
+ * The answer for a test that has no right or wrong answers. The attempt is
+ * on record (what was chosen, and how long it took); nothing is marked, so
+ * there is no key, no verdict on a question, no T-score, no rank and no
+ * cut-off in it. The questions come back as they were shown, with the
+ * choice made, unless the paper keeps its review off.
+ */
+function respondUnscored(marked: MarkedQuestion[], stats: Stats | null, durationSec: number | null) {
+  const view = resolveResultView(stats?.resultView);
+  return {
+    unscored: true as const,
+    questions: view.review ? marked.map(({ correct: _c, isCorrect: _v, workingEn: _e, workingHi: _h, ...rest }) => rest) : [],
+    score: { total: marked.length, attempted: marked.filter((q) => q.given !== null).length },
+    durationSec: view.timeAnalysis ? durationSec : null,
+    view,
+  };
 }
 
 /** No paper has this many questions; anything past it is not an answer sheet. */
@@ -538,14 +566,22 @@ interface QuestionRow {
   image_url?: string | null;
   option_images?: string[] | null;
   prompt_image?: string | null;
+  /** Read only for a paper of another exam. */
+  stimulus?: unknown;
 }
 
-/** The paper's questions with their key, in order. Service role: the key column is revoked from everyone else. */
-async function fetchQuestions(paperId: string): Promise<QuestionRow[]> {
+/** The question columns of every ALP paper: the same text as it has always been, so the same query is sent. */
+const QUESTION_COLUMNS = "id, position, prompt_en, prompt_hi, options, answer, working_en, working_hi, topic, image_url, option_images, prompt_image";
+
+/**
+ * The paper's questions with their key, in order. Service role: the key column is revoked from everyone else.
+ * For a paper of another exam (Station Master) what each question shows is read as well, for the review.
+ */
+async function fetchQuestions(paperId: string, category: string | null): Promise<QuestionRow[]> {
   const supabase = createAdminClient();
   const { data } = await readQuestionRows<QuestionRow>(
     (columns) => supabase.from("watch_questions").select(columns).eq("paper_id", paperId).order("position") as unknown as PromiseLike<{ data: QuestionRow[] | null; error: { message: string } | null }>,
-    "id, position, prompt_en, prompt_hi, options, answer, working_en, working_hi, topic, image_url, option_images, prompt_image",
+    otherKind(category) ? `${QUESTION_COLUMNS}, stimulus` : QUESTION_COLUMNS,
   );
   return (data ?? []) as QuestionRow[];
 }
@@ -572,6 +608,7 @@ function mark(rows: QuestionRow[], given: Map<string, OptionValue>): MarkedQuest
       ...(q.image_url ? { image: rehostUrl(q.image_url) } : {}),
       ...(q.option_images?.length ? { optionImages: q.option_images.map(rehostUrl) } : {}),
       ...(q.prompt_image ? { promptImage: rehostUrl(q.prompt_image) } : {}),
+      ...(q.stimulus ? { stimulus: q.stimulus } : {}),
     };
   });
 }

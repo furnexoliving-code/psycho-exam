@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { WatchTableExam } from "@/components/wt/WatchTableExam";
 import { FigureExam } from "@/components/wt/FigureExam";
 import { ExamChromeProvider } from "@/components/wt/ExamChrome";
+import { HallExam } from "@/components/hall/HallExam";
 import { NoPrint } from "@/components/NoPrint";
 import { OneTab } from "@/components/wt/OneTab";
 import type { Metadata } from "next";
@@ -20,6 +21,7 @@ import { photoUrlOf } from "@/lib/photo";
 import { accessFor, canPractice } from "@/lib/packages";
 import { gateOf, opensOn, studentScope } from "@/lib/series/student";
 import { otherKind } from "@/lib/exam/others";
+import { asHallPaper } from "@/lib/hall/paper";
 
 
 /** The window's title while a paper is open: the test's name, as the hall writes it. */
@@ -32,9 +34,8 @@ export async function generateMetadata({ params }: { params: Promise<{ paperId: 
         return bundled ? headerOf(bundled) : null;
       })();
   if (!header) return {};
-  // A paper of another exam is not an ALP test: it gets the site's plain title, never a battery's name.
-  if (otherKind(header.category)) return {};
-  const battery = CATEGORIES.find((c) => c.id === header.category)?.battery ?? (header.kind === "figure" ? null : 2);
+  // A paper of another exam (Station Master) is named by its own test, never by an ALP battery.
+  const battery = otherKind(header.category)?.test ?? CATEGORIES.find((c) => c.id === header.category)?.battery ?? (header.kind === "figure" ? null : 2);
   const name = testNameOf(battery, header.displayName);
   return { title: `${battery ? `Test ${hallPosition(battery)} - ` : ""}${name} | KAUTILYA CLASSES` };
 }
@@ -73,13 +74,6 @@ export default async function WatchTablePage({
     if (preview) return <PreviewShut reason="This paper is not published, so students cannot open it." paperId={paperId} />;
     notFound();
   }
-  // A paper of another exam (Station Master) has its own screen, and for
-  // now only the editor's preview shows it: the two screens below would
-  // draw it as an ALP paper. For anybody else the paper is not there.
-  if (otherKind(paper.category)) {
-    if (editor) redirect("/admin/preview/" + paperId);
-    notFound();
-  }
   // A paper sat as a test of a Full Mock is open for that sitting whatever
   // the battery's switch and the paper's own attempt limit say: the mock
   // chose it, and the mock's own limit was checked when it began.
@@ -115,6 +109,14 @@ export default async function WatchTablePage({
   // it is placed: free there, or in a section a package of theirs opens.
   // (Inside a mock the mock's own door was checked when it began.)
   const scope = who && isConfigured() && !editor && !mockHere ? await studentScope(who) : null;
+  // A paper of another exam (Station Master) reaches students only through
+  // the test series. While the student pages work the old way it is on no
+  // list, and by its address it is not there either: asked before the
+  // package gate below, which would let an all-access account in.
+  if (who && isConfigured() && !editor && !mockHere && !scope && otherKind(paper.category)) {
+    if (preview) return <PreviewShut reason="Students can open Station Master only after the student pages are moved to Test Series (Test Series, then Move students to the series). Until then this paper stays hidden from them." paperId={paperId} />;
+    notFound();
+  }
   if (scope && paper.dbId) {
     const gate = await gateOf(scope, "paper", paper.dbId);
     if (!gate.open) {
@@ -154,6 +156,20 @@ export default async function WatchTablePage({
         <h1 className="text-lg font-bold text-gray-900">This paper has no questions yet</h1>
         <p className="mt-2 text-[14px] text-gray-600">
           Upload them in the admin panel, then publish the paper.
+        </p>
+      </main>
+    );
+  }
+  // A hall paper is drawn from the data of its questions. One whose data
+  // cannot be drawn is not opened at all, before any sitting is started:
+  // half a paper on screen would cost the student an attempt.
+  if (paper.kind === "hall" && !asHallPaper(paper)) {
+    return (
+      <main className="mx-auto max-w-lg px-5 py-16 text-center">
+        <h1 className="text-lg font-bold text-gray-900">This paper cannot be opened right now</h1>
+        <p className="mt-2 text-[14px] text-gray-600">
+          One of its questions is being corrected. Please try again a little later.
+          <span className="mt-1 block" lang="hi">इसके एक प्रश्न को ठीक किया जा रहा है। कृपया थोड़ी देर बाद फिर प्रयास करें।</span>
         </p>
       </main>
     );
@@ -198,9 +214,12 @@ export default async function WatchTablePage({
   // A Perceptual Speed paper has its own screen; everything else is the
   // Following Directions engine, unchanged.
   const Screen = paper.kind === "figure" ? FigureExam : WatchTableExam;
+  // A paper of another exam (Station Master) has the screen of its own hall.
+  const hallPaper = paper.kind === "hall" ? asHallPaper(withoutAnswerKey(shown)) : null;
   // The header's tab strip shows the whole test series around this paper's
   // battery, as the hall screen does; the screens themselves need not know.
   const battery =
+    otherKind(paper.category)?.test ??
     CATEGORIES.find((c) => c.id === paper.category)?.battery ??
     // A paper with no category is a Following Directions one from before
     // the categories existed, or the bundled sample.
@@ -217,6 +236,16 @@ export default async function WatchTablePage({
       </div>
     )}
     <ExamChromeProvider battery={battery} mockSummary={mockSummary} photoUrl={photoUrlOf(who)}>
+      {hallPaper ? (
+        <HallExam
+          paper={hallPaper}
+          candidateName={who?.full_name || "Candidate"}
+          rollNo={who?.roll_no || ""}
+          elapsedSec={sitting?.elapsedSec ?? null}
+          questionElapsedSec={sitting?.questionElapsedSec ?? null}
+          storageOwner={who?.id ?? "guest"}
+        />
+      ) : (
       <Screen
         paper={withoutAnswerKey(shown)}
         candidateName={who?.full_name || "Candidate"}
@@ -225,6 +254,7 @@ export default async function WatchTablePage({
         questionElapsedSec={sitting?.questionElapsedSec ?? null}
         storageOwner={who?.id ?? "guest"}
       />
+      )}
     </ExamChromeProvider>
     </NoPrint>
   );

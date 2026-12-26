@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { SaveState } from "@/lib/admin-result";
 import { logAction } from "@/lib/audit";
-import { requireEditor } from "@/lib/auth";
+import { requireAdmin, requireEditor } from "@/lib/auth";
 import { isScoredKind } from "@/lib/exam";
 import { otherExamOfKind, otherKind, otherTest } from "@/lib/exam/others";
 import type { ExamKind } from "@/lib/exam/types";
@@ -17,6 +17,7 @@ import { checkMaps, checkQuestions, isPictureAddress, mapHeader, readKey, shapeM
 import { OFFICIAL_TABLE1, type KindSettings, type ParsedQuestion, type ShapeModule, type StoredQuestion, type Table1 } from "@/lib/hall/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { seriesSettings } from "@/lib/settings";
 import { paperChanged } from "@/lib/wt/db";
 import type { InstructionBlock, OptionValue } from "@/lib/wt/types";
 import { HALL_BATCH, HALL_TEXT_MAX, TOO_MUCH, storedLine, typedCount, withoutLine } from "./[slug]/hall/lines";
@@ -40,9 +41,10 @@ import { RESULT_VIEW_LABELS } from "./[slug]/labels";
  * with the server's key, as ALP's question actions do: no signed-in account
  * may read that table, since it holds the answers.
  *
- * Nothing here ever writes `category`, `exam` or `is_published` on a paper
- * that exists: a Station Master paper stays the kind it was made as, and
- * stays a draft until publishing is built.
+ * Nothing here ever writes `category` or `exam` on a paper that exists: a
+ * Station Master paper stays the kind it was made as. `is_published` is
+ * written by one action only, publishHallPaper, which runs the check of the
+ * paper first.
  */
 
 const questionStore = createAdminClient;
@@ -57,6 +59,16 @@ export interface HallOutcome {
   /** The questions this call stored, so that a save sent in several calls can be taken back when a later call fails. */
   ids?: string[];
 }
+
+/** What the Published switch answers. */
+export interface HallPublished extends HallOutcome {
+  /** Said in amber under the answer: true, and stops nothing. */
+  note?: string;
+}
+
+/** Said after Publish while the student pages still work the old way. The Station Master tab says the same. */
+const OLD_WAY_NOTE =
+  "Students can open Station Master only after the student pages are moved to Test Series (Test Series, then Move students to the series). Until then this paper stays hidden from students.";
 
 /** What "Check this paper" answers. */
 export interface HallCheck extends HallOutcome {
@@ -814,6 +826,72 @@ export async function checkHallPaper(slug: string): Promise<HallCheck> {
   } catch (error) {
     return { ...failed(error), count: 0, warnings: [] };
   }
+}
+
+/**
+ * The Published switch.
+ *
+ * Turning it on runs the check of the paper first and refuses, with the
+ * list, when anything is not in order: a student must never be handed a
+ * paper with a question that cannot be drawn or marked. Turning it off
+ * always works. Publishing puts the paper on no list by itself: a student
+ * reaches it through the test series, and the answer says so while the
+ * student pages still work the old way.
+ */
+export async function publishHallPaper(slug: string, on: boolean): Promise<HallPublished> {
+  await requireEditor();
+  try {
+    if (!(await stationMasterReady())) throw new Refusal(NOT_READY);
+    const paper = await openHallPaper(slug);
+    const publish = on === true;
+
+    if (publish) {
+      const problems = checkQuestions(paper.kind.shape, paper.rows.map(asStored), paper.settings);
+      if (paper.rows.length === 0) problems.unshift("This paper has no questions yet. Add at least one.");
+      if (problems.length > 0) throw new Refusal("Not published. Put these right first:", problems);
+    }
+
+    const supabase = await createClient();
+    const { data: changed, error } = await supabase.from("watch_papers").update({ is_published: publish }).eq("id", paper.id).select("id");
+    if (error) throw databaseSaid("The change", error);
+    if (!changed?.length) throw new Refusal(NO_CHANGE);
+
+    await finish(paper, publish ? "Station Master paper published" : "Station Master paper taken back to draft");
+    revalidatePath("/admin/papers");
+    if (!publish) return { ok: true, message: "This paper is a draft again. Students can no longer open it; the results already recorded are kept." };
+    const oldWay = !(await seriesSettings()).students;
+    return { ok: true, message: "Published.", ...(oldWay ? { note: OLD_WAY_NOTE } : {}) };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+/**
+ * Deletes a Station Master paper, with its questions and its results (the
+ * database removes those with the paper). For the admin only, as for an
+ * ALP paper. It lands on the Station Master tab.
+ */
+export async function deleteHallPaper(slug: string): Promise<never> {
+  await requireAdmin();
+  let gone = "";
+  let problem = "";
+  try {
+    if (!(await stationMasterReady())) throw new Refusal(NOT_READY);
+    const paper = await openHallPaper(slug);
+    const supabase = await createClient();
+    const { data: removed, error } = await supabase.from("watch_papers").delete().eq("id", paper.id).select("id");
+    if (error) throw databaseSaid("The deletion", error);
+    if (!removed?.length) throw new Refusal(NO_CHANGE);
+    paperChanged(paper.slug);
+    revalidatePath("/admin/papers");
+    await logAction("Paper deleted", `${paper.name} (${paper.slug}), with its questions and results`);
+    gone = paper.name;
+  } catch (error) {
+    problem = failed(error).message;
+  }
+  // Outside the try: a redirect travels as a throw and must not be caught.
+  if (problem) redirect(`/admin/papers/${encodeURIComponent(String(slug ?? ""))}?error=${encodeURIComponent(problem)}`);
+  redirect(`/admin/papers?exam=asm&saved=${encodeURIComponent(`Deleted: ${gone}, with its questions and results`)}`);
 }
 
 /**

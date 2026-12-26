@@ -64,8 +64,8 @@ export async function HallPapersAdminView({ papers, error, saved }: { papers: Pa
 
       {/* What can be done today, said whichever way the student pages work. */}
       <p className="mt-3 max-w-3xl text-[13px] leading-relaxed text-gray-600">
-        For now every Station Master paper is a draft: you can make papers, add their questions and preview them as a student will see them. Publishing them to students comes with
-        the next update.
+        Make a paper, add its questions, preview it, then publish it from the paper&apos;s own page. A published paper reaches students through the Station Master test series,
+        never through ALP&apos;s lists.
       </p>
 
       <NewHallPaperForm choices={choices} />

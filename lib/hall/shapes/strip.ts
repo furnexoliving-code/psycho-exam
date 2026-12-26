@@ -43,16 +43,25 @@ const DAMAGED = "the data of this question is missing or damaged. Delete the que
 const MAX_PICTURE_BYTES = 5 * 1024 * 1024;
 
 /**
+ * True when the portal's own picture store is a plain http address of this
+ * very machine: a developer trying the forms at home. On the live site the
+ * store is an https address, so this is false there.
+ */
+function storeIsLocal(): boolean {
+  return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
+}
+
+/**
  * True for a web address a picture can be fetched from. Anything else is
  * never stored as a question's picture. It is the rule ALP's picture
  * questions follow: an https link of at most 2000 characters. One thing
- * more is let through, so that the forms can be tried on a developer's own
- * machine: plain http from that machine itself, where the picture store
- * runs without https.
+ * more is let through, and only where the portal's own picture store runs
+ * on the developer's machine without https: plain http from that machine.
+ * On the live site a plain http address is never taken.
  */
 export function isPictureAddress(value: unknown): value is string {
   if (typeof value !== "string" || value.length > 2000) return false;
-  return /^https:\/\/\S+$/i.test(value) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/\S+$/i.test(value);
+  return /^https:\/\/\S+$/i.test(value) || (storeIsLocal() && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/\S+$/i.test(value));
 }
 
 /** The line of one picture question, as `parse` reads it. `answer` empty or null: not set yet. */
